@@ -81,6 +81,8 @@ compile_commands.json
 # Project specific
 /flatpak/missioncenter.flatpak
 /flatpak/taskmanager*.flatpak
+/TaskManager-*.AppImage
+/TaskManager-*.AppImage.zsync
 BUILD
 /.flatpak-builder/
 /flatpak/.flatpak-builder/

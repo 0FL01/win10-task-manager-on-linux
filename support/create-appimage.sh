@@ -8,8 +8,11 @@ unset DISPLAY
 unset WAYLAND_DISPLAY
 
 ARCH="$(uname -m)"
-SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh"
-EXTRA_PACKAGES="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/get-debloated-pkgs.sh"
+# Keep the packaging tools at a reviewed, immutable revision. The tool itself
+# verifies the checksums of the binaries it downloads.
+SHARUN_REV=${SHARUN_REV:-"28139f2e61103d1336ac7db60c44f65adcc55a5b"}
+SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/$SHARUN_REV/useful-tools/quick-sharun.sh"
+EXTRA_PACKAGES="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/$SHARUN_REV/useful-tools/get-debloated-pkgs.sh"
 
 pacman -Syu --noconfirm base-devel zsync wget python patchelf libxkbcommon wayland libglvnd vulkan-icd-loader mesa
 
@@ -19,11 +22,12 @@ chmod +x ./quick-sharun
 wget "$EXTRA_PACKAGES" -O ./get-debloated-pkgs
 chmod +x ./get-debloated-pkgs
 
-export VERSION=$(grep -oP 'version = \K.*' "$SRC_PATH/Cargo.toml" | head -n1 | tr -d '"')
+export VERSION=${VERSION:-$(grep -oP 'version = \K.*' "$SRC_PATH/Cargo.toml" | head -n1 | tr -d '"')}
 export ICON=/usr/share/icons/hicolor/256x256/apps/io.github.taskmanager.TaskManager.png
 export DESKTOP=/usr/share/applications/io.github.taskmanager.TaskManager.desktop
-export OUTPATH="$SRC_PATH/"
+export OUTPATH=${OUTPATH:-"$SRC_PATH/"}
 export OUTNAME=TaskManager-"$VERSION"-"$ARCH".AppImage
+mkdir -p "$OUTPATH"
 
 ./get-debloated-pkgs --add-common --prefer-nano
 
@@ -45,4 +49,13 @@ python3 "$SRC_PATH/support/bundle-gpu-libs.py" --relocate-manifest "$GPU_LIBS/ma
     --dest "$APPDIR/lib/taskmanager/gpu" \
     --binary "$APPDIR/shared/bin/missioncenter-magpie"
 "$APPDIR/bin/missioncenter-magpie" --test
+
+# quick-sharun patches /usr/share paths to the AppDir mapping, but the hardware
+# database and AppStream metadata are not guaranteed to be discovered from the
+# binary strings. Keep them explicitly so host-side magpie can resolve hardware.
+mkdir -p "$APPDIR/share/missioncenter" "$APPDIR/share/metainfo"
+install -m644 /usr/share/missioncenter/hw.db "$APPDIR/share/missioncenter/hw.db"
+install -m644 /usr/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xml \
+    "$APPDIR/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xml"
+
 ./quick-sharun --make-appimage

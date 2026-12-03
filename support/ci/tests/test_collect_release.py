@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class CollectReleaseTests(unittest.TestCase):
-    def test_publishes_only_five_packages_and_project_sources(self):
+    def test_publishes_native_packages_appimage_and_project_sources(self):
         packages = {
             "fedora44": ".rpm",
             "opensuse-tumbleweed": ".rpm",
@@ -18,6 +18,7 @@ class CollectReleaseTests(unittest.TestCase):
             "debian13": ".deb",
             "ubuntu26.04": ".deb",
         }
+        appimage = "TaskManager-1.2.7-x86_64.AppImage"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             downloads = root / "downloads"
@@ -34,6 +35,13 @@ class CollectReleaseTests(unittest.TestCase):
                 if suffix == ".rpm":
                     (directory / f"libdrm-2.4.134-{distro}.tar.xz").write_bytes(b"libdrm sources")
                     (directory / f"libdrm-2.4.134-{distro}.tar.xz.sig").write_bytes(b"signature")
+
+            appimage_directory = downloads / "appimage"
+            appimage_directory.mkdir(parents=True)
+            (appimage_directory / appimage).write_bytes(b"portable appimage")
+            (appimage_directory / "build-manifest.json").write_text(
+                json.dumps({"target": "appimage"})
+            )
 
             subprocess.run(
                 [
@@ -53,8 +61,10 @@ class CollectReleaseTests(unittest.TestCase):
 
             self.assertEqual(
                 {path.name for path in output.iterdir()},
-                {f"taskmanager-{distro}{suffix}" for distro, suffix in packages.items()} | {source.name},
+                {f"taskmanager-{distro}{suffix}" for distro, suffix in packages.items()}
+                | {appimage, source.name},
             )
+            self.assertEqual((output / appimage).read_bytes(), b"portable appimage")
             self.assertEqual((output / source.name).read_bytes(), source.read_bytes())
 
 

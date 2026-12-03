@@ -259,6 +259,9 @@ taskmanager
 
 **Note:** Creating a fully distro-agnostic AppImage requires running the `support/create-appimage.sh` script in an
 ArchLinux container after installing Task Manager into that container (`cargo xtask install --prefix /usr`).
+The GitHub `Native packages` workflow builds the x86_64 AppImage from the verified Arch native stage and
+publishes it with the native packages. On systems without FUSE, run it with
+`APPIMAGE_EXTRACT_AND_RUN=1 ./TaskManager-<version>-x86_64.AppImage`.
 
 ### Building - Snap
 

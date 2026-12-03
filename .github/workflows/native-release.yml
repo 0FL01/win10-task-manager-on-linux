@@ -118,6 +118,7 @@ jobs:
       BASE_IMAGE: ${{ matrix.image }}
       VERSION: ${{ needs.metadata.outputs.version }}
       RELEASE_DATE: ${{ needs.metadata.outputs.release_date }}
+      SHARUN_REV: 28139f2e61103d1336ac7db60c44f65adcc55a5b
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -235,6 +236,85 @@ jobs:
           path: target/ci-packages/*
           if-no-files-found: error
           retention-days: 14
+      - name: Build AppImage
+        if: matrix.distro == 'arch'
+        env:
+          BASE_IMAGE_DIGEST: ${{ steps.base.outputs.digest }}
+        run: |
+          rm -rf target/ci-appimage
+          mkdir -p target/ci-appimage
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /tmp \
+            --env SRC_PATH=/workspace \
+            --env VERSION \
+            --env OUTPATH=/workspace/target/ci-appimage \
+            --env APPDIR=/tmp/AppDir \
+            --env SHARUN_REV \
+            "$BASE_IMAGE_DIGEST" \
+            bash -c '
+              set -euo pipefail
+              cp -a /workspace/target/ci-stage/usr/. /usr/
+              bash /workspace/support/create-appimage.sh
+            '
+          shopt -s nullglob
+          appimages=(target/ci-appimage/*.AppImage)
+          if [[ ${#appimages[@]} -ne 1 ]]; then
+            printf 'Expected exactly one AppImage, found %s\n' "${#appimages[@]}" >&2
+            exit 1
+          fi
+          chmod +x "${appimages[0]}"
+      - name: Install AppImage verification dependencies
+        if: matrix.distro == 'arch'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            binutils dbus dbus-x11 libgl1-mesa-dri mesa-vulkan-drivers python3 xauth xvfb
+      - name: Verify AppImage
+        if: matrix.distro == 'arch'
+        run: |
+          shopt -s nullglob
+          appimages=(target/ci-appimage/*.AppImage)
+          if [[ ${#appimages[@]} -ne 1 ]]; then
+            printf 'Expected exactly one AppImage, found %s\n' "${#appimages[@]}" >&2
+            exit 1
+          fi
+          bash support/ci/verify-appimage.sh "${appimages[0]}" "$VERSION"
+      - name: Write AppImage build metadata
+        if: matrix.distro == 'arch'
+        env:
+          BASE_IMAGE_DIGEST: ${{ steps.base.outputs.digest }}
+        run: |
+          python3 - "$VERSION" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" \
+              "$BASE_IMAGE" "$BASE_IMAGE_DIGEST" "$SHARUN_REV" \
+              target/ci-appimage/build-manifest.json <<'PY'
+          import json
+          import sys
+          version, commit, run, image, digest, sharun, path = sys.argv[1:]
+          with open(path, "w", encoding="utf-8") as output:
+              json.dump({
+                  "target": "appimage",
+                  "version": version,
+                  "arch": "x86_64",
+                  "commit": commit,
+                  "run_number": int(run),
+                  "base_image": image,
+                  "base_image_digest": digest,
+                  "rust": "1.96.1",
+                  "quick_sharun_revision": sharun,
+              }, output, indent=2, sort_keys=True)
+              output.write("\n")
+          PY
+      - name: Upload AppImage and internal build metadata
+        if: matrix.distro == 'arch'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: appimage
+          path: |
+            target/ci-appimage/*.AppImage
+            target/ci-appimage/build-manifest.json
+          if-no-files-found: error
+          retention-days: 14
 
   publish:
     needs: [metadata, checks, native]
@@ -265,7 +345,7 @@ jobs:
           VERSION: ${{ needs.metadata.outputs.version }}
           RELEASE_DATE: ${{ needs.metadata.outputs.release_date }}
         run: python3 support/ci/release-meta.py stamp --version "$VERSION" --date "$RELEASE_DATE"
-      - name: Download all native artifacts
+      - name: Download all release artifacts
         if: steps.eligibility.outputs.release_needed == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -319,8 +399,8 @@ jobs:
             --notes-file target/release-notes.md
           shopt -s nullglob
           assets=(target/release-assets/*)
-          if [[ ${#assets[@]} -ne 6 ]]; then
-            echo "Expected five native packages and one project source archive" >&2
+          if [[ ${#assets[@]} -ne 7 ]]; then
+            echo "Expected five native packages, one AppImage and one project source archive" >&2
             exit 1
           fi
           gh release upload "$tag" "${assets[@]}"

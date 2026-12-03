@@ -8,7 +8,7 @@ import sys
 
 DISTROS = (
     "Automated native packages for Fedora 44, openSUSE Tumbleweed, Arch Linux, "
-    "Debian 13 and Ubuntu 26.04 (x86_64)."
+    "Debian 13 and Ubuntu 26.04 (x86_64), plus a portable x86_64 AppImage."
 )
 
 
