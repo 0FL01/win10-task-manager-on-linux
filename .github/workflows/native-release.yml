@@ -359,7 +359,7 @@ jobs:
           mkdir -p target/backfill-appimage/out
           gh release download "v$VERSION" --pattern "$package" --dir target/backfill-appimage
           cd target/backfill-appimage
-          echo "cb899e8bf567c56f437bbbb1ebdfe5860b5fa56df5d958a6c39eca7f6ef041  $package" | sha256sum --check -
+          printf '%s  %s\n' cb899e8bf567c56f437bbbb1ebdfe5860b5fa56df5d958a6e8c39eca7f6ef041 "$package" | sha256sum --check -
           cd ../..
           docker run --rm --volume "$GITHUB_WORKSPACE:/workspace" --workdir /tmp \
             --env SRC_PATH=/workspace --env VERSION \
