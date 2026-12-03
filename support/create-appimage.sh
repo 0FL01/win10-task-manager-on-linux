@@ -57,5 +57,16 @@ mkdir -p "$APPDIR/share/missioncenter" "$APPDIR/share/metainfo"
 install -m644 /usr/share/missioncenter/hw.db "$APPDIR/share/missioncenter/hw.db"
 install -m644 /usr/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xml \
     "$APPDIR/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xml"
+# quick-sharun's locale deployment relies on an unpatched /usr/share string and
+# does not reliably find pure-Rust .mo catalogs. Copy this app's catalogs only.
+for mo in /usr/share/locale/*/LC_MESSAGES/taskmanager.mo; do
+    [ -f "$mo" ] || continue
+    rel=${mo#/usr/share/locale/}
+    install -Dm644 "$mo" "$APPDIR/share/locale/$rel"
+done
+# Use sharun's runtime directory rather than the build-time paths patched into
+# the binaries. This works for both mounted and extracted AppImages.
+printf '%s\n' 'MC_LOCALEDIR=${SHARUN_DIR}/share/locale' \
+    'MC_MAGPIE_HW_DB=${SHARUN_DIR}/share/missioncenter/hw.db' >> "$APPDIR/.env"
 
 ./quick-sharun --make-appimage

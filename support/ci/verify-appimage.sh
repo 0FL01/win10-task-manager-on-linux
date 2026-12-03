@@ -29,11 +29,15 @@ mkdir -p "$tmp/config" "$tmp/cache" "$tmp/data" "$tmp/home"
 # The runner has no GPU. Prefer the host's software Vulkan ICD in the smoke
 # test; quick-sharun bundles hardware ICDs but deliberately leaves lavapipe to
 # the host to avoid pulling LLVM into the AppImage.
-host_lvp=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
-if [[ -f $host_lvp ]]; then
-    export VK_DRIVER_FILES=$host_lvp
-    export VK_ICD_FILENAMES=$host_lvp
-fi
+for host_lvp in \
+    /usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+    /usr/share/vulkan/icd.d/lvp_icd.json; do
+    if [[ -f $host_lvp ]]; then
+        export VK_DRIVER_FILES=$host_lvp
+        export VK_ICD_FILENAMES=$host_lvp
+        break
+    fi
+done
 
 (
     cd "$tmp"
@@ -95,8 +99,7 @@ run_gui() {
         xvfb-run -a -s '-screen 0 1280x1024x24' dbus-run-session -- env \
             HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" \
             XDG_DATA_HOME="$tmp/data" APPIMAGE_EXTRACT_AND_RUN=1 \
-            MC_MAGPIE_HW_DB="$extracted/share/missioncenter/hw.db" \
-            SHARUN_ALLOW_SYS_VKICD=1 \
+            SHARUN_ALLOW_SYS_VKICD=1 WGPU_BACKEND=vulkan \
             LIBGL_ALWAYS_SOFTWARE=1 RUST_LOG=trace RUST_LOG_STYLE=never \
             "$appimage" "${args[@]}" >"$tmp/$label.log" 2>&1; then
         printf 'AppImage GUI smoke failed: %s\n' "$label" >&2
