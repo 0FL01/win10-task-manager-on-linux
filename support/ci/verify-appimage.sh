@@ -26,6 +26,15 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/config" "$tmp/cache" "$tmp/data" "$tmp/home"
 
+# The runner has no GPU. Prefer the host's software Vulkan ICD in the smoke
+# test; quick-sharun bundles hardware ICDs but deliberately leaves lavapipe to
+# the host to avoid pulling LLVM into the AppImage.
+host_lvp=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+if [[ -f $host_lvp ]]; then
+    export VK_DRIVER_FILES=$host_lvp
+    export VK_ICD_FILENAMES=$host_lvp
+fi
+
 (
     cd "$tmp"
     "$appimage" --appimage-extract >/dev/null
