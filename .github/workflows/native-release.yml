@@ -263,7 +263,7 @@ jobs:
             printf 'Expected exactly one AppImage, found %s\n' "${#appimages[@]}" >&2
             exit 1
           fi
-          chmod +x "${appimages[0]}"
+          test -s "${appimages[0]}"
       - name: Install AppImage verification dependencies
         if: matrix.distro == 'arch'
         run: |
