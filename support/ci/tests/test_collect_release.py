@@ -43,17 +43,18 @@ class CollectReleaseTests(unittest.TestCase):
                 json.dumps({"target": "appimage"})
             )
 
+            command = [
+                sys.executable,
+                str(ROOT / "support/ci/collect-release.py"),
+                "--downloads",
+                str(downloads),
+                "--output",
+                str(output),
+                "--source-archive",
+                str(source),
+            ]
             subprocess.run(
-                [
-                    sys.executable,
-                    str(ROOT / "support/ci/collect-release.py"),
-                    "--downloads",
-                    str(downloads),
-                    "--output",
-                    str(output),
-                    "--source-archive",
-                    str(source),
-                ],
+                command,
                 check=True,
                 capture_output=True,
                 text=True,
@@ -66,6 +67,14 @@ class CollectReleaseTests(unittest.TestCase):
             )
             self.assertEqual((output / appimage).read_bytes(), b"portable appimage")
             self.assertEqual((output / source.name).read_bytes(), source.read_bytes())
+
+            # Keep the overall package count at six: the old check let a second
+            # AppImage stand in for a missing native package.
+            (downloads / "native-arch/ci-packages/taskmanager-arch.pkg.tar.zst").unlink()
+            (appimage_directory / "TaskManager-extra-x86_64.AppImage").write_bytes(b"duplicate")
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("expected exactly one AppImage, found 2", result.stderr)
 
 
 if __name__ == "__main__":

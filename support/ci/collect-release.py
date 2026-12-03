@@ -7,8 +7,8 @@ from pathlib import Path
 import shutil
 
 
-PACKAGE_SUFFIXES = (".rpm", ".deb", ".pkg.tar.zst", ".AppImage")
-EXPECTED_PACKAGES = 6
+NATIVE_SUFFIXES = (".rpm", ".deb", ".pkg.tar.zst")
+EXPECTED_NATIVE_PACKAGES = 5
 EXPECTED_TARGETS = 6
 
 
@@ -24,11 +24,14 @@ def main():
         shutil.rmtree(output)
     output.mkdir(parents=True)
 
-    packages = [path for path in downloads.rglob("*") if path.is_file() and path.name.endswith(PACKAGE_SUFFIXES)]
-    if len(packages) != EXPECTED_PACKAGES:
-        raise SystemExit(
-            f"expected five native packages and one AppImage, found {len(packages)} total"
-        )
+    files = [path for path in downloads.rglob("*") if path.is_file()]
+    appimages = [path for path in files if path.suffix.lower() == ".appimage"]
+    if len(appimages) != 1:
+        raise SystemExit(f"expected exactly one AppImage, found {len(appimages)}")
+    native_packages = [path for path in files if path.name.endswith(NATIVE_SUFFIXES)]
+    if len(native_packages) != EXPECTED_NATIVE_PACKAGES:
+        raise SystemExit(f"expected five native packages, found {len(native_packages)}")
+    packages = native_packages + appimages
     package_names = set()
     for package in sorted(packages):
         if package.name in package_names:
