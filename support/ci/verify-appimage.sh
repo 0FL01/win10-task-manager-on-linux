@@ -87,6 +87,7 @@ run_gui() {
             HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_CACHE_HOME="$tmp/cache" \
             XDG_DATA_HOME="$tmp/data" APPIMAGE_EXTRACT_AND_RUN=1 \
             MC_MAGPIE_HW_DB="$extracted/share/missioncenter/hw.db" \
+            SHARUN_ALLOW_SYS_VKICD=1 \
             LIBGL_ALWAYS_SOFTWARE=1 RUST_LOG=trace RUST_LOG_STYLE=never \
             "$appimage" "${args[@]}" >"$tmp/$label.log" 2>&1; then
         printf 'AppImage GUI smoke failed: %s\n' "$label" >&2
