@@ -52,6 +52,14 @@ pub enum DataSource {
     Fixture(Vec<Readings>, HashMap<String, Icon>),
 }
 
+/// Native shell's observation for this pass; backends without output tracking use `Available`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum WindowOutput {
+    Available,
+    Unavailable,
+    Reconnected,
+}
+
 pub struct AppOptions {
     pub source: DataSource,
     /// `None` keeps settings in memory only (tests, benchmarks).
@@ -126,6 +134,7 @@ pub struct App {
     dialogs: Dialogs,
 
     full_size: Option<egui::Vec2>,
+    restore_on_output_return: bool,
 
     grid_offset: u32,
     stashed: Option<Readings>,
@@ -236,6 +245,7 @@ impl App {
             services,
             dialogs: Dialogs::default(),
             full_size: None,
+            restore_on_output_return: false,
             grid_offset: 0,
             stashed: None,
             have_readings: false,
@@ -467,8 +477,13 @@ impl App {
         }
     }
 
-    /// Non-visual per-frame work; runs even when the window is hidden.
+    /// Runs per-frame logic without native output tracking (e.g. offscreen).
     pub fn logic(&mut self, ctx: &Context) {
+        self.logic_on_output(ctx, WindowOutput::Available);
+    }
+
+    /// Non-visual per-frame work; runs even when the window is hidden.
+    pub fn logic_on_output(&mut self, ctx: &Context, output: WindowOutput) {
         ctx.set_theme(match self.config.theme {
             mc_core::config::Theme::Light => egui::ThemePreference::Light,
             mc_core::config::Theme::Dark => egui::ThemePreference::Dark,
@@ -504,23 +519,7 @@ impl App {
             log::debug!(target: "TaskManager::Window", "Reduced activity: {reduced}");
         }
 
-        // Window geometry persistence. The size comes from the content area: `inner_rect` needs
-        // the window position, which Wayland does not report, so it is always `None` there
-        let (maximized, size) = ctx.input(|i| (i.viewport().maximized, i.content_rect().size()));
-        if let Some(max) = maximized {
-            self.config.is_maximized = max;
-        }
-        let min = metrics::MIN_WINDOW_SIZE;
-        if maximized != Some(true)
-            && !minimized
-            && !self.config.window_fewer_details
-            && !self.perf.summary_mode
-            && size.x >= min[0]
-            && size.y >= min[1]
-        {
-            self.config.window_width = size.x.round() as i32;
-            self.config.window_height = size.y.round() as i32;
-        }
+        self.update_window_geometry(ctx, output);
 
         if self.apps.expanded_version != self.saved_expanded_version {
             self.saved_expanded_version = self.apps.expanded_version;
@@ -530,6 +529,59 @@ impl App {
 
         if self.quit {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    fn update_window_geometry(&mut self, ctx: &Context, output: WindowOutput) {
+        if output == WindowOutput::Unavailable {
+            return;
+        }
+        self.restore_on_output_return |= output == WindowOutput::Reconnected;
+        // Wayland doesn't report window positions (`inner_rect`); use the visible content size.
+        let (hidden, maximized, fullscreen, monitor, size) = ctx.input(|i| {
+            let v = i.viewport();
+            (
+                v.visible() == Some(false),
+                v.maximized,
+                v.fullscreen == Some(true),
+                v.monitor_size,
+                i.content_rect().size().round(),
+            )
+        });
+        if hidden || ctx.current_pass_index() != 0 {
+            // Hidden logic has no fresh content rect. Extra layout passes share the old input
+            // until the backend has processed a resize requested by the first pass.
+            return;
+        }
+        if self.restore_on_output_return && !monitor.is_some_and(|m| m.x > 0. && m.y > 0.) {
+            // The new output can be announced before its current mode is known.
+            return;
+        }
+        let restore = std::mem::take(&mut self.restore_on_output_return);
+        if let Some(max) = maximized {
+            self.config.is_maximized = max;
+        }
+        if maximized == Some(true)
+            || fullscreen
+            || self.config.window_fewer_details
+            || self.perf.summary_mode
+        {
+            return;
+        }
+        if restore {
+            let saved = egui::vec2(
+                self.config.window_width as f32,
+                self.config.window_height as f32,
+            );
+            if size != saved && monitor.is_some_and(|m| saved.x <= m.x && saved.y <= m.y) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(saved));
+                return;
+            }
+        }
+        let min = metrics::MIN_WINDOW_SIZE;
+        if size.x >= min[0] && size.y >= min[1] {
+            self.config.window_width = size.x as i32;
+            self.config.window_height = size.y as i32;
         }
     }
 
@@ -1361,6 +1413,57 @@ mod tests {
         readings.disks_info.clear();
         readings.gpus.clear();
         readings
+    }
+
+    #[test]
+    fn output_reconnect_restores_live_window_without_overriding_the_next_resize() {
+        let ctx = Context::default();
+        let mut app = readings_app(&ctx, false);
+        let large = vec2(1200., 800.);
+        let small = vec2(800., 600.);
+        let display = Some(vec2(1920., 1080.));
+        let mut frame = |output, size, monitor, hidden| {
+            let mut input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                ..Default::default()
+            };
+            let viewport = input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+            viewport.monitor_size = monitor;
+            viewport.occluded = Some(hidden);
+            let mut result = ctx.run_ui(input, |ui| app.logic_on_output(ui.ctx(), output));
+            result.textures_delta.clear();
+            let requested: Vec<_> = result.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .iter()
+                .filter_map(|cmd| match cmd {
+                    egui::ViewportCommand::InnerSize(s) => Some(*s),
+                    _ => None,
+                })
+                .collect();
+            (
+                vec2(
+                    app.config.window_width as f32,
+                    app.config.window_height as f32,
+                ),
+                requested,
+            )
+        };
+        use WindowOutput::{Available, Reconnected, Unavailable};
+        assert_eq!(frame(Available, large, display, false), (large, vec![]));
+        assert_eq!(frame(Unavailable, small, None, false), (large, vec![]));
+        assert_eq!(frame(Reconnected, small, display, true), (large, vec![]));
+        assert_eq!(
+            frame(Available, small, display, false),
+            (large, vec![large])
+        );
+        assert_eq!(frame(Available, large, display, false), (large, vec![]));
+        assert_eq!(frame(Available, small, display, false), (small, vec![]));
+        // Do not force the old size onto a connector that came back at a lower resolution.
+        assert_eq!(frame(Available, large, display, false), (large, vec![]));
+        assert_eq!(
+            frame(Reconnected, small, Some(small), false),
+            (small, vec![])
+        );
     }
 
     #[test]

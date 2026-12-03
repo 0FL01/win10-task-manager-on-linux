@@ -32,4 +32,5 @@ async-io = "2.6"
 futures-lite = "2.6"
 serde_json.workspace = true
 tempfile = "3.27"
+winit = { version = "0.30", default-features = false, features = ["wayland"] }
 zbus = "5.19"

@@ -42,6 +42,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use mc_core::config::Config;
+use mc_ui::app::WindowOutput;
 use mc_ui::{AlwaysOnTopError, AlwaysOnTopMode, AlwaysOnTopResult, App, AppOptions, DataSource};
 use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 
@@ -49,6 +50,8 @@ use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 mod desktop;
 #[cfg(target_os = "linux")]
 mod kwin_always_on_top;
+#[cfg(target_os = "linux")]
+mod wayland_output;
 
 const APP_ID: &str = "io.github.taskmanager.TaskManager";
 
@@ -166,6 +169,8 @@ fn dump_readings(n: usize, dir: PathBuf) {
 struct Shell {
     app: App,
     #[cfg(target_os = "linux")]
+    output: Option<wayland_output::WaylandOutput>,
+    #[cfg(target_os = "linux")]
     always_on_top: Option<kwin_always_on_top::Worker>,
     #[cfg(target_os = "linux")]
     instance: Option<desktop::Instance>,
@@ -205,7 +210,16 @@ impl eframe::App for Shell {
                 self.app.finish_always_on_top(result);
             }
         }
-        self.app.logic(ctx);
+        #[cfg(target_os = "linux")]
+        let output = self
+            .output
+            .as_mut()
+            .map_or(WindowOutput::Available, |output| {
+                output.observe(_frame.winit_window().and_then(|w| w.current_monitor()))
+            });
+        #[cfg(not(target_os = "linux"))]
+        let output = WindowOutput::Available;
+        self.app.logic_on_output(ctx, output);
         self.submit_always_on_top();
         // Checked on frames caused by new readings (every refresh interval); deliberately
         // no timer of its own so benchmarks do not add frames.
@@ -427,33 +441,34 @@ fn main() -> eframe::Result {
             let _profile = mc_magpie::profile::Span::new(mc_magpie::profile::Phase::AppInit);
             #[cfg(feature = "glow")]
             release_shader_compiler(cc);
-            let always_on_top_mode = match cc.display_handle().map(|handle| handle.as_raw()) {
+            let display = cc.display_handle().map(|handle| handle.as_raw());
+            let always_on_top_mode = match display {
                 Ok(RawDisplayHandle::Wayland(_)) => AlwaysOnTopMode::Unavailable,
                 Ok(_) => AlwaysOnTopMode::Viewport,
                 Err(_) => AlwaysOnTopMode::Unavailable,
             };
             #[cfg(target_os = "linux")]
-            let (always_on_top_mode, always_on_top) =
-                if matches!(
-                    cc.display_handle().map(|handle| handle.as_raw()),
-                    Ok(RawDisplayHandle::Wayland(_))
-                ) && std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| {
+            let is_wayland = matches!(display, Ok(RawDisplayHandle::Wayland(_)));
+            #[cfg(target_os = "linux")]
+            let (always_on_top_mode, always_on_top) = if is_wayland
+                && std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| {
                     desktop
                         .split(':')
                         .any(|part| part.eq_ignore_ascii_case("KDE"))
-                }) && std::env::var_os("FLATPAK_ID").is_none()
-                    && std::env::var_os("SNAP").is_none()
-                {
-                    match kwin_always_on_top::Worker::new(cc.egui_ctx.clone(), APP_ID) {
-                        Ok(worker) => (AlwaysOnTopMode::External, Some(worker)),
-                        Err(error) => {
-                            log::warn!("Could not start KWin always-on-top worker: {error}");
-                            (AlwaysOnTopMode::Unavailable, None)
-                        }
+                })
+                && std::env::var_os("FLATPAK_ID").is_none()
+                && std::env::var_os("SNAP").is_none()
+            {
+                match kwin_always_on_top::Worker::new(cc.egui_ctx.clone(), APP_ID) {
+                    Ok(worker) => (AlwaysOnTopMode::External, Some(worker)),
+                    Err(error) => {
+                        log::warn!("Could not start KWin always-on-top worker: {error}");
+                        (AlwaysOnTopMode::Unavailable, None)
                     }
-                } else {
-                    (always_on_top_mode, None)
-                };
+                }
+            } else {
+                (always_on_top_mode, None)
+            };
             let app = App::new(
                 &cc.egui_ctx,
                 AppOptions {
@@ -478,6 +493,8 @@ fn main() -> eframe::Result {
             });
             Ok(Box::new(Shell {
                 app,
+                #[cfg(target_os = "linux")]
+                output: is_wayland.then(wayland_output::WaylandOutput::default),
                 #[cfg(target_os = "linux")]
                 always_on_top,
                 #[cfg(target_os = "linux")]

@@ -3938,6 +3938,7 @@ dependencies = [
  "raw-window-handle",
  "serde_json",
  "tempfile",
+ "winit",
  "zbus",
 ]
 
