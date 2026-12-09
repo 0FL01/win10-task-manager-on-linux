@@ -29,6 +29,8 @@ use magpie_platform::processes::Process;
 use magpie_platform::profile::{Phase, Span};
 use magpie_platform::Mutex;
 
+mod private_launcher;
+
 const APP_IGNORELIST: &[&str] = &[
     "guake-prefs",
     "org.codeberg.dnkl.foot-server",
@@ -99,6 +101,7 @@ impl magpie_platform::apps::AppCache for AppCache {
 
         let mut matching = Span::new(Phase::AppsMatching);
         let mut running_apps = app_rummage::running_apps(&installed_apps, &processes);
+        private_launcher::add_private_launcher_apps(&installed_apps, &processes, &mut running_apps);
 
         for (running_app, _) in &running_apps {
             let Some(icon) = running_app.icon.as_ref() else {
