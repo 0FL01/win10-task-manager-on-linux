@@ -2,6 +2,7 @@
 """Collect validated package artifacts into a flat GitHub Release payload."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -16,6 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--downloads", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--version", required=True)
     parser.add_argument("--source-archive", type=Path, required=True)
     args = parser.parse_args()
     downloads = args.downloads.resolve()
@@ -31,7 +33,20 @@ def main():
     native_packages = [path for path in files if path.name.endswith(NATIVE_SUFFIXES)]
     if len(native_packages) != EXPECTED_NATIVE_PACKAGES:
         raise SystemExit(f"expected five native packages, found {len(native_packages)}")
-    packages = native_packages + appimages
+    flatpaks = [path for path in files if path.suffix.lower() == ".flatpak"]
+    flatpak_name = f"TaskManager-{args.version}-x86_64.flatpak"
+    if len(flatpaks) != 1 or flatpaks[0].name != flatpak_name:
+        raise SystemExit(f"expected exactly one Flatpak named {flatpak_name}, found {len(flatpaks)}")
+    flatpak = flatpaks[0]
+    checksums = [path for path in files if path.name.endswith(".flatpak.sha256")]
+    checksum = flatpak.with_name(flatpak.name + ".sha256")
+    if checksums != [checksum]:
+        raise SystemExit("expected exactly one matching Flatpak SHA-256 beside the bundle")
+    with flatpak.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if checksum.read_text().split() != [digest, flatpak.name]:
+        raise SystemExit("Flatpak SHA-256 verification failed")
+    packages = native_packages + appimages + [flatpak, checksum]
     package_names = set()
     for package in sorted(packages):
         if package.name in package_names:

@@ -316,8 +316,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  flatpak-preview:
-    # Build on CI without attaching to public releases until the host smoke gate is qualified.
+  flatpak:
     needs: [metadata, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -331,27 +330,38 @@ jobs:
         with:
           name: native-debian13
           path: target/flatpak-debian-input
-      - name: Install packaging tools and pinned runtime branch
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak binutils xz-utils
-          flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak --user install --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
-      - name: Build preview bundle
+      - name: Build Flatpak and verify its checksum
         env:
           VERSION: ${{ needs.metadata.outputs.version }}
-        run: support/ci/build-flatpak.sh target/flatpak-debian-input "$VERSION" "$GITHUB_SHA" target/ci-flatpak
-      - name: Upload preview bundle and checksum
+        run: |
+          set -euo pipefail
+          docker build --pull --tag taskmanager-flatpak-builder --file support/ci/Dockerfile.flatpak .
+          mkdir -p target/ci-flatpak
+          docker run --rm --cap-add SYS_ADMIN --cap-add NET_ADMIN \
+            --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+            --security-opt systempaths=unconfined \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
+            --volume "$GITHUB_WORKSPACE/target/ci-flatpak:/out" \
+            --workdir /workspace --env VERSION --env GITHUB_SHA taskmanager-flatpak-builder \
+            bash -c '
+              set -euo pipefail
+              flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+              flatpak install --noninteractive --no-related flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+              support/ci/build-flatpak.sh target/flatpak-debian-input "$VERSION" "$GITHUB_SHA" /out
+              cd /out
+              sha256sum --strict -c "TaskManager-${VERSION}-x86_64.flatpak.sha256"
+            '
+      - name: Upload verified bundle and checksum
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: taskmanager-flatpak-preview
+          name: taskmanager-flatpak
           path: target/ci-flatpak/*
           if-no-files-found: error
           retention-days: 14
 
   publish:
-    needs: [metadata, checks, native]
-    if: github.ref == 'refs/heads/main' && needs.checks.result == 'success' && needs.native.result == 'success'
+    needs: [metadata, checks, native, flatpak]
+    if: github.ref == 'refs/heads/main' && needs.checks.result == 'success' && needs.native.result == 'success' && needs.flatpak.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
@@ -393,6 +403,7 @@ jobs:
           python3 support/ci/collect-release.py \
             --downloads target/native-artifacts \
             --output target/release-assets \
+            --version "$VERSION" \
             --source-archive "target/taskmanager-${VERSION}-source.tar.gz"
       - name: Generate release notes
         if: steps.eligibility.outputs.release_needed == 'true'
@@ -425,16 +436,16 @@ jobs:
           if [[ -n $latest && ! $latest =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             make_latest=false
           fi
+          shopt -s nullglob
+          assets=(target/release-assets/*)
+          if [[ ${#assets[@]} -ne 9 ]]; then
+            echo "Expected five native packages, one AppImage, Flatpak and checksum, and one source archive" >&2
+            exit 1
+          fi
           gh release create "$tag" \
             --draft \
             --target "$GITHUB_SHA" \
             --title "Task Manager $VERSION" \
             --notes-file target/release-notes.md
-          shopt -s nullglob
-          assets=(target/release-assets/*)
-          if [[ ${#assets[@]} -ne 7 ]]; then
-            echo "Expected five native packages, one AppImage and one project source archive" >&2
-            exit 1
-          fi
           gh release upload "$tag" "${assets[@]}"
           gh release edit "$tag" --draft=false --latest="$make_latest"

@@ -267,13 +267,13 @@ publishes it with the native packages. On systems without FUSE, run it with
 
 The Snap package is built from the portable tree produced by `support/build-portable.sh`.
 
-### Flatpak preview (x86_64)
+### Flatpak (x86_64)
 
-The `flatpak-preview` job packages the verified Debian CI input. Its bundle and
-SHA-256 are CI artifacts, not GitHub Release assets. The old source manifest
+The `flatpak` job packages the verified Debian CI input. Its bundle and
+SHA-256 are attached to GitHub Releases. The old source manifest
 under `flatpak/` is not used by this job.
 
-To try a downloaded preview without installing system packages:
+To install a downloaded bundle without installing system packages:
 
 ```bash
 sha256sum -c TaskManager-VERSION-x86_64.flatpak.sha256

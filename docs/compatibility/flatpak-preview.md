@@ -8,12 +8,11 @@ as the caller. It must also pass its host ABI self-test. A broad host D-Bus
 permission is intentionally explicit; this is not full containment, nor a
 grant of root.
 
-The CI workflow publishes a preview artifact and checksum only. The existing
-GitHub release allowlist is unchanged. Before adding the Flatpak to public
-releases, validate a CI-produced bundle in a fresh user installation (without
-native Task Manager), including Fedora Atomic/Kinoite, then exercise clean
-upgrade and startup/shutdown. Do not equate x86_64 test coverage with ARM or
-NVIDIA/AMD/Intel parity.
+The release workflow verifies the Flatpak SHA-256 and includes both files
+in the GitHub Release alongside the native packages, AppImage and sources.
+The manual smoke matrix is x86_64. Fedora Atomic/Kinoite and other GPU/driver
+combinations are still worth testing before claiming parity. GitHub Releases
+are separate from Flathub publication.
 
 ## Local smoke
 

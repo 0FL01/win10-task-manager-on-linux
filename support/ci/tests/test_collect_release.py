@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -43,10 +44,14 @@ class CollectReleaseTests(unittest.TestCase):
                 json.dumps({"target": "appimage"})
             )
 
-            preview = downloads / "taskmanager-flatpak-preview"
-            preview.mkdir()
-            (preview / "TaskManager-1.2.7-x86_64.flatpak").write_bytes(b"preview only")
-            (preview / "TaskManager-1.2.7-x86_64.flatpak.sha256").write_text("preview checksum")
+            flatpak_dir = downloads / "taskmanager-flatpak"
+            flatpak_dir.mkdir()
+            flatpak_name = "TaskManager-1.2.7-x86_64.flatpak"
+            flatpak = flatpak_dir / flatpak_name
+            checksum = flatpak.with_name(flatpak_name + ".sha256")
+            flatpak.write_bytes(b"flatpak payload")
+            digest = hashlib.sha256(flatpak.read_bytes()).hexdigest()
+            checksum.write_text(f"{digest}  {flatpak_name}\n")
 
             command = [
                 sys.executable,
@@ -55,6 +60,8 @@ class CollectReleaseTests(unittest.TestCase):
                 str(downloads),
                 "--output",
                 str(output),
+                "--version",
+                "1.2.7",
                 "--source-archive",
                 str(source),
             ]
@@ -68,10 +75,21 @@ class CollectReleaseTests(unittest.TestCase):
             self.assertEqual(
                 {path.name for path in output.iterdir()},
                 {f"taskmanager-{distro}{suffix}" for distro, suffix in packages.items()}
-                | {appimage, source.name},
+                | {appimage, source.name, flatpak_name, checksum.name},
             )
             self.assertEqual((output / appimage).read_bytes(), b"portable appimage")
             self.assertEqual((output / source.name).read_bytes(), source.read_bytes())
+
+            flatpak.write_bytes(b"corrupted")
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Flatpak SHA-256 verification failed", result.stderr)
+            flatpak.write_bytes(b"flatpak payload")
+            checksum.unlink()
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("matching Flatpak SHA-256", result.stderr)
+            checksum.write_text(f"{digest}  {flatpak_name}\n")
 
             # Keep the overall package count at six: the old check let a second
             # AppImage stand in for a missing native package.
