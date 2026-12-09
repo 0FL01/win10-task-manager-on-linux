@@ -329,7 +329,7 @@ impl Drop for MagpieClient {
 impl MagpieClient {
     /// Starts the Magpie daemon and the gatherer thread.
     pub fn new(waker: Waker) -> Self {
-        Self::spawn(waker, true, gather_from_magpie)
+        Self::spawn(waker, !crate::is_flatpak(), gather_from_magpie)
     }
 
     /// Replays recorded readings instead of talking to Magpie; useful for tests and benchmarks.
@@ -641,17 +641,22 @@ fn gather_from_magpie(ctx: ThreadCtx) {
 
         if !reduced {
             readings.running_processes = timed!("Process", Processes, magpie.processes());
-            readings.process_users = timed!(
-                "Process users",
-                Users,
-                users.resolve(&readings.running_processes)
-            );
-            // Per-process network traffic from TCP socket counters, no privileges needed
-            readings.network_unavailable = !timed!(
-                "Socket traffic",
-                Sockets,
-                sockets.sample(&mut readings.running_processes)
-            );
+            if crate::is_flatpak() {
+                // These collectors access sandbox-local /proc and cannot match host PIDs safely.
+                readings.network_unavailable = true;
+            } else {
+                readings.process_users = timed!(
+                    "Process users",
+                    Users,
+                    users.resolve(&readings.running_processes)
+                );
+                // Per-process network traffic from TCP socket counters, no privileges needed
+                readings.network_unavailable = !timed!(
+                    "Socket traffic",
+                    Sockets,
+                    sockets.sample(&mut readings.running_processes)
+                );
+            }
             readings.running_apps = timed!("Running apps", Apps, magpie.apps());
         }
 

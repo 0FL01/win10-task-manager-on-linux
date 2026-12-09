@@ -242,12 +242,22 @@ impl Worker {
                     id,
                     epoch: self.status.epoch,
                     privileged: false,
-                    result: Err("SPD is unavailable for recorded or synthetic data.".into()),
+                    result: Err(if crate::is_flatpak() {
+                        "Raw SPD access is not available in the Flatpak build."
+                    } else {
+                        "SPD is unavailable for recorded or synthetic data."
+                    }
+                    .into()),
                 }
             } else {
                 self.completion(
                     id,
-                    Err("Hardware access is unavailable for recorded or synthetic data.".into()),
+                    Err(if crate::is_flatpak() {
+                        "Extended hardware access requires the native package."
+                    } else {
+                        "Hardware access is unavailable for recorded or synthetic data."
+                    }
+                    .into()),
                 )
             });
             return pending;

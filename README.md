@@ -267,55 +267,34 @@ publishes it with the native packages. On systems without FUSE, run it with
 
 The Snap package is built from the portable tree produced by `support/build-portable.sh`.
 
-### Building - Flatpak
+### Flatpak preview (x86_64)
 
-**Requirements:**
+The `flatpak-preview` job packages the verified Debian CI input. Its bundle and
+SHA-256 are CI artifacts, not GitHub Release assets. The old source manifest
+under `flatpak/` is not used by this job.
 
-* Flatpak
-* Flatpak-Builder
-
-The frontend vendor list `flatpak/cargo-sources.json` is generated from the root `Cargo.lock`.
-After changing that lockfile, regenerate it with the
-[official Cargo generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo):
-`python3 flatpak-cargo-generator.py Cargo.lock -o flatpak/cargo-sources.json`
-(the generator requires `aiohttp` and `tomlkit`). The backend's vendor list is separate:
-`flatpak/cargo-sources-magpie.json` corresponds to `subprojects/magpie/Cargo.lock`.
-The backend sources are tracked here; only the pinned app-rummage dependency is a submodule.
-
-Add the `flathub` repo is not already present:
+To try a downloaded preview without installing system packages:
 
 ```bash
-flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-```
-
-Install the required Flatpak runtimes and SDKs:
-
-```bash
-flatpak install -y \
-    org.freedesktop.Platform//25.08 \
-    org.freedesktop.Sdk//25.08
-```
-
-Finally build a Flatpak package:
-
-```bash
-cd flatpak
-flatpak-builder --repo=repo --ccache --force-clean build io.github.taskmanager.TaskManager.json
-flatpak build-bundle repo taskmanager.flatpak io.github.taskmanager.TaskManager
-```
-
-Install the package:
-
-```bash
-flatpak uninstall -y io.github.taskmanager.TaskManager
-flatpak install -y taskmanager.flatpak
-```
-
-Run the app from your launcher or from the command-line:
-
-```bash
+sha256sum -c TaskManager-VERSION-x86_64.flatpak.sha256
+flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.freedesktop.Platform//25.08
+flatpak install --user --bundle ./TaskManager-VERSION-x86_64.flatpak
 flatpak run io.github.taskmanager.TaskManager
 ```
+
+The UI runs inside the Flatpak. To read host processes and sensors, it starts
+the bundled Magpie daemon on the host as your current user, using the
+`org.freedesktop.Flatpak` D-Bus permission. **That permission permits host
+commands as your user**; it is not equivalent to a fully isolated application
+and does not grant root access. The daemon requires a compatible host glibc
+and libgbm. Hardware still subject to the host's permissions is not elevated
+by the bundle. Per-process traffic and user names are unavailable in this
+preview; total network interface counters still come from the host. Extended
+hardware monitoring and raw SPD reads require the native package.
+
+This is not a Flathub listing. Do not remove the native package to test the
+preview. No host helper, systemd unit or polkit rule is installed by the bundle.
 
 ## Based on Mission Center
 

@@ -173,93 +173,40 @@ fn random_string<const CAP: usize>() -> ArrayString<CAP> {
 }
 
 fn magpie_command(socket_addr: &str) -> std::process::Command {
-    fn executable() -> std::path::PathBuf {
-        let exe_simple = "missioncenter-magpie".to_owned();
-
-        if is_flatpak() {
-            let flatpak_app_path = flatpak_app_path();
-
-            let cmd_glibc_status = cmd_flatpak_host!(&format!(
-                "{}/bin/missioncenter-magpie-glibc --test",
-                flatpak_app_path
-            ))
-            .status()
-            .is_ok_and(|exit_status| exit_status.success());
-            if cmd_glibc_status {
-                let exe_glibc = format!("{}/bin/missioncenter-magpie-glibc", flatpak_app_path);
-                g_debug!(
-                    "TaskManager::Gatherer",
-                    "Magpie executable name: {}",
-                    &exe_glibc
-                );
-                return exe_glibc.into();
-            }
-
-            let cmd_musl_status = cmd_flatpak_host!(&format!(
-                "{}/bin/missioncenter-magpie-musl --test",
-                flatpak_app_path
-            ))
-            .status()
-            .is_ok_and(|exit_status| exit_status.success());
-            if cmd_musl_status {
-                let exe_musl = format!("{}/bin/missioncenter-magpie-musl", flatpak_app_path);
-                g_debug!(
-                    "TaskManager::Gatherer",
-                    "Magpie executable name: {}",
-                    &exe_musl
-                );
-                return exe_musl.into();
-            }
-        }
-
-        // Installed/portable builds keep their matching daemon beside the UI.
-        // PATH is useful only when running the UI from a Cargo development tree.
-        if !is_flatpak() {
-            if let Ok(current) = std::env::current_exe() {
-                if let Some(directory) = current.parent() {
-                    let sibling = directory.join(&exe_simple);
-                    let development_tree = directory
-                        .file_name()
-                        .is_some_and(|name| name == "debug" || name == "release");
-                    // A missing installed sibling is an incomplete installation;
-                    // spawning its absolute path reports that error directly.
-                    if sibling.is_file() || !development_tree {
-                        g_debug!(
-                            "TaskManager::Gatherer",
-                            "Magpie executable name: {}",
-                            sibling.display()
-                        );
-                        return sibling;
-                    }
-                }
-            }
-        }
-
-        g_debug!(
-            "TaskManager::Gatherer",
-            "Magpie executable name: {}",
-            &exe_simple
-        );
-
-        exe_simple.into()
-    }
-
     let mut command = if is_flatpak() {
-        let mut cmd = std::process::Command::new("/app/bin/missioncenter-spawner");
-        cmd.arg("-v")
-            .arg("--env=LD_PRELOAD=")
+        let app_path = std::path::Path::new(flatpak_app_path());
+        let app = if app_path.is_absolute() {
+            app_path
+        } else {
+            // Guaranteed not to resolve a binary from the host PATH.
+            std::path::Path::new("/dev/null")
+        };
+        let mut cmd = std::process::Command::new("/usr/bin/flatpak-spawn");
+        cmd.args(["--host", "--watch-bus", "--env=LD_PRELOAD="])
             .arg(format!(
-                "--env=MC_MAGPIE_HW_DB={}/share/missioncenter/hw.db",
-                flatpak_app_path()
+                "--env=MC_MAGPIE_HW_DB={}",
+                app.join("share/missioncenter/hw.db").display()
             ))
             .arg(format!(
                 "--env=RUST_LOG={}",
                 std::env::var("RUST_LOG").unwrap_or_default()
             ))
-            .arg(executable());
+            .arg(app.join("bin/missioncenter-magpie"));
         cmd
     } else {
-        std::process::Command::new(executable())
+        let name = "missioncenter-magpie";
+        let executable = std::env::current_exe()
+            .ok()
+            .and_then(|current| {
+                let directory = current.parent()?;
+                let sibling = directory.join(name);
+                let development_tree = directory
+                    .file_name()
+                    .is_some_and(|name| name == "debug" || name == "release");
+                (sibling.is_file() || !development_tree).then_some(sibling)
+            })
+            .unwrap_or_else(|| name.into());
+        std::process::Command::new(executable)
     };
 
     command
@@ -550,8 +497,9 @@ impl Client {
             } else {
                 if is_flatpak() {
                     Arc::from(format!(
-                        "ipc://{}/magpie.ipc\0",
-                        flatpak_data_dir().display()
+                        "ipc://{}/magpie-{}.ipc\0",
+                        flatpak_data_dir().display(),
+                        random_string::<8>()
                     ))
                 } else {
                     Arc::from(format!("ipc:///tmp/magpie_{}.ipc\0", random_string::<8>()))
@@ -682,6 +630,15 @@ impl Client {
             std::thread::spawn(|| {}),
         );
         let _ = child_thread.join();
+        // The persistent app data directory outlives the async host-spawn process.
+        // This path is unique to this client; never unlink an external debug socket.
+        if let (true, None, Some(path)) = (
+            is_flatpak(),
+            std::env::var_os(ENV_MC_DEBUG_MAGPIE_PROCESS_SOCK),
+            self.socket_addr.strip_prefix("ipc://"),
+        ) {
+            let _ = std::fs::remove_file(path.trim_end_matches('\0'));
+        }
     }
 }
 

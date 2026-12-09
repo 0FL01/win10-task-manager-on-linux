@@ -27,20 +27,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-macro_rules! cmd_flatpak_host {
-    ($cmd: expr) => {{
-        use std::process::Command;
-
-        const FLATPAK_SPAWN_CMD: &str = "/usr/bin/flatpak-spawn";
-
-        let mut cmd = Command::new(FLATPAK_SPAWN_CMD);
-        cmd.arg("--host").arg("sh").arg("-c");
-        cmd.arg($cmd);
-
-        cmd
-    }};
-}
-
 // Verbatim copy of the GTK application's IPC client; kept close to upstream on purpose.
 #[allow(clippy::all)]
 mod client;
@@ -96,7 +82,15 @@ fn flatpak_data_dir() -> &'static Path {
 
     DATA_DIR
         .get_or_init(|| {
-            let path = user_home().join(".var/app/io.github.taskmanager.TaskManager/data");
+            // The sandbox can rewrite XDG_RUNTIME_DIR to /run/user/<uid> even
+            // when the outer session uses a different path. The app data mount
+            // is shared at the same path with the host-side daemon.
+            let path = std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .filter(|dir| dir.is_absolute())
+                .unwrap_or_else(|| {
+                    user_home().join(".var/app/io.github.taskmanager.TaskManager/data")
+                });
             std::fs::create_dir_all(&path).expect("Failed to create flatpak data directory");
             path
         })

@@ -43,6 +43,11 @@ class CollectReleaseTests(unittest.TestCase):
                 json.dumps({"target": "appimage"})
             )
 
+            preview = downloads / "taskmanager-flatpak-preview"
+            preview.mkdir()
+            (preview / "TaskManager-1.2.7-x86_64.flatpak").write_bytes(b"preview only")
+            (preview / "TaskManager-1.2.7-x86_64.flatpak.sha256").write_text("preview checksum")
+
             command = [
                 sys.executable,
                 str(ROOT / "support/ci/collect-release.py"),

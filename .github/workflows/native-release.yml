@@ -316,6 +316,39 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  flatpak-preview:
+    # Build on CI without attaching to public releases until the host smoke gate is qualified.
+    needs: [metadata, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Download verified Debian payload
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: native-debian13
+          path: target/flatpak-debian-input
+      - name: Install packaging tools and pinned runtime branch
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak binutils xz-utils
+          flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak --user install --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+      - name: Build preview bundle
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: support/ci/build-flatpak.sh target/flatpak-debian-input "$VERSION" "$GITHUB_SHA" target/ci-flatpak
+      - name: Upload preview bundle and checksum
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: taskmanager-flatpak-preview
+          path: target/ci-flatpak/*
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
     needs: [metadata, checks, native]
     if: github.ref == 'refs/heads/main' && needs.checks.result == 'success' && needs.native.result == 'success'
