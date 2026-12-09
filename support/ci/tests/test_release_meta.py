@@ -88,7 +88,7 @@ class ReleaseEligibilityTests(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "--quiet", "-m", "docs and CI")
         release_meta.stamp(self.root, "1.2.99", "2026-10-11")
-        self.assertFalse(release_meta.rust_changes(self.root, "refs/tags/v1.2.0", "HEAD"))
+        self.assertFalse(release_meta.release_inputs_changed(self.root, "refs/tags/v1.2.0", "HEAD"))
 
     def test_unpublished_rust_survives_later_ci_fix_and_revert_needs_no_release(self):
         (self.root / "main.rs").write_text("fn main() { println!(\"new\"); }\n")
@@ -97,13 +97,13 @@ class ReleaseEligibilityTests(unittest.TestCase):
         (self.root / "README.md").write_text("CI fix\n")
         self.git("add", ".")
         self.git("commit", "--quiet", "-m", "later CI fix")
-        self.assertTrue(release_meta.rust_changes(self.root, "refs/tags/v1.2.0", "HEAD"))
+        self.assertTrue(release_meta.release_inputs_changed(self.root, "refs/tags/v1.2.0", "HEAD"))
         self.git("tag", "v1.2.1")
-        self.assertFalse(release_meta.rust_changes(self.root, "refs/tags/v1.2.1", "HEAD"))
+        self.assertFalse(release_meta.release_inputs_changed(self.root, "refs/tags/v1.2.1", "HEAD"))
         (self.root / "main.rs").write_text("fn main() {}\n")
         self.git("add", ".")
         self.git("commit", "--quiet", "-m", "revert Rust")
-        self.assertFalse(release_meta.rust_changes(self.root, "refs/tags/v1.2.0", "HEAD"))
+        self.assertFalse(release_meta.release_inputs_changed(self.root, "refs/tags/v1.2.0", "HEAD"))
 
     def test_cargo_inputs_and_submodule_revision_count(self):
         for path in ("Cargo.toml", "subprojects/magpie/Cargo.lock"):
@@ -113,23 +113,35 @@ class ReleaseEligibilityTests(unittest.TestCase):
             target.write_text("changed Rust build input\n")
             self.git("add", ".")
             self.git("commit", "--quiet", "-m", "Cargo change")
-            self.assertTrue(release_meta.rust_changes(self.root, base, "HEAD"))
+            self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
         base = self.git("rev-parse", "HEAD")
         self.git("update-index", "--add", "--cacheinfo",
                  f"160000,{base},subprojects/magpie/platform-linux/crates/app-rummage")
         self.git("commit", "--quiet", "-m", "pinned Rust dependency")
-        self.assertTrue(release_meta.rust_changes(self.root, base, "HEAD"))
+        self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
+
+    def test_flatpak_runtime_update_is_a_release_input(self):
+        target = self.root / "support/ci/flatpak-runtime.version"
+        target.parent.mkdir(parents=True)
+        target.write_text("25.08\n")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "published runtime")
+        base = self.git("rev-parse", "HEAD")
+        target.write_text("26.08\n")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "flatpak runtime upgrade")
+        self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
 
     def test_removed_rust_path_counts_even_when_renamed_to_markdown(self):
         (self.root / "main.rs").rename(self.root / "README.md")
         self.git("add", "-A")
         self.git("commit", "--quiet", "-m", "rename Rust to docs")
-        self.assertTrue(release_meta.rust_changes(self.root, "refs/tags/v1.2.0", "HEAD"))
+        self.assertTrue(release_meta.release_inputs_changed(self.root, "refs/tags/v1.2.0", "HEAD"))
 
     def test_first_release_and_missing_git_baseline(self):
-        self.assertTrue(release_meta.rust_changes(self.root, None, "HEAD"))
+        self.assertTrue(release_meta.release_inputs_changed(self.root, None, "HEAD"))
         with self.assertRaises(subprocess.CalledProcessError):
-            release_meta.rust_changes(self.root, "refs/tags/missing", "HEAD")
+            release_meta.release_inputs_changed(self.root, "refs/tags/missing", "HEAD")
 
     def test_latest_release_lookup_distinguishes_absence_from_errors(self):
         with patch.object(release_meta, "urlopen", return_value=io.BytesIO(b'{"tag_name":"v1.2.0"}')):
@@ -160,7 +172,7 @@ class ReleaseEligibilityTests(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "--quiet", "-m", "newer Rust")
         self.git("tag", "v1.2.2")
-        self.assertTrue(release_meta.rust_changes(self.root, "refs/tags/v1.2.2", old_head))
+        self.assertTrue(release_meta.release_inputs_changed(self.root, "refs/tags/v1.2.2", old_head))
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": "test/repo", "GITHUB_API_URL": "https://api.github.com", "GH_TOKEN": "token"}):
             with patch.object(release_meta, "latest_release_tag", return_value="v1.2.2"):
                 self.assertEqual(release_meta.eligibility(self.root, old_head, "1.2.1"), (False, "v1.2.2"))

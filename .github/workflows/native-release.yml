@@ -346,7 +346,10 @@ jobs:
             bash -c '
               set -euo pipefail
               flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-              flatpak install --noninteractive --no-related flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+              runtime_version=$(<support/ci/flatpak-runtime.version)
+              [[ $runtime_version =~ ^[0-9]{2}\.[0-9]{2}$ ]]
+              flatpak install --noninteractive --no-related flathub \
+                "org.freedesktop.Platform//$runtime_version" "org.freedesktop.Sdk//$runtime_version"
               support/ci/build-flatpak.sh target/flatpak-debian-input "$VERSION" "$GITHUB_SHA" /out
               cd /out
               sha256sum --strict -c "TaskManager-${VERSION}-x86_64.flatpak.sha256"
@@ -376,7 +379,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
-      - name: Check unpublished Rust changes
+      - name: Check unpublished release inputs
         id: eligibility
         env:
           GH_TOKEN: ${{ github.token }}

@@ -65,7 +65,7 @@ def latest_release_tag(repository, api_url, token):
     return tag
 
 
-def rust_changes(root, base, head):
+def release_inputs_changed(root, base, head):
     if base:
         args = ["diff", "--no-renames", "--name-only", "-z", f"{base}^{{commit}}", f"{head}^{{commit}}", "--"]
     else:
@@ -77,6 +77,7 @@ def rust_changes(root, base, head):
         path.endswith(b".rs")
         or path.rsplit(b"/", 1)[-1] in (b"Cargo.toml", b"Cargo.lock")
         or path == b"subprojects/magpie/platform-linux/crates/app-rummage"
+        or path == b"support/ci/flatpak-runtime.version"
         for path in paths
     )
 
@@ -94,7 +95,7 @@ def eligibility(root, head, version):
         if tuple(map(int, version.split("."))) <= tuple(map(int, latest[1:].split("."))):
             return False, latest
     base = f"refs/tags/{latest}" if latest else None
-    return rust_changes(root, base, head), latest
+    return release_inputs_changed(root, base, head), latest
 
 
 def stamp(root, version, release_date):

@@ -13,7 +13,8 @@ output=$(realpath -m "$4")
 app=io.github.taskmanager.TaskManager
 sdk=org.freedesktop.Sdk
 runtime=org.freedesktop.Platform
-runtime_version=25.08
+runtime_version=$(<"$(dirname -- "${BASH_SOURCE[0]}")/flatpak-runtime.version")
+[[ $runtime_version =~ ^[0-9]{2}\.[0-9]{2}$ ]]
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $commit =~ ^[0-9a-f]{40}$ ]]
 shopt -s nullglob
 debs=("$inputs"/*.deb)

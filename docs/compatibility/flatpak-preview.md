@@ -3,7 +3,7 @@
 `support/ci/build-flatpak.sh` takes the verified, version-stamped Debian 13
 x86_64 job output. It does not install the package or copy its host-only
 polkit, systemd or privileged helper files. The Flatpak uses Freedesktop
-Platform 25.08 for the UI, but its bundled Magpie executable runs on the host
+Platform 26.08 for the UI, but its bundled Magpie executable runs on the host
 as the caller. It must also pass its host ABI self-test. A broad host D-Bus
 permission is intentionally explicit; this is not full containment, nor a
 grant of root.
@@ -13,6 +13,25 @@ in the GitHub Release alongside the native packages, AppImage and sources.
 The manual smoke matrix is x86_64. Fedora Atomic/Kinoite and other GPU/driver
 combinations are still worth testing before claiming parity. GitHub Releases
 are separate from Flathub publication.
+
+## Runtime and dependency policy
+
+The build script and GitHub workflow both read `support/ci/flatpak-runtime.version`.
+The first published bundle, v1.2.69, used 25.08. The 26.08 candidate was
+validated with Freedesktop SDK 26.08.6 and the Flathub Mesa 26.2.8 GL extension.
+Bundles reference a supported runtime branch; Flathub supplies patched releases
+on that branch independently of the app. A runtime branch change qualifies as
+a release input even when the Rust binaries have no source changes.
+
+The host daemon and its private ABI libraries still come from the verified
+Debian 13 payload. In v1.2.69 these were Debian's libdrm 2.4.124-2 (including
+the AMD ABI), libudev from systemd 257.13 and libcap 2.75, including Debian
+revisions. Keep the host compatibility floor (GLIBC 2.39 in the measured
+binaries) rather than mixing binary packages from a newer distribution.
+The old GitLab chroot, eudev and libdrm 2.4.100 are not in the public bundle.
+
+The 26.08 package passed three cycles of five live samples and the Xvfb GUI
+smoke on Debian 13, Ubuntu 24.04 and Arch with the same tested host payload.
 
 ## Local smoke
 
@@ -43,7 +62,7 @@ settings, not instructions for running the released package on a normal host.
 
 ## Validated Linux matrix (x86_64)
 
-The same NC Lab bundle completed three cycles of five real snapshots and a
+The original 25.08 NC Lab bundle completed three cycles of five real snapshots and a
 synthetic GUI smoke on Debian 13 (Flatpak 1.16.6), Ubuntu 24.04 (1.14.6),
 and an Arch rolling image (1.18.6). Debian also passed a second fresh install
 and a synthetic hwmon arm: the readable 42.125°C sensor and 1,170 RPM fan
