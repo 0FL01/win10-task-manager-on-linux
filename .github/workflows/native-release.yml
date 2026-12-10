@@ -103,8 +103,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - distro: fedora44
-            image: fedora:44
+          - distro: fedora45
+            image: fedora:45
           - distro: opensuse-tumbleweed
             image: opensuse/tumbleweed:latest
           - distro: arch
@@ -192,7 +192,7 @@ jobs:
             taskmanager-native-builder \
             bash -c '
               set -euo pipefail
-              if [[ "$DISTRO" == fedora44 || "$DISTRO" == opensuse-tumbleweed ]]; then
+              if [[ "$DISTRO" == fedora45 || "$DISTRO" == opensuse-tumbleweed ]]; then
                 source support/ci/prepare-libdrm-notices.sh "$DISTRO"
               fi
               bash support/ci/build-native.sh "$DISTRO" "$VERSION" target/ci-stage target/ci-packages

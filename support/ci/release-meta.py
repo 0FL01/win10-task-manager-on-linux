@@ -77,7 +77,7 @@ def release_inputs_changed(root, base, head):
         path.endswith(b".rs")
         or path.rsplit(b"/", 1)[-1] in (b"Cargo.toml", b"Cargo.lock")
         or path == b"subprojects/magpie/platform-linux/crates/app-rummage"
-        or path == b"support/ci/flatpak-runtime.version"
+        or path in (b"support/ci/flatpak-runtime.version", b"support/ci/build-native.sh")
         for path in paths
     )
 
@@ -192,7 +192,7 @@ def main():
             else:
                 needed, latest = eligibility(args.root, args.head, args.version)
                 values = f"release_needed={str(needed).lower()}\nlatest_tag={latest}\n"
-                print("Unpublished Rust changes found" if needed else "No release needed: Rust is unchanged or a newer run is already published", file=sys.stderr)
+                print("Unpublished release inputs found" if needed else "No release needed: release inputs are unchanged or a newer run is already published", file=sys.stderr)
             output = args.output or (Path(os.environ["GITHUB_OUTPUT"]) if "GITHUB_OUTPUT" in os.environ else None)
             if output:
                 with output.open("a") as stream:

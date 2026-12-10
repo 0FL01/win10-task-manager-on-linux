@@ -14,11 +14,11 @@ package=$(realpath "$2")
 version=$3
 
 case $distro in
-    fedora44)
+    fedora45)
         # Exercise optional hardware access even when the image disables weak dependencies.
         dnf install -y "$package" polkit
         package_version=$(rpm -q --qf '%{VERSION}-%{RELEASE}' taskmanager)
-        expected_version="${version}-1.fc44"
+        expected_version="${version}-1.fc45"
         ;;
     opensuse-tumbleweed)
         # Rolling mirrors can briefly advertise metadata they have not synced yet.
@@ -100,7 +100,7 @@ for soname in libX11.so.6 libXcursor.so.1 libX11-xcb.so.1 libXi.so.6 libxcb.so.1
 done
 
 case $distro in
-    fedora44)
+    fedora45)
         dnf install -y binutils dbus-x11 python3 xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-vulkan-drivers
         ;;
     opensuse-tumbleweed)

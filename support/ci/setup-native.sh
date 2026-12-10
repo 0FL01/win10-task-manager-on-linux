@@ -3,13 +3,13 @@ set -euo pipefail
 
 if [[ $# -ne 1 || $EUID -ne 0 ]]; then
     printf 'Usage: sudo %s DISTRO\n' "${0##*/}" >&2
-    printf 'DISTRO: fedora44 | opensuse-tumbleweed | arch | debian13 | ubuntu26.04\n' >&2
+    printf 'DISTRO: fedora45 | opensuse-tumbleweed | arch | debian13 | ubuntu26.04\n' >&2
     exit 2
 fi
 
 distro=$1
 case $distro in
-    fedora44)
+    fedora45)
         dnf install -y \
             binutils cmake curl dbus-devel desktop-file-utils dirmngr gettext git gcc gcc-c++ gnupg2 \
             hicolor-icon-theme libX11-devel libXcursor-devel libXi-devel libdrm-devel mesa-libgbm-devel libxcb-devel \

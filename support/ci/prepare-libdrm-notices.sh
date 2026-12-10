@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 1 || ( $1 != fedora44 && $1 != opensuse-tumbleweed ) ]]; then
-    printf 'Usage: %s fedora44|opensuse-tumbleweed\n' "${0##*/}" >&2
+if [[ $# -ne 1 || ( $1 != fedora45 && $1 != opensuse-tumbleweed ) ]]; then
+    printf 'Usage: %s fedora45|opensuse-tumbleweed\n' "${0##*/}" >&2
     exit 2
 fi
 

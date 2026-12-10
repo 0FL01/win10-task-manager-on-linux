@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
     printf 'Usage: %s DISTRO VERSION STAGE OUTPUT_DIR\n' "${0##*/}" >&2
-    printf 'DISTRO: fedora44 | opensuse-tumbleweed | arch | debian13 | ubuntu26.04\n' >&2
+    printf 'DISTRO: fedora45 | opensuse-tumbleweed | arch | debian13 | ubuntu26.04\n' >&2
 }
 
 if [[ $# -ne 4 ]]; then
@@ -25,9 +25,15 @@ if [[ $(uname -m) != x86_64 ]]; then
 fi
 
 case $distro in
-    fedora44|opensuse-tumbleweed|arch|debian13|ubuntu26.04) ;;
+    fedora45|opensuse-tumbleweed|arch|debian13|ubuntu26.04) ;;
     *) usage; exit 2 ;;
 esac
+
+# Do not stamp a Fedora 45 release on a build from a different Fedora image.
+if [[ $distro == fedora45 && $(rpm --eval '%{?fedora}') != 45 ]]; then
+    printf 'The fedora45 target requires Fedora 45\n' >&2
+    exit 2
+fi
 
 mkdir -p -- "$stage_arg" "$output_arg"
 stage=$(cd -- "$stage_arg" && pwd -P)
@@ -61,11 +67,11 @@ printf 'Building %s native stage for version %s\n' "$distro" "$version"
 (cd -- "$root" && cargo run --locked --quiet -p xtask -- install --prefix /usr --destdir "$stage")
 
 case $distro in
-    fedora44|opensuse-tumbleweed)
+    fedora45|opensuse-tumbleweed)
         topdir=$work/rpmbuild
         mkdir -p "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-        if [[ $distro == fedora44 ]]; then
-            dist_suffix=.fc44
+        if [[ $distro == fedora45 ]]; then
+            dist_suffix=.fc45
         else
             dist_suffix=.tw
         fi

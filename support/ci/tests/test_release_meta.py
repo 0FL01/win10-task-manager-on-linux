@@ -132,6 +132,18 @@ class ReleaseEligibilityTests(unittest.TestCase):
         self.git("commit", "--quiet", "-m", "flatpak runtime upgrade")
         self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
 
+    def test_native_target_update_is_a_release_input(self):
+        target = self.root / "support/ci/build-native.sh"
+        target.parent.mkdir(parents=True)
+        target.write_text("dist_suffix=.fc44\n")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "published native target")
+        base = self.git("rev-parse", "HEAD")
+        target.write_text("dist_suffix=.fc45\n")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "replace Fedora target")
+        self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
+
     def test_removed_rust_path_counts_even_when_renamed_to_markdown(self):
         (self.root / "main.rs").rename(self.root / "README.md")
         self.git("add", "-A")

@@ -63,7 +63,7 @@ than just the device's release year. See [hardware monitoring](docs/hardware-mon
 ## Installing
 
 Native packages are published in [GitHub Releases](https://github.com/0FL01/win10-task-manager-on-linux/releases)
-for Fedora 44 (`.rpm`), openSUSE Tumbleweed (`.rpm`), Arch Linux (`.pkg.tar.zst`), Debian 13 (`.deb`)
+for Fedora 45 (`.rpm`), openSUSE Tumbleweed (`.rpm`), Arch Linux (`.pkg.tar.zst`), Debian 13 (`.deb`)
 and Ubuntu 26.04 (`.deb`, x86_64). Builds run on every branch push. Successful `main` builds are
 released automatically only when Rust sources, Cargo manifests/lockfiles or the pinned app-rummage
 revision differ from the published latest release. Documentation-only changes do not create a

@@ -1,14 +1,14 @@
 # Build with BASE_IMAGE/NATIVE_DISTRO pairs:
-#   fedora:44 / fedora44
+#   fedora:45 / fedora45
 #   opensuse/tumbleweed:latest / opensuse-tumbleweed
 #   archlinux:base / arch
 #   debian:13 / debian13
 #   ubuntu:26.04 / ubuntu26.04
 # The parent workflow mounts its pinned Rustup/Cargo homes into this image.
-ARG BASE_IMAGE=fedora:44
+ARG BASE_IMAGE=fedora:45
 FROM ${BASE_IMAGE}
 
-ARG NATIVE_DISTRO=fedora44
+ARG NATIVE_DISTRO=fedora45
 ARG BUILDER_UID=1000
 ARG BUILDER_GID=1000
 

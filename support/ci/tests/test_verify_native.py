@@ -72,12 +72,27 @@ class VerifyNativeTests(unittest.TestCase):
         )
 
     def test_rpm_install_explicitly_includes_optional_hardware_prerequisites(self):
-        for distro, manager in (("fedora44", "dnf"), ("opensuse-tumbleweed", "zypper")):
+        for distro, manager in (("fedora45", "dnf"), ("opensuse-tumbleweed", "zypper")):
             with self.subTest(distro=distro):
                 result = self.install_arguments(distro, manager)
                 self.assertIn("polkit", result["args"])
                 if distro == "opensuse-tumbleweed":
                     self.assertIn("pkexec", result["args"])
+
+    def test_fedora45_build_rejects_a_fedora44_host(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            stage = Path(temporary) / "stage"
+            result = subprocess.run(
+                ["bash", "-c",
+                 'rpm() { echo 44; }; uname() { echo x86_64; }; export -f rpm uname; exec "$@"',
+                 "verify-host", "bash", str(ROOT / "support/ci/build-native.sh"),
+                 "fedora45", "1.2.7", str(stage), str(stage.with_name("output"))],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("requires Fedora 45", result.stderr)
+            self.assertFalse(stage.exists())
 
     def test_opensuse_helpers_include_xvfb_dependencies_and_session_daemon(self):
         result = self.install_arguments("opensuse-tumbleweed", "zypper", helpers=True)

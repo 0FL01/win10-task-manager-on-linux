@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class CollectReleaseTests(unittest.TestCase):
     def test_publishes_native_packages_appimage_and_project_sources(self):
         packages = {
-            "fedora44": ".rpm",
+            "fedora45": ".rpm",
             "opensuse-tumbleweed": ".rpm",
             "arch": ".pkg.tar.zst",
             "debian13": ".deb",
