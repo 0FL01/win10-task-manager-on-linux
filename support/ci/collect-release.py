@@ -2,7 +2,6 @@
 """Collect validated package artifacts into a flat GitHub Release payload."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -38,15 +37,9 @@ def main():
     if len(flatpaks) != 1 or flatpaks[0].name != flatpak_name:
         raise SystemExit(f"expected exactly one Flatpak named {flatpak_name}, found {len(flatpaks)}")
     flatpak = flatpaks[0]
-    checksums = [path for path in files if path.name.endswith(".flatpak.sha256")]
-    checksum = flatpak.with_name(flatpak.name + ".sha256")
-    if checksums != [checksum]:
-        raise SystemExit("expected exactly one matching Flatpak SHA-256 beside the bundle")
-    with flatpak.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    if checksum.read_text().split() != [digest, flatpak.name]:
-        raise SystemExit("Flatpak SHA-256 verification failed")
-    packages = native_packages + appimages + [flatpak, checksum]
+    if flatpak.stat().st_size == 0:
+        raise SystemExit(f"Flatpak bundle is empty: {flatpak.name}")
+    packages = native_packages + appimages + [flatpak]
     package_names = set()
     for package in sorted(packages):
         if package.name in package_names:

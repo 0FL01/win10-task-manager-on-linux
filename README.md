@@ -65,13 +65,12 @@ than just the device's release year. See [hardware monitoring](docs/hardware-mon
 Native packages are published in [GitHub Releases](https://github.com/0FL01/win10-task-manager-on-linux/releases)
 for Fedora 45 (`.rpm`), openSUSE Tumbleweed (`.rpm`), Arch Linux (`.pkg.tar.zst`), Debian 13 (`.deb`)
 and Ubuntu 26.04 (`.deb`, x86_64). Builds run on every branch push. Successful `main` builds are
-released automatically only when Rust sources, Cargo manifests/lockfiles or the pinned app-rummage
-revision differ from the published latest release. Documentation-only changes do not create a
-release unless they include previously unpublished Rust changes or a Flatpak runtime update; fixing CI can publish those changes
-without a manual release. With no published release, the existing Rust code is released once.
+released automatically when release inputs differ from the latest published release: Rust sources,
+Cargo manifests and lockfiles, the pinned app-rummage revision, or the package targets, runtime
+and asset collection inputs. Documentation-only changes do not trigger a new release on their own.
 Older workflow runs do not release after a newer version has been published.
 The application patch version increases for each workflow run, so gaps are expected when
-other branches, failed runs or unchanged Rust inputs consume version numbers. The packages replace/conflict with older
+other branches, failed runs or unchanged release inputs consume version numbers. The packages replace/conflict with older
 Mission Center package names where they install the same `missioncenter-magpie` daemon.
 
 For local Fedora development, `cargo xtask rpm` still builds an RPM using the current workspace version.
@@ -269,13 +268,11 @@ The Snap package is built from the portable tree produced by `support/build-port
 
 ### Flatpak (x86_64)
 
-The `flatpak` job packages the verified Debian CI input. Its bundle and
-SHA-256 are attached to GitHub Releases. The old opt-in GitLab source manifest under `flatpak/` is not used by GitHub Releases. The runtime branch for GitHub lives in `support/ci/flatpak-runtime.version`.
+The `flatpak` job packages the verified Debian CI input and attaches the bundle to GitHub Releases. The old opt-in GitLab source manifest under `flatpak/` is not used by GitHub Releases. The runtime branch for GitHub lives in `support/ci/flatpak-runtime.version`.
 
 To install a downloaded bundle without installing system packages:
 
 ```bash
-sha256sum -c TaskManager-VERSION-x86_64.flatpak.sha256
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install --user flathub org.freedesktop.Platform//26.08
 flatpak install --user --bundle ./TaskManager-VERSION-x86_64.flatpak

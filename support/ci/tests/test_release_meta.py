@@ -144,6 +144,18 @@ class ReleaseEligibilityTests(unittest.TestCase):
         self.git("commit", "--quiet", "-m", "replace Fedora target")
         self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
 
+    def test_release_asset_changes_are_a_release_input(self):
+        target = self.root / "support/ci/collect-release.py"
+        target.parent.mkdir(parents=True)
+        target.write_text("# published asset set\n")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "published assets")
+        base = self.git("rev-parse", "HEAD")
+        target.write_text("# publish Flatpak without a sidecar\n")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "change release assets")
+        self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
+
     def test_removed_rust_path_counts_even_when_renamed_to_markdown(self):
         (self.root / "main.rs").rename(self.root / "README.md")
         self.git("add", "-A")

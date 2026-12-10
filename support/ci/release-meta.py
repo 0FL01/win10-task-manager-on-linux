@@ -77,7 +77,10 @@ def release_inputs_changed(root, base, head):
         path.endswith(b".rs")
         or path.rsplit(b"/", 1)[-1] in (b"Cargo.toml", b"Cargo.lock")
         or path == b"subprojects/magpie/platform-linux/crates/app-rummage"
-        or path in (b"support/ci/flatpak-runtime.version", b"support/ci/build-native.sh")
+        or path in (
+            b"support/ci/flatpak-runtime.version", b"support/ci/build-native.sh",
+            b"support/ci/collect-release.py",
+        )
         for path in paths
     )
 

@@ -330,7 +330,7 @@ jobs:
         with:
           name: native-debian13
           path: target/flatpak-debian-input
-      - name: Build Flatpak and verify its checksum
+      - name: Build Flatpak bundle
         env:
           VERSION: ${{ needs.metadata.outputs.version }}
         run: |
@@ -351,14 +351,12 @@ jobs:
               flatpak install --noninteractive --no-related flathub \
                 "org.freedesktop.Platform//$runtime_version" "org.freedesktop.Sdk//$runtime_version"
               support/ci/build-flatpak.sh target/flatpak-debian-input "$VERSION" "$GITHUB_SHA" /out
-              cd /out
-              sha256sum --strict -c "TaskManager-${VERSION}-x86_64.flatpak.sha256"
             '
-      - name: Upload verified bundle and checksum
+      - name: Upload Flatpak bundle
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: taskmanager-flatpak
-          path: target/ci-flatpak/*
+          path: target/ci-flatpak/*.flatpak
           if-no-files-found: error
           retention-days: 14
 
@@ -441,8 +439,8 @@ jobs:
           fi
           shopt -s nullglob
           assets=(target/release-assets/*)
-          if [[ ${#assets[@]} -ne 9 ]]; then
-            echo "Expected five native packages, one AppImage, Flatpak and checksum, and one source archive" >&2
+          if [[ ${#assets[@]} -ne 8 ]]; then
+            echo "Expected five native packages, one AppImage, one Flatpak bundle and one source archive" >&2
             exit 1
           fi
           gh release create "$tag" \

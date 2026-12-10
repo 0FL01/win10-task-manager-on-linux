@@ -66,7 +66,4 @@ readelf -d "$root/bin/missioncenter-magpie" | grep -F '[$ORIGIN/../lib/taskmanag
 flatpak build-export --arch=x86_64 "$tmp/repo" "$tmp/build" stable
 flatpak build-bundle --arch=x86_64 --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
     "$tmp/repo" "$bundle" "$app" stable
-(
-    cd "$output"
-    sha256sum "$(basename "$bundle")" > "$(basename "$bundle").sha256"
-)
+test -s "$bundle"
