@@ -18,7 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZero;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -66,6 +66,21 @@ pub struct AppCache {
     apps: Vec<App>,
     cached_icons: SharedIcons,
     unresolved_icons: HashMap<String, String>,
+}
+
+impl AppCache {
+    fn replace_apps(&mut self, apps: Vec<App>) {
+        // A client may still be requesting icons for the last published app list
+        // while the next one is being collected. Keep both generations available.
+        let keep: HashSet<&str> = self
+            .apps
+            .iter()
+            .chain(&apps)
+            .map(|app| app.id.as_str())
+            .collect();
+        self.cached_icons.retain(|id, _| keep.contains(id.as_str()));
+        self.apps = apps;
+    }
 }
 
 impl magpie_platform::apps::AppCache for AppCache {
@@ -119,7 +134,7 @@ impl magpie_platform::apps::AppCache for AppCache {
             }
         }
 
-        self.apps = running_apps
+        let apps = running_apps
             .drain(..)
             .map(|(app, mut pids)| App {
                 id: app.id.as_ref().to_string(),
@@ -132,6 +147,7 @@ impl magpie_platform::apps::AppCache for AppCache {
                 pids: pids.drain(..).map(NonZero::<u32>::get).collect(),
             })
             .collect();
+        self.replace_apps(apps);
         matching.items(processes.len());
         drop(matching);
 
@@ -212,6 +228,33 @@ impl magpie_platform::apps::AppCache for AppCache {
 mod tests {
     use super::*;
     use magpie_platform::apps::AppCache as _;
+
+    #[test]
+    fn keep_previous_and_current_app_icons_only() {
+        let mut cache = AppCache::new();
+        let app = |id: &str| App {
+            id: id.into(),
+            ..Default::default()
+        };
+        cache.apps = vec![app("previous"), app("running")];
+        for id in ["expired", "previous", "running", "new"] {
+            cache
+                .cached_icons
+                .insert(id.into(), Arc::new(Icon { icon: None }));
+        }
+        let published = cache.cached_icons();
+        cache.replace_apps(vec![app("running"), app("new")]);
+        assert_eq!(cache.cached_icons.len(), 3);
+        assert!(!cache.cached_icons.contains_key("expired"));
+        assert!(published.contains_key("expired"));
+        cache.replace_apps(vec![app("running"), app("new")]);
+        assert!(!cache.cached_icons.contains_key("previous"));
+        assert!(cache.cached_icons.contains_key("running"));
+        assert!(cache.cached_icons.contains_key("new"));
+        cache.replace_apps(vec![]);
+        cache.replace_apps(vec![]);
+        assert!(cache.cached_icons.is_empty());
+    }
 
     #[test]
     fn published_icons_share_payload_and_survive_replacement() {
