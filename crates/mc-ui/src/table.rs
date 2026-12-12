@@ -129,10 +129,24 @@ impl TableView {
     pub fn update(&mut self, readings: &Readings, gpu: &mc_core::gpu::GpuSnapshot) {
         use mc_magpie::profile::{Phase, Span};
         let stage = Span::new(Phase::TableTree);
+        let selected_process = self
+            .selected_node()
+            .filter(|node| node.kind == RowKind::Process)
+            .map(|node| (node.pid, node.process_start_time_ticks));
         self.tree = match self.kind {
             TableKind::Apps => Tree::apps(readings),
             TableKind::Services => Tree::services(readings),
         };
+        // A reused PID is not the process the user selected on the previous snapshot.
+        if selected_process.is_some_and(|identity| {
+            self.selected_node().is_none_or(|node| {
+                node.kind != RowKind::Process
+                    || (node.pid, node.process_start_time_ticks) != identity
+            })
+        }) {
+            self.selected = None;
+            self.scroll_to = None;
+        }
         drop(stage);
         let stage = Span::new(Phase::TableGpu);
         self.tree.apply_gpu(readings, gpu);
@@ -433,6 +447,30 @@ pub fn row_icon(ui: &mut Ui, cx: &mut Cx, icon: &RowIcon, size: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn process_selection_does_not_follow_a_reused_pid() {
+        let mut readings = mc_magpie::synthetic_readings(0, 10);
+        readings
+            .running_processes
+            .get_mut(&100)
+            .unwrap()
+            .start_time_ticks = Some(42);
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&readings, &Default::default());
+        table.selected = Some("processes/p100".into());
+        table.update(&readings, &Default::default());
+        assert_eq!(table.selected_pids(), [100]);
+
+        readings
+            .running_processes
+            .get_mut(&100)
+            .unwrap()
+            .start_time_ticks = Some(43);
+        table.update(&readings, &Default::default());
+        assert!(table.selected.is_none());
+        assert!(table.process_action(Request::TerminateProcesses).is_none());
+    }
 
     #[test]
     fn gpu_text_is_lazy_and_expires_with_the_snapshot() {

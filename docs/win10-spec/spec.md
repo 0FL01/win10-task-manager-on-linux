@@ -186,6 +186,8 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   The list moves down only while the strip is open; the tabs and footer do not move.
 - Match names and displayed IDs without case sensitivity; Services also matches descriptions.
   Show context for matching processes in collapsed groups without changing saved expansion.
+  When the Name column is wide enough, cap filtered indentation to reserve 96 points for text;
+  deep matching rows must not become blank simply because search reveals their ancestors.
   Filtered process actions only target visible individual processes, not aggregate groups.
 
 ## Scroll bar (vertical, all list views)

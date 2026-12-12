@@ -808,10 +808,6 @@ impl App {
             content.min,
             egui::vec2(content.width(), metrics::TABLE_FILTER_H),
         );
-        if std::mem::take(&mut self.focus_table_filter) {
-            ui.ctx()
-                .memory_mut(|m| m.request_focus(Self::table_filter_id()));
-        }
         let mut close = false;
         ui.scope_builder(
             egui::UiBuilder::new().max_rect(row.shrink(metrics::TABLE_FILTER_PAD)),
@@ -1087,6 +1083,7 @@ impl App {
                 if self.can_filter_table() {
                     if menu::item(ui, &i18n("Search"), "Ctrl+F", true) {
                         self.open_table_filter();
+                        ui.ctx().request_repaint();
                     }
                     menu::separator(ui);
                 }
@@ -1245,6 +1242,11 @@ impl App {
 
         let mut commands = vec![];
         self.shortcuts(&ctx, &mut commands);
+        // Ctrl+F focuses before this pass's text events. The View menu opens later in
+        // the pass, so its click is finished by the time we give the new field focus.
+        if std::mem::take(&mut self.focus_table_filter) {
+            ctx.memory_mut(|m| m.request_focus(Self::table_filter_id()));
+        }
 
         // The whole viewport is the window (client-side decorations); ignore parent margins
         let window = ctx.content_rect();
@@ -2247,6 +2249,70 @@ mod tests {
                 text_center(&original, &heading)
             );
         }
+    }
+
+    #[test]
+    fn table_search_from_view_menu_focuses_the_field_after_the_click() {
+        for page in [MainPage::Processes, MainPage::Services] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 100, page);
+            let default = pass(&ctx, &mut app, vec![]);
+            let view = text_center(&default, &i18n("View")).unwrap();
+            pass(&ctx, &mut app, vec![Event::PointerMoved(view)]);
+            pass(&ctx, &mut app, press(view));
+            pass(&ctx, &mut app, release(view));
+            let menu = pass(&ctx, &mut app, vec![]);
+            let search = text_center(&menu, &i18n("Search")).expect("View menu contains Search");
+            pass(&ctx, &mut app, vec![Event::PointerMoved(search)]);
+            pass(&ctx, &mut app, press(search));
+            pass(&ctx, &mut app, release(search));
+            assert!(
+                app.table_filter.is_some(),
+                "View menu must open the search strip"
+            );
+
+            pass(&ctx, &mut app, vec![]);
+            assert!(ctx.memory(|m| m.has_focus(App::table_filter_id())));
+            pass(&ctx, &mut app, vec![Event::Text("query".into())]);
+            assert_eq!(app.table_filter_query(), Some("query"));
+        }
+    }
+
+    #[test]
+    fn table_search_keeps_a_deep_match_named() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        let mut data = mc_magpie::synthetic_readings(0, 20);
+        data.running_apps.clear();
+        for pid in 101..=112 {
+            let previous_parent = data.running_processes[&pid].parent;
+            if let Some(parent) = data.running_processes.get_mut(&previous_parent) {
+                parent.children.retain(|child| *child != pid);
+            }
+            data.running_processes.get_mut(&pid).unwrap().parent = pid - 1;
+            data.running_processes
+                .get_mut(&(pid - 1))
+                .unwrap()
+                .children
+                .push(pid);
+        }
+        data.running_processes.get_mut(&110).unwrap().exe = "/usr/bin/deep-node".into();
+        app.apply_readings(data);
+        app.apps.collapse_all();
+        let original = pass(&ctx, &mut app, vec![]);
+        assert!(!shows(&original, "deep-node"));
+        let filtered = pass(
+            &ctx,
+            &mut app,
+            vec![
+                filter_key(Key::F, Modifiers::COMMAND),
+                Event::Text("110".into()),
+            ],
+        );
+        assert!(
+            shows(&filtered, "deep-node"),
+            "a selectable deep match must display its name"
+        );
     }
 
     #[test]

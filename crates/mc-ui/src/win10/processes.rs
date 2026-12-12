@@ -52,6 +52,8 @@ const NETWORK_LINK_UNKNOWN_HINT: &str =
 const NAME_W: f32 = 234.;
 const VALUE_W: f32 = 72.;
 const INDENT: f32 = 22.;
+/// Own: retain readable names when search reveals otherwise collapsed deep branches.
+const FILTER_NAME_RESERVE: f32 = 96.;
 /// Own design: capacities for the heat of rate columns (100 MB/s disk, 100 Mbit/s network)
 const DISK_HEAT_FULL: f32 = 100e6;
 const NETWORK_HEAT_FULL: f32 = 12.5e6;
@@ -201,11 +203,11 @@ impl ProcessesPage {
         matching_app: bool,
     ) -> bool {
         let node = &table.tree.nodes[index];
-        let app = node.kind == RowKind::App && node.name.to_lowercase().contains(query);
+        let app = node.kind == RowKind::App && super::fold_table_search(&node.name).contains(query);
         let actionable = node.kind == RowKind::Process
             && node.pid != 0
             && (matching_app
-                || node.name.to_lowercase().contains(query)
+                || super::fold_table_search(&node.name).contains(query)
                 || node.pid.to_string().contains(query));
         let at = self.rows.len();
         self.rows.push(Row {
@@ -239,9 +241,8 @@ impl ProcessesPage {
             self.clear_popup();
             self.list.offset = 0.;
             table.scroll_to = None;
-            if filter.is_empty() {
-                table.selected = None;
-            }
+            // The scroll offset also jumps to the first result.
+            table.selected = None;
         }
         let dirty = table.rows_dirty;
         table.refresh_rows();
@@ -258,7 +259,7 @@ impl ProcessesPage {
                 actionable: true,
             }));
         } else {
-            let query = filter.to_lowercase();
+            let query = super::fold_table_search(filter);
             for &root in &table.tree.roots {
                 self.append_matches(table, root, 0, &query, false);
             }
@@ -554,7 +555,11 @@ impl ProcessesPage {
                     }
                 }
                 if column == Column::Name {
-                    let indent = row.visible.depth.saturating_sub(1) as f32 * INDENT;
+                    let mut indent = row.visible.depth.saturating_sub(1) as f32 * INDENT;
+                    if !filter.is_empty() {
+                        // The normal name origin and trailing padding consume 52 + 6 points.
+                        indent = indent.min((sep - x0 - 58. - FILTER_NAME_RESERVE).max(0.));
+                    }
                     let cell = painter.with_clip_rect(
                         Rect::from_min_max(pos2(x0, top), pos2(sep - 1., bottom + 1.))
                             .intersect(body),
@@ -996,6 +1001,13 @@ mod tests {
             .collect();
         assert_eq!(background, [104, 103, 102, 101, 100]);
 
+        table.selected = Some("processes/p104".into());
+        page.sync_rows(&mut table, false, "104");
+        assert!(
+            table.selected.is_none(),
+            "a new query resets selection with scroll"
+        );
+        page.sync_rows(&mut table, false, "WoRkEr");
         let key = "processes/p104".to_owned();
         table.selected = Some(key.clone());
         page.context = Some((key, Pos2::ZERO));

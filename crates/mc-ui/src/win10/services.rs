@@ -143,22 +143,20 @@ impl ServicesView {
         filter.clone_into(&mut self.filter);
         self.list.list.offset = 0.;
         self.clear_popup();
-        if filter.is_empty() {
-            self.list.selected = None;
-        }
+        self.list.selected = None;
         self.rebuild_rows();
     }
 
     // Only project the already sorted entries on edits. Keep the full set for the next query.
     fn rebuild_rows(&mut self) {
-        let query = self.filter.to_lowercase();
+        let query = super::fold_table_search(&self.filter);
         self.rows = self
             .entries
             .iter()
             .filter(|e| {
                 query.is_empty()
-                    || e.name.to_lowercase().contains(&query)
-                    || e.description.to_lowercase().contains(&query)
+                    || super::fold_table_search(&e.name).contains(&query)
+                    || super::fold_table_search(&e.description).contains(&query)
                     || (e.pid != 0 && e.pid.to_string().contains(&query))
             })
             .map(|e| FlatRow {
