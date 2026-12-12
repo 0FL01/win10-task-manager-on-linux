@@ -122,6 +122,10 @@ impl Graph {
 
     fn invalidate(&mut self) {
         self.generation = self.generation.wrapping_add(1);
+        // Hidden graphs still receive samples but may never be painted again.
+        // Neither the local geometry nor its positioned copy can serve the new generation.
+        self.cache = None;
+        self.placed = None;
     }
 
     pub fn generation(&self) -> u64 {
@@ -725,6 +729,23 @@ mod tests {
         let before = g.generation();
         g.add_data_point(vec![vec![3.]]);
         assert_ne!(before, g.generation());
+    }
+
+    #[test]
+    fn hidden_graph_drops_both_caches_on_new_data() {
+        let mut g = graph_with(&[10., 50., 30.]);
+        let ctx = egui::Context::default();
+        let paint = |graph: &mut Graph| {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                graph.paint(ui, Rect::from_min_size(Pos2::ZERO, Vec2::new(202., 102.)));
+            });
+            output.textures_delta.clear();
+            assert!(graph.cache.is_some() && graph.placed.is_some());
+        };
+        paint(&mut g);
+        g.add_data_point(vec![vec![20.]]);
+        assert!(g.cache.is_none() && g.placed.is_none());
+        paint(&mut g);
     }
 
     #[test]

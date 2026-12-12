@@ -48,8 +48,24 @@ pub struct FlatRow {
     pub key: String,
     pub icon: Option<RowIcon>,
     pub cells: Vec<String>,
-    /// Shared: every process row of a list repeats the same few telemetry explanations
+    /// Several GPU columns can share a telemetry explanation.
     pub tooltips: Vec<Option<Arc<str>>>,
+}
+
+/// Navigate by identity without formatting rows outside the viewport.
+pub trait FlatListItem {
+    fn matches_key(&self, key: &str) -> bool;
+    fn row(&self) -> &FlatRow;
+}
+
+impl FlatListItem for FlatRow {
+    fn matches_key(&self, key: &str) -> bool {
+        self.key == key
+    }
+
+    fn row(&self) -> &FlatRow {
+        self
+    }
 }
 
 #[derive(Default)]
@@ -176,7 +192,7 @@ impl FlatList {
         cx: &mut Cx,
         content: Rect,
         columns: &[FlatColumn],
-        rows: &[FlatRow],
+        rows: &[impl FlatListItem],
     ) -> FlatResponse {
         let mut out = FlatResponse::default();
         let shown: Vec<_> = self
@@ -283,7 +299,7 @@ impl FlatList {
         let painter = ui.painter().with_clip_rect(body);
         let spans = self.list.columns(content.left());
         for index in range {
-            let row = &rows[index];
+            let row = rows[index].row();
             let top = listview::row_top(body, &self.list, ROW_H, index);
             if self.selected.as_deref() == Some(row.key.as_str()) {
                 paint::fill(
@@ -351,19 +367,19 @@ impl FlatList {
             }
         }
         if let Some(index) = interaction.clicked {
-            self.selected = Some(rows[index].key.clone());
+            self.selected = Some(rows[index].row().key.clone());
         }
         if let Some(index) = interaction.double_clicked {
-            out.double_clicked = Some(rows[index].key.clone());
+            out.double_clicked = Some(rows[index].row().key.clone());
         }
         if let Some((index, pos)) = interaction.context_menu {
-            self.selected = Some(rows[index].key.clone());
-            out.context_menu = Some((rows[index].key.clone(), pos));
+            self.selected = Some(rows[index].row().key.clone());
+            out.context_menu = Some((rows[index].row().key.clone(), pos));
         }
         out
     }
 
-    fn handle_keys(&mut self, ui: &Ui, rows: &[FlatRow], view_h: f32) {
+    fn handle_keys(&mut self, ui: &Ui, rows: &[impl FlatListItem], view_h: f32) {
         if rows.is_empty() || ui.ctx().egui_wants_keyboard_input() {
             return;
         }
@@ -379,13 +395,13 @@ impl FlatList {
         let current = self
             .selected
             .as_deref()
-            .and_then(|k| rows.iter().position(|r| r.key == k));
+            .and_then(|k| rows.iter().position(|r| r.matches_key(k)));
         let next = match current {
             Some(i) if up => i.saturating_sub(1),
             Some(i) => (i + 1).min(rows.len() - 1),
             None => 0,
         };
-        self.selected = Some(rows[next].key.clone());
+        self.selected = Some(rows[next].row().key.clone());
         self.list.scroll_to_row(next, ROW_H, view_h);
     }
 }

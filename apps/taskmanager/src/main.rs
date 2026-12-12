@@ -348,7 +348,7 @@ fn main() -> eframe::Result {
     mc_core::i18n::init(&locale_dir());
 
     let source = if let Some(processes) = args.synthetic {
-        DataSource::Fixture(mc_magpie::synthetic_series(60, processes), HashMap::new())
+        DataSource::Synthetic(processes)
     } else {
         match &args.fixture {
             Some(dir) => match mc_magpie::load_fixture_dir(dir) {

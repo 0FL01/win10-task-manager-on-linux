@@ -22,6 +22,7 @@
 //! row list are rebuilt only when data, sorting, search, filter or expansion change; each frame
 //! only lays out the rows inside the viewport.
 
+use std::cell::OnceCell;
 use std::collections::HashSet;
 
 use egui::{Key, Sense, Ui, Vec2};
@@ -62,7 +63,9 @@ pub struct TableView {
     pub(crate) gpu_shared_total: Option<u64>,
     pub(crate) gpu_usage: mc_core::gpu::GpuUsage,
     pub(crate) gpu_summary: String,
-    gpu_cells: std::collections::HashMap<String, [String; 5]>,
+    /// Indexed by tree node, independent of sorting and expansion. Only rows drawn
+    /// with a GPU column need the five strings for this snapshot.
+    gpu_cells: Vec<OnceCell<Box<[String; 5]>>>,
 }
 
 fn sort_from_config(config: &Config, kind: TableKind) -> (Option<Column>, SortOrder) {
@@ -154,30 +157,8 @@ impl TableView {
         self.gpu_mem_total = self
             .gpu_dedicated_total
             .and_then(|d| d.checked_add(self.gpu_shared_total?));
-        let mut stage = Span::new(Phase::TableFormat);
-        stage.items(self.tree.nodes.len());
-        self.gpu_cells = self
-            .tree
-            .nodes
-            .iter()
-            .map(|node| {
-                let bytes = |value: Option<u64>| {
-                    value.map_or_else(
-                        || "—".into(),
-                        |value| to_human_readable_nice(value as f32, &DataType::MemoryBytes),
-                    )
-                };
-                (
-                    node.key.clone(),
-                    [
-                        node.gpu.usage.text(),
-                        node.gpu.usage.engine_text(),
-                        bytes(node.gpu.memory),
-                        bytes(node.gpu.dedicated),
-                        bytes(node.gpu.shared),
-                    ],
-                )
-            })
+        self.gpu_cells = (0..self.tree.nodes.len())
+            .map(|_| OnceCell::new())
             .collect();
         self.rows_dirty = true;
     }
@@ -238,7 +219,8 @@ impl TableView {
         }
     }
 
-    pub(crate) fn cell_text(&self, column: Column, node: &Node) -> String {
+    pub(crate) fn cell_text(&self, column: Column, node_index: usize) -> String {
+        let node = &self.tree.nodes[node_index];
         let s = &node.stats;
         if node.kind == RowKind::SectionHeader {
             return String::new();
@@ -268,9 +250,25 @@ impl TableView {
                     Column::GpuDedicatedMemory => 3,
                     _ => 4,
                 };
-                self.gpu_cells
-                    .get(&node.key)
-                    .map_or_else(|| "—".into(), |cells| cells[index].clone())
+                let cells = self.gpu_cells[node_index].get_or_init(|| {
+                    use mc_magpie::profile::{Phase, Span};
+                    let mut stage = Span::new(Phase::TableFormat);
+                    stage.items(1);
+                    let bytes = |value: Option<u64>| {
+                        value.map_or_else(
+                            || "—".into(),
+                            |value| to_human_readable_nice(value as f32, &DataType::MemoryBytes),
+                        )
+                    };
+                    Box::new([
+                        node.gpu.usage.text(),
+                        node.gpu.usage.engine_text(),
+                        bytes(node.gpu.memory),
+                        bytes(node.gpu.dedicated),
+                        bytes(node.gpu.shared),
+                    ])
+                });
+                cells[index].clone()
             }
         }
     }
@@ -429,5 +427,47 @@ pub fn row_icon(ui: &mut Ui, cx: &mut Cx, icon: &RowIcon, size: f32) {
             crate::win10::flatlist::gear(ui.painter(), rect, crate::win10::palette::SERVICES_ICON)
         }
         _ => crate::win10::processes::row_icon(ui.painter(), ui.ctx(), cx, icon, rect),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gpu_text_is_lazy_and_expires_with_the_snapshot() {
+        let readings = mc_magpie::synthetic_readings(3, 10);
+        let mut gpu = mc_core::gpu::GpuSnapshot::default();
+        let stats = gpu.processes.entry(100).or_default();
+        stats.usage.percent = Some(0.);
+        stats.dedicated = Some(1024);
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&readings, &gpu);
+        let row = table.tree.find_by_key("processes/p100").unwrap();
+        assert_eq!(table.cell_text(Column::Pid, row), "100");
+        assert!(table.gpu_cells.iter().all(|slot| slot.get().is_none()));
+        assert_eq!(table.cell_text(Column::Gpu, row), "0%");
+        assert_eq!(table.cell_text(Column::GpuEngine, row), "");
+        assert_eq!(table.cell_text(Column::GpuMemory, row), "—");
+        assert_eq!(
+            table.cell_text(Column::GpuDedicatedMemory, row),
+            to_human_readable_nice(1024., &DataType::MemoryBytes)
+        );
+        assert_eq!(table.cell_text(Column::GpuSharedMemory, row), "—");
+        assert_eq!(
+            table
+                .gpu_cells
+                .iter()
+                .filter(|slot| slot.get().is_some())
+                .count(),
+            1
+        );
+
+        gpu.processes.insert(100, Default::default());
+        table.update(&readings, &gpu);
+        assert!(table.gpu_cells[row].get().is_none());
+        assert_eq!(table.cell_text(Column::Gpu, row), "—");
+        assert_eq!(table.cell_text(Column::GpuEngine, row), "—");
+        assert_eq!(table.cell_text(Column::GpuDedicatedMemory, row), "—");
     }
 }
