@@ -45,6 +45,10 @@ pub struct Dialogs {
 }
 
 impl Dialogs {
+    pub(crate) fn any_open(&self) -> bool {
+        !self.open.is_empty() || self.eject.is_some()
+    }
+
     pub fn open(&mut self, dialog: Dialog, magpie: &MagpieClient) {
         match &dialog {
             Dialog::AboutSystem => {

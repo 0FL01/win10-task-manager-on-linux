@@ -606,7 +606,7 @@ msgstr "Страница \"Приложения\""
 
 #: crates/mc-ui/src/dialogs.rs:465 crates/mc-ui/src/dialogs.rs:475
 msgid "Search"
-msgstr ""
+msgstr "Поиск"
 
 #: crates/mc-ui/src/dialogs.rs:466 crates/mc-ui/src/dialogs.rs:476
 msgid "Collapse All"
@@ -1620,7 +1620,7 @@ msgstr ""
 
 #: crates/mc-ui/src/smart.rs:278 crates/mc-ui/src/smart.rs:352
 msgid "Close"
-msgstr ""
+msgstr "Закрыть"
 
 #: crates/mc-ui/src/smart.rs:322
 msgid "Failed To Eject"

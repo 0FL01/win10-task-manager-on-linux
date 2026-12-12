@@ -52,6 +52,8 @@ const NETWORK_LINK_UNKNOWN_HINT: &str =
 const NAME_W: f32 = 234.;
 const VALUE_W: f32 = 72.;
 const INDENT: f32 = 22.;
+/// Own: retain readable names when search reveals otherwise collapsed deep branches.
+const FILTER_NAME_RESERVE: f32 = 96.;
 /// Own design: capacities for the heat of rate columns (100 MB/s disk, 100 Mbit/s network)
 const DISK_HEAT_FULL: f32 = 100e6;
 const NETWORK_HEAT_FULL: f32 = 12.5e6;
@@ -92,7 +94,9 @@ pub fn column_title(column: Column) -> String {
 #[derive(Debug, Clone, Copy)]
 struct Row {
     visible: VisibleRow,
-    level: u16,
+    child_count: usize,
+    /// During search only a matching individual process may be selected, never its ancestors.
+    actionable: bool,
 }
 
 #[derive(Default)]
@@ -102,6 +106,7 @@ pub struct ProcessesPage {
     rows: Vec<Row>,
     rows_source: usize,
     rows_group: bool,
+    filter: String,
     context: Option<(String, Pos2)>,
     header_menu: Option<Pos2>,
     /// Settings the columns were built from (visible, order, widths)
@@ -181,31 +186,98 @@ impl ProcessesPage {
         }
     }
 
-    fn sync_rows(&mut self, table: &mut TableView, group: bool) {
+    pub(crate) fn clear_popup(&mut self) {
+        self.context = None;
+        self.header_menu = None;
+    }
+
+    /// Walk the full tree in display order, independent of the saved expansion. Retain the
+    /// path to a hit, but drop empty branches. An app name also matches its primary processes:
+    /// the desktop label and the executable name need not be the same.
+    fn append_matches(
+        &mut self,
+        table: &TableView,
+        index: usize,
+        depth: u16,
+        query: &str,
+        matching_app: bool,
+    ) -> bool {
+        let node = &table.tree.nodes[index];
+        let app = node.kind == RowKind::App && super::fold_table_search(&node.name).contains(query);
+        let actionable = node.kind == RowKind::Process
+            && node.pid != 0
+            && (matching_app
+                || super::fold_table_search(&node.name).contains(query)
+                || node.pid.to_string().contains(query));
+        let at = self.rows.len();
+        self.rows.push(Row {
+            visible: VisibleRow {
+                node: index,
+                depth,
+                has_children: false, // no expander while filtering
+                expanded: true,
+            },
+            child_count: 0,
+            actionable,
+        });
+        let mut children = node.children.clone();
+        table.tree.sort_children(&mut children, &table.options);
+        for child in children {
+            if self.append_matches(table, child, depth + 1, query, app) {
+                self.rows[at].child_count += 1;
+            }
+        }
+        if !actionable && !app && self.rows[at].child_count == 0 {
+            self.rows.pop();
+            return false;
+        }
+        true
+    }
+
+    fn sync_rows(&mut self, table: &mut TableView, group: bool, filter: &str) {
+        let changed = self.filter != filter;
+        if changed {
+            filter.clone_into(&mut self.filter);
+            self.clear_popup();
+            self.list.offset = 0.;
+            table.scroll_to = None;
+            // The scroll offset also jumps to the first result.
+            table.selected = None;
+        }
         let dirty = table.rows_dirty;
         table.refresh_rows();
-        if !dirty
-            && self.rows_source == table.rows.len()
-            && self.rows_group == group
-            && !self.rows.is_empty()
-        {
+        if !dirty && !changed && self.rows_source == table.rows.len() && self.rows_group == group {
             return;
         }
         self.rows_source = table.rows.len();
         self.rows_group = group;
-        self.rows = table
-            .rows
-            .iter()
-            .filter(|r| group || table.tree.nodes[r.node].kind != RowKind::SectionHeader)
-            .map(|&visible| Row {
+        self.rows.clear();
+        if filter.is_empty() {
+            self.rows.extend(table.rows.iter().map(|&visible| Row {
                 visible,
-                level: if table.tree.nodes[visible.node].kind == RowKind::SectionHeader {
-                    0
-                } else {
-                    visible.depth.saturating_sub(1)
-                },
-            })
-            .collect();
+                child_count: table.tree.nodes[visible.node].children.len(),
+                actionable: true,
+            }));
+        } else {
+            let query = super::fold_table_search(filter);
+            for &root in &table.tree.roots {
+                self.append_matches(table, root, 0, &query, false);
+            }
+            // A snapshot can change a name without changing the PID/key or number of rows.
+            if let Some(key) = &table.selected
+                && !self
+                    .rows
+                    .iter()
+                    .any(|row| row.actionable && table.tree.nodes[row.visible.node].key == *key)
+            {
+                table.selected = None;
+                self.clear_popup();
+            }
+        }
+        if !group {
+            self.rows
+                .retain(|row| table.tree.nodes[row.visible.node].kind != RowKind::SectionHeader);
+        }
     }
 
     fn heat_percent(table: &TableView, column: Column, node: &Node) -> Option<f32> {
@@ -281,11 +353,22 @@ impl ProcessesPage {
     }
 
     /// Draws the tab into `content` (between the tab strip and the footer).
-    pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx, table: &mut TableView, content: Rect) {
+    pub fn ui(
+        &mut self,
+        ui: &mut Ui,
+        cx: &mut Cx,
+        table: &mut TableView,
+        content: Rect,
+        filter: Option<&str>,
+    ) {
         self.sync_columns(cx.config);
         let group = cx.config.apps_page_group_by_type;
-        table.handle_keys(ui);
-        self.sync_rows(table, group);
+        let filter = filter.unwrap_or_default().trim();
+        self.sync_rows(table, group, filter);
+        // TableView navigation follows the unfiltered expansion, not this projection.
+        if filter.is_empty() {
+            table.handle_keys(ui);
+        }
         let horizontal = listview::horizontal_scrollbar(ui, content, &mut self.list);
 
         let header_rect = Rect::from_min_max(
@@ -396,7 +479,7 @@ impl ProcessesPage {
         }
 
         // Rows
-        self.sync_rows(table, group);
+        self.sync_rows(table, group, filter);
         let count = self.rows.len();
         if let Some(index) = table.scroll_to.take()
             && let Some(row) = self.rows.iter().position(|r| {
@@ -437,7 +520,7 @@ impl ProcessesPage {
             let is_selected = selected.as_deref() == Some(node.key.as_str());
             let highlight = if is_selected {
                 Some(pal::SELECTION)
-            } else if rows.hovered == Some(index) {
+            } else if row.actionable && rows.hovered == Some(index) {
                 Some(pal::HOVER)
             } else {
                 None
@@ -447,7 +530,7 @@ impl ProcessesPage {
             }
 
             if node.kind == RowKind::SectionHeader {
-                let label = format!("{} ({})", group_title(node), node.children.len());
+                let label = format!("{} ({})", group_title(node), row.child_count);
                 paint::text(
                     &painter,
                     body.left() + 8.,
@@ -472,7 +555,11 @@ impl ProcessesPage {
                     }
                 }
                 if column == Column::Name {
-                    let indent = row.level as f32 * INDENT;
+                    let mut indent = row.visible.depth.saturating_sub(1) as f32 * INDENT;
+                    if !filter.is_empty() {
+                        // The normal name origin and trailing padding consume 52 + 6 points.
+                        indent = indent.min((sep - x0 - 58. - FILTER_NAME_RESERVE).max(0.));
+                    }
                     let cell = painter.with_clip_rect(
                         Rect::from_min_max(pos2(x0, top), pos2(sep - 1., bottom + 1.))
                             .intersect(body),
@@ -501,7 +588,11 @@ impl ProcessesPage {
                         top + 9.,
                         &name,
                         Font::Body,
-                        pal::TEXT,
+                        if row.actionable {
+                            pal::TEXT
+                        } else {
+                            pal::DISABLED_TEXT
+                        },
                         Align::Min,
                     );
                 } else {
@@ -555,12 +646,22 @@ impl ProcessesPage {
             }
         }
 
-        if let Some(index) = rows.clicked {
-            table.selected = Some(table.tree.nodes[self.rows[index].visible.node].key.clone());
+        if let Some(index) = rows
+            .clicked
+            .or(rows.double_clicked)
+            .or(rows.context_menu.map(|(i, _)| i))
+        {
+            let row = self.rows[index];
+            table.selected = row
+                .actionable
+                .then(|| table.tree.nodes[row.visible.node].key.clone());
+            self.context = None;
         }
-        if let Some(index) = rows.double_clicked {
+        if let Some(index) = rows.double_clicked
+            && self.rows[index].actionable
+        {
             let node = &table.tree.nodes[self.rows[index].visible.node];
-            if node.children.is_empty() {
+            if !self.rows[index].visible.has_children {
                 cx.send(Command::OpenDialog(Dialog::ProcessDetails(
                     node.key.clone(),
                 )));
@@ -575,25 +676,24 @@ impl ProcessesPage {
                 .any(|r| table.tree.nodes[r.visible.node].key == key && r.visible.expanded);
             table.set_expanded(&key, !expanded);
         }
-        if let Some((index, pos)) = rows.context_menu {
-            let key = table.tree.nodes[self.rows[index].visible.node].key.clone();
-            table.selected = Some(key.clone());
-            self.context = Some((key, pos));
+        if let Some((_, pos)) = rows.context_menu {
+            self.context = table.selected.clone().map(|key| (key, pos));
         }
 
-        self.row_menu(ui, cx, table);
+        self.row_menu(ui, cx, table, !filter.is_empty());
         self.columns_menu(ui, cx);
     }
 
-    fn row_menu(&mut self, ui: &mut Ui, cx: &mut Cx, table: &mut TableView) {
+    fn row_menu(&mut self, ui: &mut Ui, cx: &mut Cx, table: &mut TableView, filtering: bool) {
         let Some((key, pos)) = self.context.clone() else {
             return;
         };
-        let Some(node) = table.node(&key) else {
+        // The menu and End task/Kill must refer to the same selection.
+        let Some(node) = table.selected_node().filter(|n| n.key == key) else {
             self.context = None;
             return;
         };
-        let has_children = !node.children.is_empty();
+        let has_children = !filtering && !node.children.is_empty();
         let expanded = self
             .rows
             .iter()
@@ -825,7 +925,7 @@ impl ProcessesPage {
         if let Some((index, pos)) = rows.context_menu {
             self.context = Some((table.tree.nodes[apps[index]].key.clone(), pos));
         }
-        self.row_menu(ui, cx, table);
+        self.row_menu(ui, cx, table, false);
     }
 }
 
@@ -833,6 +933,95 @@ impl ProcessesPage {
 mod tests {
     use super::*;
     use crate::table::TableKind;
+
+    #[test]
+    fn filter_finds_collapsed_descendants_without_selecting_ancestors_or_changing_expansion() {
+        let mut data = mc_magpie::synthetic_readings(0, 6);
+        let procs = &mut data.running_processes;
+        procs
+            .get_mut(&1)
+            .unwrap()
+            .children
+            .retain(|pid| *pid != 103);
+        procs.get_mut(&103).unwrap().parent = 100;
+        let wrapper = procs.get_mut(&100).unwrap();
+        wrapper.exe = "/usr/bin/bwrap".into();
+        wrapper.children.push(103);
+
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&data, &Default::default());
+        table.collapse_all();
+        let original = table.expanded.clone();
+        let mut page = ProcessesPage::default();
+        table.selected = Some("apps/aorg.example.Editor".into());
+        assert_eq!(table.selected_pids(), [103]); // the normal app action follows bwrap
+        page.sync_rows(&mut table, true, "eDitoR");
+        assert_eq!(page.rows.len(), 3); // section, app, primary process
+        assert_eq!(page.rows[0].child_count, 1);
+        assert!(!page.rows[1].actionable);
+        assert!(table.selected.is_none());
+        assert!(page.rows[2].actionable);
+        table.selected = Some(table.tree.nodes[page.rows[2].visible.node].key.clone());
+        assert_eq!(table.selected_pids(), [100]); // never redirect to the hidden child
+
+        page.sync_rows(&mut table, false, "103");
+        assert!(table.selected.is_none()); // wrapper now visible as context only
+        assert_eq!(page.rows.len(), 5); // app / wrapper / child and background wrapper / child
+        assert_eq!(page.rows[2].visible.depth, 3);
+        for row in &page.rows {
+            assert_eq!(
+                row.actionable,
+                table.tree.nodes[row.visible.node].pid == 103
+            );
+            assert!(!row.visible.has_children);
+        }
+        page.sync_rows(&mut table, true, "");
+        assert_eq!(page.rows.len(), 2);
+        assert_eq!(table.expanded, original);
+        assert_eq!(table.expanded_version, 1);
+    }
+
+    #[test]
+    fn filter_preserves_sort_and_invalidates_selection_on_snapshot_change() {
+        let mut data = mc_magpie::synthetic_readings(0, 6);
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.options.sort_column = Some(Column::Pid);
+        table.options.sort_order = SortOrder::Descending;
+        table.update(&data, &Default::default());
+        let mut page = ProcessesPage::default();
+        page.list.offset = 200.;
+        page.sync_rows(&mut table, false, "WoRkEr");
+        assert_eq!(page.list.offset, 0.);
+        let background: Vec<_> = page
+            .rows
+            .iter()
+            .map(|r| &table.tree.nodes[r.visible.node])
+            .filter(|n| n.section == 1)
+            .map(|n| n.pid)
+            .collect();
+        assert_eq!(background, [104, 103, 102, 101, 100]);
+
+        table.selected = Some("processes/p104".into());
+        page.sync_rows(&mut table, false, "104");
+        assert!(
+            table.selected.is_none(),
+            "a new query resets selection with scroll"
+        );
+        page.sync_rows(&mut table, false, "WoRkEr");
+        let key = "processes/p104".to_owned();
+        table.selected = Some(key.clone());
+        page.context = Some((key, Pos2::ZERO));
+        data.running_processes.get_mut(&104).unwrap().exe = "/usr/bin/ДРУГОЙ".into();
+        table.update(&data, &Default::default());
+        page.sync_rows(&mut table, false, "WoRkEr");
+        assert!(table.selected.is_none());
+        assert!(page.context.is_none());
+        page.sync_rows(&mut table, true, "друг");
+        assert_eq!(page.rows.len(), 2);
+        assert_eq!(page.rows[0].child_count, 1);
+        page.sync_rows(&mut table, true, "1049"); // not a reverse substring of PID 104
+        assert!(page.rows.is_empty());
+    }
 
     #[test]
     fn network_summary_is_percent_or_unknown_not_throughput() {

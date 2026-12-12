@@ -51,6 +51,7 @@ pub struct ServicesView {
     list: FlatList,
     entries: Vec<Entry>,
     rows: Vec<FlatRow>,
+    filter: String,
     menu: Option<(String, Pos2)>,
 }
 
@@ -60,6 +61,7 @@ impl Default for ServicesView {
             list: FlatList::new("services", &IDS, &WIDTHS, 0),
             entries: vec![],
             rows: vec![],
+            filter: String::new(),
             menu: None,
         }
     }
@@ -126,9 +128,37 @@ impl ServicesView {
                 ordering
             }
         });
+        self.rebuild_rows();
+    }
+
+    pub(crate) fn clear_popup(&mut self) {
+        self.menu = None;
+    }
+
+    fn set_filter(&mut self, filter: Option<&str>) {
+        let filter = filter.unwrap_or_default().trim();
+        if self.filter == filter {
+            return;
+        }
+        filter.clone_into(&mut self.filter);
+        self.list.list.offset = 0.;
+        self.clear_popup();
+        self.list.selected = None;
+        self.rebuild_rows();
+    }
+
+    // Only project the already sorted entries on edits. Keep the full set for the next query.
+    fn rebuild_rows(&mut self) {
+        let query = super::fold_table_search(&self.filter);
         self.rows = self
             .entries
             .iter()
+            .filter(|e| {
+                query.is_empty()
+                    || super::fold_table_search(&e.name).contains(&query)
+                    || super::fold_table_search(&e.description).contains(&query)
+                    || (e.pid != 0 && e.pid.to_string().contains(&query))
+            })
             .map(|e| FlatRow {
                 key: e.key.clone(),
                 icon: Some(mc_core::table::RowIcon::Service(
@@ -148,9 +178,26 @@ impl ServicesView {
                 tooltips: vec![],
             })
             .collect();
+
+        // A live update can hide a service without removing its key (e.g. a PID change).
+        if !query.is_empty() {
+            let visible = |key: &str| self.rows.iter().any(|row| row.key == key);
+            if self
+                .list
+                .selected
+                .as_deref()
+                .is_some_and(|key| !visible(key))
+            {
+                self.list.selected = None;
+            }
+            if self.menu.as_ref().is_some_and(|(key, _)| !visible(key)) {
+                self.menu = None;
+            }
+        }
     }
 
-    pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx, content: Rect) {
+    pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx, content: Rect, filter: Option<&str>) {
+        self.set_filter(filter);
         let columns = [
             (i18n("Name"), Align::Min),
             (i18n("PID"), Align::Min),
@@ -210,5 +257,81 @@ impl ServicesView {
                 self.menu = None;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::table::TableKind;
+    use mc_magpie::synthetic_readings;
+
+    #[test]
+    fn filter_projects_sorted_services_by_name_description_and_displayed_pid() {
+        let mut table = TableView::new(TableKind::Services, &mut Default::default());
+        let mut data = synthetic_readings(0, 100);
+        data.user_services.get_mut(&100).unwrap().description = Some("Музыкальная служба".into());
+        table.update(&data, &Default::default());
+        let mut view = ServicesView::default();
+        view.list.sort_order = SortOrder::Descending;
+        view.update(&table);
+        let names = |v: &ServicesView| {
+            v.rows
+                .iter()
+                .map(|r| r.cells[0].clone())
+                .collect::<Vec<_>>()
+        };
+        let original = names(&view);
+
+        view.list.list.offset = 100.;
+        view.set_filter(Some("  PiPeWiRe "));
+        assert_eq!(names(&view), ["pipewire.service"]);
+        assert_eq!(view.list.list.offset, 0.);
+        view.set_filter(Some("СЛУЖБА"));
+        assert_eq!(names(&view), ["pipewire.service"]);
+        view.set_filter(Some("SSH"));
+        assert_eq!(names(&view), ["sshd.service"]);
+        view.set_filter(Some("0")); // No PID is a blank cell, not a match for zero.
+        assert_eq!(names(&view), ["sshd.service", "pipewire.service"]);
+        view.list.list.offset = 42.;
+        view.set_filter(Some("0"));
+        assert_eq!(view.list.list.offset, 42.);
+        view.set_filter(Some("no-such-unit"));
+        assert!(view.rows.is_empty());
+        view.set_filter(None);
+        assert_eq!(names(&view), original);
+    }
+
+    #[test]
+    fn query_edits_and_refreshes_invalidate_hidden_service_actions() {
+        let mut table = TableView::new(TableKind::Services, &mut Default::default());
+        let mut data = synthetic_readings(0, 100);
+        table.update(&data, &Default::default());
+        let mut view = ServicesView::default();
+        view.update(&table);
+        view.list.selected = Some("system/s1".into());
+        view.menu = Some(("system/s1".into(), Pos2::ZERO));
+        view.set_filter(Some("101"));
+        assert!(view.list.selected.is_none() && view.menu.is_none());
+        assert_eq!(view.rows.len(), 1);
+        let key = view.rows[0].key.clone();
+        view.list.selected = Some(key.clone());
+        view.menu = Some((key.clone(), Pos2::ZERO));
+        view.update(&table);
+        assert_eq!(view.list.selected.as_ref(), Some(&key));
+        assert!(view.menu.is_some());
+
+        data.user_services.get_mut(&100).unwrap().pid = Some(120);
+        table.update(&data, &Default::default());
+        view.update(&table);
+        assert!(view.rows.is_empty());
+        assert!(view.list.selected.is_none() && view.menu.is_none());
+        view.set_filter(None);
+        assert!(
+            view.rows
+                .iter()
+                .any(|row| row.key == key && row.cells[1] == "120")
+        );
+        assert!(view.list.selected.is_none() && view.menu.is_none());
     }
 }

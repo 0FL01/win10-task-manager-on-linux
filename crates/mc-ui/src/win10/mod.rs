@@ -35,3 +35,28 @@ pub mod performance;
 pub mod processes;
 pub mod services;
 pub mod style;
+
+/// Match query fragments independently of their position in the candidate string.
+fn fold_table_search(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .map(|ch| if ch == 'ς' { 'σ' } else { ch })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fold_table_search;
+
+    #[test]
+    fn search_case_is_independent_of_greek_sigma_position() {
+        for spelling in ["Σ", "σ", "ς"] {
+            assert!(fold_table_search("ΟΣ").contains(&fold_table_search(spelling)));
+        }
+        assert_eq!(fold_table_search("PiPeWire"), "pipewire");
+        assert_eq!(fold_table_search("СЛУЖБА"), "служба");
+    }
+}

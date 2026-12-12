@@ -105,6 +105,7 @@ pub struct Node {
     pub section: u8,
     pub name: String,
     pub pid: u32,
+    pub process_start_time_ticks: Option<u64>,
     pub command_line: String,
     pub icon: RowIcon,
     pub stats: ProcessUsageStats,
@@ -123,6 +124,7 @@ impl Node {
             section,
             name,
             pid: 0,
+            process_start_time_ticks: None,
             command_line: String::new(),
             icon: RowIcon::None,
             stats: ProcessUsageStats::default(),
@@ -429,6 +431,7 @@ impl Tree {
             pretty_process_name(process),
         );
         node.pid = pid;
+        node.process_start_time_ticks = process.start_time_ticks;
         node.command_line = process.cmd.join(" ");
         node.stats = process.usage_stats;
         node.icon = match app_icons.get(&pid) {
@@ -676,7 +679,8 @@ impl Tree {
         levenshtein(&entry_name, query) <= 0.6
     }
 
-    fn sort_children(&self, children: &mut [usize], options: &ViewOptions) {
+    /// Sort sibling indices from this tree for a view that traverses collapsed nodes, too.
+    pub fn sort_children(&self, children: &mut [usize], options: &ViewOptions) {
         let Some(column) = options.sort_column else {
             return;
         };

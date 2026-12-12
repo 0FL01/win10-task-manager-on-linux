@@ -132,6 +132,8 @@ pub struct App {
     details: DetailsPage,
     services_view: ServicesView,
     services: TableView,
+    table_filter: Option<String>,
+    focus_table_filter: bool,
     dialogs: Dialogs,
 
     full_size: Option<egui::Vec2>,
@@ -247,6 +249,8 @@ impl App {
             services_view,
             saved_expanded_version: expanded_version,
             services,
+            table_filter: None,
+            focus_table_filter: false,
             dialogs: Dialogs::default(),
             full_size: None,
             restore_on_output_return: false,
@@ -755,16 +759,105 @@ impl App {
             return;
         }
         if page != self.page {
+            self.close_table_filter();
             self.page_switch = Some((self.page, Instant::now()));
         }
         self.page = page;
         self.config.window_selected_page = page.settings_name().into();
     }
 
+    fn can_filter_table(&self) -> bool {
+        !self.config.window_fewer_details
+            && matches!(self.page, MainPage::Processes | MainPage::Services)
+    }
+
+    fn table_filter_id() -> egui::Id {
+        egui::Id::new("win10-table-filter")
+    }
+
+    fn open_table_filter(&mut self) {
+        self.table_filter.get_or_insert_with(String::new);
+        self.focus_table_filter = true;
+        self.processes.clear_popup();
+        self.services_view.clear_popup();
+    }
+
+    fn close_table_filter(&mut self) {
+        if self.table_filter.take().is_some() {
+            // An action after closing or changing tabs must require a fresh selection.
+            self.apps.selected = None;
+            self.services.selected = None;
+            self.processes.clear_popup();
+            self.services_view.clear_popup();
+        }
+        self.focus_table_filter = false;
+    }
+
+    fn table_filter_query(&self) -> Option<&str> {
+        self.table_filter
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    }
+
+    fn draw_table_filter(&mut self, ui: &mut Ui, mut content: egui::Rect) -> egui::Rect {
+        let Some(query) = self.table_filter.as_mut() else {
+            return content;
+        };
+        let row = egui::Rect::from_min_size(
+            content.min,
+            egui::vec2(content.width(), metrics::TABLE_FILTER_H),
+        );
+        let mut close = false;
+        ui.scope_builder(
+            egui::UiBuilder::new().max_rect(row.shrink(metrics::TABLE_FILTER_PAD)),
+            |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(i18n("Search"));
+                    ui.add(
+                        egui::TextEdit::singleline(query)
+                            .id(Self::table_filter_id())
+                            .char_limit(256)
+                            .desired_width(metrics::TABLE_FILTER_W),
+                    );
+                    close = ui.button(i18n("Close")).clicked();
+                });
+            },
+        );
+        if close {
+            ui.ctx()
+                .memory_mut(|m| m.surrender_focus(Self::table_filter_id()));
+            self.close_table_filter();
+            return content;
+        }
+        content.min.y = row.bottom();
+        content
+    }
+
     fn shortcuts(&mut self, ctx: &Context, commands: &mut Vec<Command>) {
         let ctrl = |k| KeyboardShortcut::new(Modifiers::COMMAND, k);
         let alt = |k| KeyboardShortcut::new(Modifiers::ALT, k);
         let pressed = |s: KeyboardShortcut| ctx.input_mut(|i| i.consume_shortcut(&s));
+        let modal_open = self.run_task.is_some()
+            || self.hardware_notice
+            || self.fatal.is_some()
+            || self.dialogs.any_open();
+        if self.can_filter_table() && !modal_open {
+            if pressed(ctrl(Key::F)) {
+                self.open_table_filter();
+                return;
+            }
+            if self.table_filter.is_some()
+                && pressed(KeyboardShortcut::new(Modifiers::NONE, Key::Escape))
+            {
+                self.close_table_filter();
+                ctx.memory_mut(|m| m.surrender_focus(Self::table_filter_id()));
+                return;
+            }
+        }
+        let filter_editing =
+            self.table_filter.is_some() && ctx.memory(|m| m.has_focus(Self::table_filter_id()));
+        let filter_open = self.table_filter.is_some();
 
         if pressed(ctrl(Key::Q)) || pressed(ctrl(Key::W)) {
             commands.push(Command::Quit);
@@ -784,7 +877,11 @@ impl App {
                 self.set_page(page);
             }
         }
-        if pressed(ctrl(Key::A)) {
+        // Leave Ctrl+A, Ctrl+X, Delete, etc. to TextEdit, but keep global tab navigation.
+        if filter_editing {
+            return;
+        }
+        if !filter_open && pressed(ctrl(Key::A)) {
             commands.push(Command::OpenDialog(Dialog::AboutSystem));
         }
         if pressed(KeyboardShortcut::new(Modifiers::NONE, Key::F5)) {
@@ -821,6 +918,11 @@ impl App {
                 }
             }
             MainPage::Processes | MainPage::Details | MainPage::Services => {
+                // Global actions normally use raw TableView selection before the filtered rows
+                // have been reconciled. Use the filtered rows' own actions instead.
+                if filter_open {
+                    return;
+                }
                 let table = if self.page == MainPage::Services {
                     &mut self.services
                 } else {
@@ -978,6 +1080,13 @@ impl App {
                 }
             }
             _ => {
+                if self.can_filter_table() {
+                    if menu::item(ui, &i18n("Search"), "Ctrl+F", true) {
+                        self.open_table_filter();
+                        ui.ctx().request_repaint();
+                    }
+                    menu::separator(ui);
+                }
                 menu::submenu(ui, &i18n("Theme"), |ui| {
                     use mc_core::config::Theme;
                     for (label, theme) in [
@@ -1002,10 +1111,11 @@ impl App {
                 ) {
                     self.config.apps_page_group_by_type = !self.config.apps_page_group_by_type;
                 }
-                if menu::item(ui, &i18n("Expand all"), "", true) {
+                let can_expand = self.table_filter_query().is_none();
+                if menu::item(ui, &i18n("Expand all"), "", can_expand) {
                     self.apps.expand_all();
                 }
-                if menu::item(ui, &i18n("Collapse all"), "Ctrl+L", true) {
+                if menu::item(ui, &i18n("Collapse all"), "Ctrl+L", can_expand) {
                     self.apps.collapse_all();
                 }
                 menu::separator(ui);
@@ -1048,6 +1158,7 @@ impl App {
     /// Switches between the full window and the compact "Fewer details" app list; the full
     /// window size is restored when leaving compact mode.
     fn toggle_fewer_details(&mut self, ctx: &Context) {
+        self.close_table_filter();
         self.config.window_fewer_details = !self.config.window_fewer_details;
         let size = if self.config.window_fewer_details {
             self.full_size = ctx.input(|i| i.viewport().inner_rect.map(|r| r.size()));
@@ -1131,6 +1242,11 @@ impl App {
 
         let mut commands = vec![];
         self.shortcuts(&ctx, &mut commands);
+        // Ctrl+F focuses before this pass's text events. The View menu opens later in
+        // the pass, so its click is finished by the time we give the new field focus.
+        if std::mem::take(&mut self.focus_table_filter) {
+            ctx.memory_mut(|m| m.request_focus(Self::table_filter_id()));
+        }
 
         // The whole viewport is the window (client-side decorations); ignore parent margins
         let window = ctx.content_rect();
@@ -1187,11 +1303,6 @@ impl App {
             {
                 commands.push(Command::Magpie(Request::TerminateProcesses(vec![pid])));
             }
-        } else if compact || self.page == MainPage::Processes {
-            let enabled = self.apps.selected_node().is_some();
-            if chrome::footer_button(ui, window, line_y, &i18n("End task"), enabled).clicked() {
-                commands.extend(self.apps.process_action(Request::TerminateProcesses));
-            }
         }
 
         let content_top = if graph_summary {
@@ -1205,6 +1316,16 @@ impl App {
             egui::pos2(window.left() + 1., window.top() + content_top),
             egui::pos2(window.right() - 1., line_y),
         );
+        let content = if self.can_filter_table() {
+            self.draw_table_filter(ui, content)
+        } else {
+            content
+        };
+        let filter = self
+            .table_filter
+            .as_deref()
+            .map(str::trim)
+            .filter(|query| !query.is_empty());
         let mut cx = Cx {
             icons: &mut self.icons,
             config: &mut self.config,
@@ -1218,7 +1339,8 @@ impl App {
             }
             MainPage::Processes => {
                 let _profile = Span::new(Phase::ProcessesDraw);
-                self.processes.ui(ui, &mut cx, &mut self.apps, content);
+                self.processes
+                    .ui(ui, &mut cx, &mut self.apps, content, filter);
             }
             MainPage::Performance => {
                 let _profile = Span::new(Phase::PerformanceDraw);
@@ -1230,7 +1352,17 @@ impl App {
             }
             MainPage::Services => {
                 let _profile = Span::new(Phase::ServicesDraw);
-                self.services_view.ui(ui, &mut cx, content);
+                self.services_view.ui(ui, &mut cx, content, filter);
+            }
+        }
+
+        // The views must reconcile a changed filter before exposing selection-based actions.
+        if compact || self.page == MainPage::Processes {
+            let enabled = self.apps.selected_node().is_some_and(|node| {
+                filter.is_none() || (node.kind == mc_core::table::RowKind::Process && node.pid != 0)
+            });
+            if chrome::footer_button(ui, window, line_y, &i18n("End task"), enabled).clicked() {
+                commands.extend(self.apps.process_action(Request::TerminateProcesses));
             }
         }
 
@@ -2050,6 +2182,210 @@ mod tests {
             pressed: false,
             modifiers: Modifiers::NONE,
         }]
+    }
+
+    fn filter_key(key: Key, modifiers: Modifiers) -> Event {
+        Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }
+    }
+
+    #[test]
+    fn table_search_is_opt_in_and_escape_restores_the_original_view() {
+        for page in [MainPage::Processes, MainPage::Services] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 20, page);
+            let original = pass(&ctx, &mut app, vec![]);
+            assert!(!shows(&original, &i18n("Search")));
+            let opened = pass(
+                &ctx,
+                &mut app,
+                vec![
+                    filter_key(Key::F, Modifiers::COMMAND),
+                    Event::Text("program".into()),
+                ],
+            );
+            assert!(shows(&opened, &i18n("Search")));
+            assert!(ctx.memory(|m| m.has_focus(App::table_filter_id())));
+
+            assert_eq!(app.table_filter_query(), Some("program"));
+            if page == MainPage::Services {
+                assert!(shows(&original, "sshd.service"));
+                assert!(
+                    !shows(&opened, "sshd.service"),
+                    "nonmatching service is hidden"
+                );
+            }
+            pass(
+                &ctx,
+                &mut app,
+                vec![
+                    filter_key(Key::A, Modifiers::COMMAND),
+                    Event::Text("replacement".into()),
+                ],
+            );
+            assert_eq!(app.table_filter_query(), Some("replacement"));
+            assert!(!app.dialogs.any_open(), "Ctrl+A belongs to the text field");
+            pass(
+                &ctx,
+                &mut app,
+                vec![filter_key(Key::Escape, Modifiers::NONE)],
+            );
+            assert!(app.table_filter.is_none());
+            assert!(!ctx.memory(|m| m.has_focus(App::table_filter_id())));
+            let closed = pass(&ctx, &mut app, vec![]);
+            assert!(!shows(&closed, &i18n("Search")));
+            if page == MainPage::Services {
+                assert!(shows(&closed, "sshd.service"));
+            }
+            let heading = i18n("Name");
+            assert!(text_center(&original, &heading).is_some());
+            assert_eq!(
+                text_center(&closed, &heading),
+                text_center(&original, &heading)
+            );
+        }
+    }
+
+    #[test]
+    fn table_search_from_view_menu_focuses_the_field_after_the_click() {
+        for page in [MainPage::Processes, MainPage::Services] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 100, page);
+            let default = pass(&ctx, &mut app, vec![]);
+            let view = text_center(&default, &i18n("View")).unwrap();
+            pass(&ctx, &mut app, vec![Event::PointerMoved(view)]);
+            pass(&ctx, &mut app, press(view));
+            pass(&ctx, &mut app, release(view));
+            let menu = pass(&ctx, &mut app, vec![]);
+            let search = text_center(&menu, &i18n("Search")).expect("View menu contains Search");
+            pass(&ctx, &mut app, vec![Event::PointerMoved(search)]);
+            pass(&ctx, &mut app, press(search));
+            pass(&ctx, &mut app, release(search));
+            assert!(
+                app.table_filter.is_some(),
+                "View menu must open the search strip"
+            );
+
+            pass(&ctx, &mut app, vec![]);
+            assert!(ctx.memory(|m| m.has_focus(App::table_filter_id())));
+            pass(&ctx, &mut app, vec![Event::Text("query".into())]);
+            assert_eq!(app.table_filter_query(), Some("query"));
+        }
+    }
+
+    #[test]
+    fn table_search_keeps_a_deep_match_named() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        let mut data = mc_magpie::synthetic_readings(0, 20);
+        data.running_apps.clear();
+        for pid in 101..=112 {
+            let previous_parent = data.running_processes[&pid].parent;
+            if let Some(parent) = data.running_processes.get_mut(&previous_parent) {
+                parent.children.retain(|child| *child != pid);
+            }
+            data.running_processes.get_mut(&pid).unwrap().parent = pid - 1;
+            data.running_processes
+                .get_mut(&(pid - 1))
+                .unwrap()
+                .children
+                .push(pid);
+        }
+        data.running_processes.get_mut(&110).unwrap().exe = "/usr/bin/deep-node".into();
+        app.apply_readings(data);
+        app.apps.collapse_all();
+        let original = pass(&ctx, &mut app, vec![]);
+        assert!(!shows(&original, "deep-node"));
+        let filtered = pass(
+            &ctx,
+            &mut app,
+            vec![
+                filter_key(Key::F, Modifiers::COMMAND),
+                Event::Text("110".into()),
+            ],
+        );
+        assert!(
+            shows(&filtered, "deep-node"),
+            "a selectable deep match must display its name"
+        );
+    }
+
+    #[test]
+    fn process_search_clicks_target_only_the_visible_pid_not_its_group() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 100, MainPage::Processes);
+        app.apps.collapse_all();
+        let unfiltered = pass(&ctx, &mut app, vec![]);
+        assert!(!shows(&unfiltered, "worker-0000"), "the app is collapsed");
+        let filtered = pass(
+            &ctx,
+            &mut app,
+            vec![
+                filter_key(Key::F, Modifiers::COMMAND),
+                Event::Text("editor".into()),
+            ],
+        );
+        let process = text_center(&filtered, "worker-0000").unwrap();
+        let group = text_center(&filtered, "Text Editor").unwrap();
+        pass(&ctx, &mut app, press(process));
+        pass(&ctx, &mut app, release(process));
+        assert_eq!(app.apps.selected_pids(), [100]);
+        pass(&ctx, &mut app, press(group));
+        pass(&ctx, &mut app, release(group));
+        assert!(app.apps.selected_pids().is_empty());
+    }
+
+    #[test]
+    fn table_search_does_not_open_in_details_or_compact_mode() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Details);
+        pass(&ctx, &mut app, vec![filter_key(Key::F, Modifiers::COMMAND)]);
+        assert!(app.table_filter.is_none());
+        app.set_page(MainPage::Processes);
+        app.toggle_fewer_details(&ctx);
+        pass(&ctx, &mut app, vec![filter_key(Key::F, Modifiers::COMMAND)]);
+        assert!(app.table_filter.is_none());
+    }
+
+    #[test]
+    fn table_search_suppresses_stale_global_actions_and_tab_switch_clears_it() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        pass(&ctx, &mut app, vec![]);
+        // Even a blank field can gain focus in the same pass as a key press.
+        app.table_filter = Some(String::new());
+        app.apps.selected = app
+            .apps
+            .tree
+            .nodes
+            .iter()
+            .find(|node| node.kind == mc_core::table::RowKind::Process && node.pid != 0)
+            .map(|node| node.key.clone());
+        assert!(
+            app.apps.selected.is_some(),
+            "fixture must have a selected target"
+        );
+        let mut commands = vec![];
+        let _ = ctx.run_ui(
+            RawInput {
+                events: vec![
+                    filter_key(Key::Delete, Modifiers::NONE),
+                    filter_key(Key::E, Modifiers::COMMAND),
+                    filter_key(Key::X, Modifiers::COMMAND),
+                ],
+                ..Default::default()
+            },
+            |_| app.shortcuts(&ctx, &mut commands),
+        );
+        assert!(commands.is_empty());
+        app.set_page(MainPage::Details);
+        assert!(app.table_filter.is_none());
+        assert!(app.apps.selected.is_none());
     }
 
     #[test]

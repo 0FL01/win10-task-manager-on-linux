@@ -86,6 +86,10 @@ pub const TAB_CAP_TOP: f32 = 62.;
 pub const TAB_SELECTED_CAP_TOP: f32 = 60.;
 
 pub const CONTENT_TOP: f32 = 77.;
+/// Own: transient search strip, shown only when requested.
+pub const TABLE_FILTER_H: f32 = 30.;
+pub const TABLE_FILTER_PAD: f32 = 5.;
+pub const TABLE_FILTER_W: f32 = 260.;
 
 /// Footer: the line sits `FOOTER_H` points above the window bottom edge (y 655 at 705)
 pub const FOOTER_H: f32 = 50.;
