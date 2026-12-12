@@ -676,7 +676,8 @@ impl Tree {
         levenshtein(&entry_name, query) <= 0.6
     }
 
-    fn sort_children(&self, children: &mut [usize], options: &ViewOptions) {
+    /// Sort sibling indices from this tree for a view that traverses collapsed nodes, too.
+    pub fn sort_children(&self, children: &mut [usize], options: &ViewOptions) {
         let Some(column) = options.sort_column else {
             return;
         };

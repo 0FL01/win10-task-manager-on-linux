@@ -35,6 +35,8 @@ Choose your theme in **View → Theme → Light / Dark / System**.
 * See a breakdown of resource usage by app and process
 * Familiar interface in the style of the Windows 10 Task Manager (Processes, Performance, Details and Services tabs),
   re-created clean-room from measurements; compact "Fewer details" view for simple monitoring
+* Optional search in Processes and Services: press Ctrl+F or choose View → Search, then Esc to
+  close it. The search bar stays hidden by default.
 * Use hardware accelerated rendering for all the graphs in an effort to reduce CPU and overall resource usage
 * Pure-Rust user interface ([egui](https://github.com/emilk/egui)/eframe); repaints only when new data arrives
 * Written in Rust

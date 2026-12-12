@@ -179,6 +179,15 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   - Links (Performance, Services): separator "|" after "Fewer details", 16 px icon, link text
     `#0066cc`; link text x ≈ 143.
 
+### Optional table search (own design, not measured)
+- Full Processes and Services only. Hidden by default; Ctrl+F or View → Search opens it,
+  Escape or Close closes it, and changing tabs discards the query. Compact mode is unchanged.
+- Above the list, use a 30-point strip with 5 points of padding and a 260-point search field.
+  The list moves down only while the strip is open; the tabs and footer do not move.
+- Match names and displayed IDs without case sensitivity; Services also matches descriptions.
+  Show context for matching processes in collapsed groups without changing saved expansion.
+  Filtered process actions only target visible individual processes, not aggregate groups.
+
 ## Scroll bar (vertical, all list views)
 - Width 15 px (x 1015–1029 incl. border column → track x 1015–1028).
 - Track `#f0f0f0`; arrow buttons 17 px tall at each end with a `#606060` chevron (3 px tall,
