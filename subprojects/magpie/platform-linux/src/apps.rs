@@ -21,10 +21,11 @@
 use std::collections::HashMap;
 use std::num::NonZero;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use freedesktop_icons::{default_theme_gtk, lookup};
 
-use magpie_platform::apps::{App, Icon, IconKind};
+use magpie_platform::apps::{App, Icon, IconKind, SharedIcons};
 use magpie_platform::processes::Process;
 use magpie_platform::profile::{Phase, Span};
 use magpie_platform::Mutex;
@@ -63,7 +64,7 @@ impl app_rummage::Process for ProcessNewType {
 
 pub struct AppCache {
     apps: Vec<App>,
-    cached_icons: HashMap<String, Icon>,
+    cached_icons: SharedIcons,
     unresolved_icons: HashMap<String, String>,
 }
 
@@ -106,7 +107,7 @@ impl magpie_platform::apps::AppCache for AppCache {
         for (running_app, _) in &running_apps {
             let Some(icon) = running_app.icon.as_ref() else {
                 self.cached_icons
-                    .insert(running_app.id.to_string(), Icon { icon: None });
+                    .insert(running_app.id.to_string(), Arc::new(Icon { icon: None }));
                 continue;
             };
 
@@ -192,7 +193,7 @@ impl magpie_platform::apps::AppCache for AppCache {
                 }
             };
 
-            self.cached_icons.insert(appid.to_string(), resolved_icon);
+            self.cached_icons.insert(appid, Arc::new(resolved_icon));
         }
 
         log::debug!("App Icon cache refreshed in {:?}", start.elapsed());
@@ -202,7 +203,32 @@ impl magpie_platform::apps::AppCache for AppCache {
         &self.apps
     }
 
-    fn cached_icons(&self) -> HashMap<String, Icon> {
+    fn cached_icons(&self) -> SharedIcons {
         self.cached_icons.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use magpie_platform::apps::AppCache as _;
+
+    #[test]
+    fn published_icons_share_payload_and_survive_replacement() {
+        let mut cache = AppCache::new();
+        let data = IconKind::Data(vec![7; 65536]);
+        cache.cached_icons.insert(
+            "app".into(),
+            Arc::new(Icon {
+                icon: Some(data.clone()),
+            }),
+        );
+        let published = cache.cached_icons();
+        assert!(Arc::ptr_eq(&cache.cached_icons["app"], &published["app"]));
+        cache
+            .cached_icons
+            .insert("app".into(), Arc::new(Icon { icon: None }));
+        assert_eq!(published["app"].icon.as_ref(), Some(&data));
+        assert!(cache.cached_icons()["app"].icon.is_none());
     }
 }

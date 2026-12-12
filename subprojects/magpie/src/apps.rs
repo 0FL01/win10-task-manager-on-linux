@@ -18,6 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use prost::Message;
@@ -62,7 +63,10 @@ pub fn handle_icons_request(mut app_ids: Vec<String>) -> nng::Buffer {
 
     let requested_apps: HashMap<_, _> = app_ids
         .drain(..)
-        .filter_map(|app_id| apps.remove(&app_id).map(|ico| (app_id, ico)))
+        .filter_map(|app_id| {
+            apps.remove(&app_id)
+                .map(|ico| (app_id, Arc::unwrap_or_clone(ico)))
+        })
         .collect();
 
     let response = Response {
