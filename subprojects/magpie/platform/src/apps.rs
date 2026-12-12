@@ -28,6 +28,9 @@ use rayon::ThreadPool;
 use crate::processes::Process;
 
 pub type Icon = types::apps::Icon;
+/// Publication and IPC readers take independent snapshots of the map.
+/// Share immutable image bytes until a requested icon is serialized.
+pub type SharedIcons = HashMap<String, std::sync::Arc<Icon>>;
 pub type IconKind = types::apps::icon::Icon;
 pub type App = types::apps::App;
 
@@ -50,7 +53,7 @@ pub trait AppCache {
     fn refresh(&mut self, processes: &Mutex<HashMap<u32, Process>>);
     fn refresh_icons(&mut self);
     fn cached_entries(&self) -> &[App];
-    fn cached_icons(&self) -> HashMap<String, Icon>;
+    fn cached_icons(&self) -> SharedIcons;
 }
 
 #[cfg(test)]
@@ -81,7 +84,7 @@ mod tests {
         fn cached_entries(&self) -> &[App] {
             &self.entries
         }
-        fn cached_icons(&self) -> HashMap<String, Icon> {
+        fn cached_icons(&self) -> SharedIcons {
             HashMap::new()
         }
     }
@@ -122,7 +125,7 @@ where
 {
     pub(crate) apps: Mutex<AC>,
     pub(crate) local_cache: Mutex<Vec<App>>,
-    pub(crate) local_icons_cache: Mutex<HashMap<String, Icon>>,
+    pub(crate) local_icons_cache: Mutex<SharedIcons>,
     refreshing: AtomicBool,
 }
 

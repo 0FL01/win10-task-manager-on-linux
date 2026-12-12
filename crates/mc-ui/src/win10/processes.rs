@@ -262,7 +262,8 @@ impl ProcessesPage {
         }
     }
 
-    fn cell_text(table: &TableView, column: Column, node: &Node) -> String {
+    fn cell_text(table: &TableView, column: Column, node_index: usize) -> String {
+        let node = &table.tree.nodes[node_index];
         match column {
             Column::Cpu => {
                 let v = node.stats.cpu_usage;
@@ -275,7 +276,7 @@ impl ProcessesPage {
             Column::Pid if node.kind == RowKind::App => String::new(),
             // Per-process network data unavailable (no nethogs or no capture permissions)
             Column::Network if table.hide_network => "—".into(),
-            _ => table.cell_text(column, node),
+            _ => table.cell_text(column, node_index),
         }
     }
 
@@ -504,7 +505,7 @@ impl ProcessesPage {
                         Align::Min,
                     );
                 } else {
-                    let text = Self::cell_text(table, column, node);
+                    let text = Self::cell_text(table, column, row.visible.node);
                     let rect =
                         Rect::from_min_max(pos2(x0, top), pos2(sep, bottom + 1.)).intersect(body);
                     let cell = painter.with_clip_rect(rect);

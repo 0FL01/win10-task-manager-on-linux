@@ -49,6 +49,7 @@ use crate::{AlwaysOnTopError, AlwaysOnTopMode, AlwaysOnTopRequest, AlwaysOnTopRe
 
 pub enum DataSource {
     Magpie,
+    Synthetic(usize),
     Fixture(Vec<Readings>, HashMap<String, Icon>),
 }
 
@@ -178,6 +179,9 @@ impl App {
             Arc::new(move || waker_ctx.request_repaint_after(Duration::from_millis(1)));
         let magpie = match options.source {
             DataSource::Magpie => MagpieClient::new(waker.clone()),
+            DataSource::Synthetic(processes) => {
+                MagpieClient::from_synthetic(processes, waker.clone())
+            }
             DataSource::Fixture(readings, icons) => {
                 MagpieClient::from_fixtures(readings, icons, waker.clone())
             }

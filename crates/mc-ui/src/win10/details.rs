@@ -20,8 +20,9 @@
 
 //! Details tab: flat list of every process (docs/win10-spec/spec.md, "Details tab").
 
+use std::cell::OnceCell;
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::{Align, Id, Pos2, Rect, Ui};
@@ -30,7 +31,7 @@ use mc_core::i18n::{i18n, n_};
 use mc_core::table::RowIcon;
 use mc_magpie::{Readings, Request};
 
-use super::flatlist::{FlatColumn, FlatList, FlatRow};
+use super::flatlist::{FlatColumn, FlatList, FlatListItem, FlatRow};
 use super::menu;
 use crate::cx::{Command, Cx};
 
@@ -70,6 +71,49 @@ struct Entry {
     memory: u64,
     gpu: mc_core::gpu::GpuStats,
     icon: RowIcon,
+    // Sorting moves the cached row with its PID. A new snapshot replaces all entries.
+    row: OnceCell<Box<FlatRow>>,
+}
+
+impl FlatListItem for Entry {
+    fn matches_key(&self, key: &str) -> bool {
+        key.parse::<u32>() == Ok(self.pid)
+    }
+
+    fn row(&self) -> &FlatRow {
+        self.row.get_or_init(|| {
+            let pid = self.pid.to_string();
+            let usage: Arc<str> = self.gpu.usage.tooltip().into();
+            Box::new(FlatRow {
+                key: pid.clone(),
+                icon: Some(self.icon.clone()),
+                cells: vec![
+                    self.name.clone(),
+                    pid,
+                    self.status.clone(),
+                    self.user.clone(),
+                    format!("{:02}", self.cpu.round() as u32),
+                    kib(self.memory),
+                    self.gpu.usage.text(),
+                    self.gpu.usage.engine_text(),
+                    self.gpu.dedicated.map_or_else(|| "—".into(), kib),
+                    self.gpu.shared.map_or_else(|| "—".into(), kib),
+                ],
+                tooltips: vec![
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    Some(usage.clone()),
+                    Some(usage),
+                    Some(self.gpu.memory_tooltip(self.gpu.dedicated_state).into()),
+                    Some(self.gpu.memory_tooltip(self.gpu.shared_state).into()),
+                ],
+            })
+        })
+    }
 }
 
 fn status_text(state: i32) -> String {
@@ -101,7 +145,6 @@ pub fn kib(bytes: u64) -> String {
 pub struct DetailsPage {
     list: FlatList,
     entries: Vec<Entry>,
-    rows: Vec<FlatRow>,
     menu: Option<(String, Pos2)>,
     header_menu: Option<Pos2>,
 }
@@ -111,7 +154,6 @@ impl Default for DetailsPage {
         Self {
             list: FlatList::new("details", &IDS, &WIDTHS, 0),
             entries: vec![],
-            rows: vec![],
             menu: None,
             header_menu: None,
         }
@@ -130,6 +172,7 @@ impl DetailsPage {
             .values()
             .map(|p| Entry {
                 pid: p.pid,
+                row: OnceCell::new(),
                 name: p.name.clone(),
                 status: status_text(p.state),
                 user: readings
@@ -145,10 +188,10 @@ impl DetailsPage {
                     .map_or(RowIcon::Default, |id| RowIcon::App((*id).to_owned())),
             })
             .collect();
-        self.rebuild();
+        self.sort_entries();
     }
 
-    fn rebuild(&mut self) {
+    fn sort_entries(&mut self) {
         let column = self.list.sort_column;
         self.entries.sort_by(|a, b| {
             let known = |e: &Entry| match column {
@@ -185,47 +228,6 @@ impl DetailsPage {
                 ordering
             }
         });
-        let mut tooltips: HashSet<Arc<str>> = HashSet::new();
-        let mut shared = |text: String| -> Option<Arc<str>> {
-            if let Some(text) = tooltips.get(text.as_str()) {
-                return Some(text.clone());
-            }
-            let text: Arc<str> = text.into();
-            tooltips.insert(text.clone());
-            Some(text)
-        };
-        self.rows = self
-            .entries
-            .iter()
-            .map(|e| FlatRow {
-                key: e.pid.to_string(),
-                icon: Some(e.icon.clone()),
-                cells: vec![
-                    e.name.clone(),
-                    e.pid.to_string(),
-                    e.status.clone(),
-                    e.user.clone(),
-                    format!("{:02}", e.cpu.round() as u32),
-                    kib(e.memory),
-                    e.gpu.usage.text(),
-                    e.gpu.usage.engine_text(),
-                    e.gpu.dedicated.map_or_else(|| "—".into(), kib),
-                    e.gpu.shared.map_or_else(|| "—".into(), kib),
-                ],
-                tooltips: vec![
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    shared(e.gpu.usage.tooltip()),
-                    shared(e.gpu.usage.tooltip()),
-                    shared(e.gpu.memory_tooltip(e.gpu.dedicated_state)),
-                    shared(e.gpu.memory_tooltip(e.gpu.shared_state)),
-                ],
-            })
-            .collect();
     }
 
     /// Saved sort, column widths and order.
@@ -264,9 +266,9 @@ impl DetailsPage {
             align,
         })
         .collect::<Vec<_>>();
-        let response = self.list.ui(ui, cx, content, &columns, &self.rows);
+        let response = self.list.ui(ui, cx, content, &columns, &self.entries);
         if response.sorted {
-            self.rebuild();
+            self.sort_entries();
         }
         if response.changed {
             let (widths, order, sort) = self.list.saved();
@@ -324,6 +326,35 @@ impl DetailsPage {
 
 #[cfg(test)]
 mod tests {
+    use super::FlatListItem;
+
+    #[test]
+    fn details_cache_follows_sort_and_expires_on_refresh() {
+        let mut page = super::DetailsPage::default();
+        let mut readings = mc_magpie::synthetic_readings(0, 100);
+        readings.running_processes.remove(&1);
+        page.update(&readings, &Default::default());
+        let index = page
+            .entries
+            .iter()
+            .position(|e| e.matches_key("100"))
+            .unwrap();
+        assert!(page.entries.iter().all(|e| e.row.get().is_none()));
+        assert_eq!(page.entries[index].row().cells[1], "100");
+        page.list.sort_column = 1;
+        page.list.sort_order = mc_core::config::SortOrder::Descending;
+        page.sort_entries();
+        let cached: Vec<_> = page.entries.iter().filter_map(|e| e.row.get()).collect();
+        assert_eq!(cached.len(), 1);
+        assert_eq!(cached[0].key, "100");
+        assert!(page.entries.last().unwrap().matches_key("100"));
+        readings.running_processes.get_mut(&100).unwrap().name = "replacement".into();
+        page.update(&readings, &Default::default());
+        let last = page.entries.last().unwrap();
+        assert!(last.row.get().is_none());
+        assert_eq!(last.row().cells[0], "replacement");
+    }
+
     #[test]
     fn gpu_columns_sort_numeric_values_and_preserve_missing_data() {
         let mut readings = mc_magpie::synthetic_readings(3, 6);
@@ -345,7 +376,7 @@ mod tests {
             details.list.sort_order = sort_order;
             details.update(&readings, &gpu);
             assert_eq!(details.entries.last().unwrap().pid, 100);
-            assert_eq!(details.rows.last().unwrap().cells[6], "—");
+            assert_eq!(details.entries.last().unwrap().row().cells[6], "—");
             let values: Vec<_> = details
                 .entries
                 .iter()

@@ -332,6 +332,13 @@ impl MagpieClient {
         Self::spawn(waker, !crate::is_flatpak(), gather_from_magpie)
     }
 
+    /// Generates the demo on demand, without retaining a full cycle of process trees.
+    pub fn from_synthetic(processes: usize, waker: Waker) -> Self {
+        Self::spawn(waker, false, move |ctx| {
+            replay(ctx, synthetic_replay(processes))
+        })
+    }
+
     /// Replays recorded readings instead of talking to Magpie; useful for tests and benchmarks.
     pub fn from_fixtures(
         readings: Vec<Readings>,
@@ -1136,6 +1143,12 @@ mod about_delivery_tests {
     }
 }
 
+fn synthetic_replay(processes: usize) -> impl Iterator<Item = Readings> {
+    (0..60)
+        .cycle()
+        .map(move |step| crate::synthetic_readings(step, processes))
+}
+
 fn replay_fixtures(ctx: ThreadCtx, readings: Vec<Readings>, icons: HashMap<String, Icon>) {
     if !icons.is_empty() {
         let _ = ctx.outbox.send(Event::IconsReady(icons));
@@ -1146,12 +1159,17 @@ fn replay_fixtures(ctx: ThreadCtx, readings: Vec<Readings>, icons: HashMap<Strin
         return;
     }
 
-    let mut index = 0;
+    replay(ctx, readings.iter().cycle().cloned());
+}
+
+fn replay(ctx: ThreadCtx, mut snapshots: impl Iterator<Item = Readings>) {
     while ctx.running() {
         let cycle_start = Instant::now();
         let reduced = ctx.reduced_activity.load(atomic::Ordering::Acquire);
 
-        let mut snapshot = readings[index % readings.len()].clone();
+        let Some(mut snapshot) = snapshots.next() else {
+            break;
+        };
         if reduced {
             snapshot.running_processes.clear();
             snapshot.running_apps.clear();
@@ -1160,7 +1178,6 @@ fn replay_fixtures(ctx: ThreadCtx, readings: Vec<Readings>, icons: HashMap<Strin
             snapshot.includes_app_data = false;
         }
         ctx.outbox.publish(snapshot);
-        index += 1;
 
         let deadline = cycle_start + ctx.interval();
         let outbox = &ctx.outbox;
@@ -1310,6 +1327,24 @@ mod tests {
             }
             assert!(start.elapsed() < Duration::from_secs(5), "timed out");
             std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn synthetic_replay_wraps_like_the_recorded_demo() {
+        let expected = crate::synthetic_series(60, 6);
+        let mut replay = synthetic_replay(6);
+        for frame in expected.iter().cycle().take(62) {
+            let actual = replay.next().unwrap();
+            assert_eq!(actual.cpu, frame.cpu);
+            assert_eq!(actual.batteries, frame.batteries);
+            assert_eq!(actual.running_processes, frame.running_processes);
+            for (id, gpu) in &frame.gpus {
+                assert_eq!(
+                    actual.gpus[id].telemetry.as_ref().unwrap().sequence,
+                    gpu.telemetry.as_ref().unwrap().sequence
+                );
+            }
         }
     }
 
