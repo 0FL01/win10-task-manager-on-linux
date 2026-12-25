@@ -271,15 +271,13 @@
             "cp /app/rootfs-glibc/usr/share/common-licenses/LGPL-2.1 /app/rootfs-musl/usr/share/licenses/eudev-libs/LGPL-2.1",
             "# The glibc overrides describe the new private build; musl supplements its original APK versions/source packages.",
             "rm -rf subprojects/magpie/target",
-            "mkdir -p subprojects/magpie/target/release/build/native && cp -ar nvtop-* subprojects/magpie/target/release/build/native/",
-            "/app/bin/proot -b /app/rust-toolchain-glibc:/opt/rust -b /app/clang-glibc:/opt/clang -b $PWD:/build-dir -R /app/rootfs-glibc /usr/bin/env -u LD_LIBRARY_PATH -u LD_PRELOAD -u PKG_CONFIG_PATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH -u CPPFLAGS /bin/sh -c 'cd /build-dir/subprojects/magpie && env PATH=/opt/rust/cargo/bin:/opt/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin env RUSTUP_HOME=/opt/rust/rustup env CC=clang env CXX=clang++ env CFLAGS=-flto env CXXFLAGS=-flto cargo build --offline --release'",
+            "/app/bin/proot -b /app/rust-toolchain-glibc:/opt/rust -b /app/clang-glibc:/opt/clang -b $PWD:/build-dir -R /app/rootfs-glibc /usr/bin/env -u LD_LIBRARY_PATH -u LD_PRELOAD -u PKG_CONFIG_PATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH -u CPPFLAGS /bin/sh -c 'cd /build-dir/subprojects/magpie && env MC_NVTOP_SOURCE_DIR=/build-dir/nvtop-3d4a953da02bc18886734613bb9f60ff80669de7 PATH=/opt/rust/cargo/bin:/opt/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin env RUSTUP_HOME=/opt/rust/rustup env CC=clang env CXX=clang++ env CFLAGS=-flto env CXXFLAGS=-flto cargo build --offline --release'",
             "install -v -p -m 755 subprojects/magpie/target/release/magpie /app/bin/missioncenter-magpie-glibc",
             "PATCHELF=$PWD/gpu-patchelf python3 support/bundle-gpu-libs.py --sysroot /app/rootfs-glibc --search-root /opt/taskmanager-gpu/lib --search-root /usr/lib/$(arch)-linux-gnu --search-root /lib/$(arch)-linux-gnu --search-root /usr/lib --search-root /lib --metadata gpu-metadata-glibc.json --binary /app/bin/missioncenter-magpie-glibc --dest /app/lib/taskmanager/gpu/glibc",
             "/app/bin/proot -b /app:/app -R /app/rootfs-glibc /usr/bin/env -u LD_LIBRARY_PATH -u LD_PRELOAD /app/bin/missioncenter-magpie-glibc --test",
             "",
             "rm -rf subprojects/magpie/target",
-            "mkdir -p subprojects/magpie/target/release/build/native && cp -ar nvtop-* subprojects/magpie/target/release/build/native/",
-            "/app/bin/proot -b /app/rust-toolchain-musl:/opt/rust -b /app/clang-musl:/opt/clang -b $PWD:/build-dir -R /app/rootfs-musl /usr/bin/env -u LD_LIBRARY_PATH -u LD_PRELOAD -u PKG_CONFIG_PATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH -u CPPFLAGS /bin/sh -c 'cd /build-dir/subprojects/magpie && env PATH=/opt/rust/cargo/bin:/opt/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin env RUSTUP_HOME=/opt/rust/rustup env CC=clang env CXX=clang++ cargo build --offline --release'",
+            "/app/bin/proot -b /app/rust-toolchain-musl:/opt/rust -b /app/clang-musl:/opt/clang -b $PWD:/build-dir -R /app/rootfs-musl /usr/bin/env -u LD_LIBRARY_PATH -u LD_PRELOAD -u PKG_CONFIG_PATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH -u CPPFLAGS /bin/sh -c 'cd /build-dir/subprojects/magpie && env MC_NVTOP_SOURCE_DIR=/build-dir/nvtop-3d4a953da02bc18886734613bb9f60ff80669de7 PATH=/opt/rust/cargo/bin:/opt/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin env RUSTUP_HOME=/opt/rust/rustup env CC=clang env CXX=clang++ cargo build --offline --release'",
             "install -v -p -m 755 subprojects/magpie/target/release/magpie /app/bin/missioncenter-magpie-musl",
             "PATCHELF=$PWD/gpu-patchelf python3 support/bundle-gpu-libs.py --sysroot /app/rootfs-musl --search-root /usr/lib --search-root /lib --metadata gpu-metadata-musl.json --binary /app/bin/missioncenter-magpie-musl --dest /app/lib/taskmanager/gpu/musl",
             "/app/bin/proot -b /app:/app -R /app/rootfs-musl /usr/bin/env -u LD_LIBRARY_PATH -u LD_PRELOAD /app/bin/missioncenter-magpie-musl --test",
@@ -345,7 +343,7 @@
             {
               "type": "shell",
               "commands": [
-                "cd nvtop-* && find ../subprojects/magpie/platform-linux/3rdparty/nvtop/patches -type f -iname \"*.patch\" -exec sh -c 'patch -p1 < {}' \\;"
+                "python3 -c 'from pathlib import Path; import json,subprocess; p=Path(\"subprojects/magpie/platform-linux/3rdparty/nvtop\").resolve(); m=json.loads((p/\"nvtop.json\").read_text()); [subprocess.run([\"patch\",\"--batch\",\"--forward\",\"--fuzz=0\",\"-p1\",\"-i\",str(p/name)],cwd=m[\"directory\"],check=True) for name in m[\"patches\"]]'"
               ]
             },
             {

@@ -3,7 +3,7 @@ index 25ddc0f..6068fe4 100644
 --- a/src/extract_gpuinfo_msm_utils.c
 +++ b/src/extract_gpuinfo_msm_utils.c
 @@ -20,6 +20,10 @@
- #include "nvtop/interface_internal_common.h"
+ #include <stddef.h>
  #include <stdint.h>
  
 +#ifndef ARRAY_SIZE

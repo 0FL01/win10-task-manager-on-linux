@@ -80,6 +80,40 @@ For local Fedora development, `cargo xtask rpm` still builds an RPM using the cu
 Settings live in `~/.config/taskmanager/config.toml`; settings of earlier builds
 (`~/.config/missioncenter/config.toml`) are copied on the first start.
 
+### Nix (x86_64 Linux)
+
+The repository provides a Nix flake for native Task Manager and its Magpie backend.
+With Nix 2.27 or newer and the `nix-command` and `flakes` features enabled:
+
+```bash
+nix run 'git+https://github.com/0FL01/win10-task-manager-on-linux?submodules=1#taskmanager'
+nix profile install 'git+https://github.com/0FL01/win10-task-manager-on-linux?submodules=1#taskmanager'
+```
+
+The first command launches the application; the second installs it in your profile
+(`nix profile add` is the newer spelling). Add `&rev=<commit>` to the URL to pin a
+specific revision. `flake.lock` pins the Nix toolchain and native dependencies;
+the two Cargo.lock files and checked NVTOP archive pin the source dependencies.
+The flake builds from source rather than downloading a GitHub Release binary.
+Its source version is the workspace version plus a Git revision, independent of
+the patch number assigned to the native release workflow. Normal Nix binary
+substitution is used for dependencies; the application may compile on first use.
+
+The GUI and Magpie run as your user, outside a Flatpak-style runtime sandbox.
+Real telemetry still depends on host permissions and drivers. On NixOS enable the
+normal graphics configuration; on non-NixOS the host graphics driver may need
+separate Nix-specific integration (e.g. nixGL). The optional privileged hardware
+helper and permanent systemd/polkit service are not qualified for the Nix layout;
+do not use the GUI installer for these on NixOS. That integration is covered
+separately by the existing distro-native packages. No host configuration is
+changed by the flake.
+
+From a recursive checkout, `nix flake check` and `nix build .#taskmanager` validate
+the locked package. `nix develop .#smoke --command bash support/ci/verify-nix.sh result`
+exercises the installed result and both software renderers. The optional
+`nix build .#nixos-smoke` test boots an isolated NixOS VM; it does not qualify
+physical GPUs or privileged services.
+
 ## Building and running
 
 ### Building - Native

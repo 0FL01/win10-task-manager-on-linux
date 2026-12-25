@@ -360,8 +360,11 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  nix:
+    uses: ./.github/workflows/nix.yml
+
   publish:
-    needs: [metadata, checks, native, flatpak]
+    needs: [metadata, checks, native, flatpak, nix]
     if: github.ref == 'refs/heads/main' && needs.checks.result == 'success' && needs.native.result == 'success' && needs.flatpak.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15

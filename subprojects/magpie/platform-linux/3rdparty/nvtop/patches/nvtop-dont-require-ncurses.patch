@@ -11,15 +11,6 @@ index dc663c6..d53b487 100644
  #include <stdint.h>
  
  struct msm_id_struct {
-@@ -25,6 +25,8 @@ struct msm_id_struct {
-   const char *name;
- };
- 
-+#define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
-+
- #define GetHundredDigit(coreid) (coreid / 100)
- #define GetHundred(coreid) (GetHundredDigit(coreid) * 100)
- #define GetTenDigit(coreid) ((coreid - GetHundred(coreid)) / 10)
 diff --git a/src/extract_gpuinfo_panfrost_utils.c b/src/extract_gpuinfo_panfrost_utils.c
 index 305d1bd..ea6a629 100644
 --- a/src/extract_gpuinfo_panfrost_utils.c

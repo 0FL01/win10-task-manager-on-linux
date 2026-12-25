@@ -41,54 +41,54 @@ fn find_program(name: &str) -> Option<String> {
 
 fn download_file(
     url: &str,
-    path: &str,
-    checksum: Option<&str>,
-) -> Result<String, Box<dyn std::error::Error>> {
+    cache_dir: &std::path::Path,
+    checksum: &str,
+) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
     use std::io::Write;
 
-    std::fs::create_dir_all(path)?;
-
-    let file_name = url.split('/').next_back().unwrap();
-    let output_path = format!("{}/{}", path, file_name);
-
-    if std::path::Path::new(&output_path).exists() {
-        return Ok(output_path);
+    // Package managers with network-isolated builds provide the manifest's archive
+    // in advance. A supplied path is authoritative: read/hash errors must not
+    // silently fall back to a cache or a network download.
+    let supplied_archive = std::env::var_os("MC_NVTOP_ARCHIVE");
+    let output_path = supplied_archive
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| cache_dir.join(url.split('/').next_back().unwrap()));
+    let mut content = Vec::new();
+    let mut downloaded = false;
+    if std::env::var_os("MC_NVTOP_ARCHIVE").is_some() || output_path.is_file() {
+        std::fs::File::open(&output_path)?.read_to_end(&mut content)?;
+    } else {
+        let mut response = ureq::get(url).call()?;
+        if response.status() != 200 {
+            return Err(format!(
+                "Failed to download {}. HTTP status code {}",
+                url,
+                response.status(),
+            )
+            .into());
+        }
+        response.body_mut().as_reader().read_to_end(&mut content)?;
+        downloaded = true;
     }
 
-    let mut response = ureq::get(url).call()?;
-
-    if response.status() != 200 {
+    let mut sha256 = cargo_util::Sha256::new();
+    sha256.update(&content);
+    let actual_checksum = sha256.finish_hex();
+    if actual_checksum != checksum {
         return Err(format!(
-            "Failed to download {}. HTTP status code {}",
-            url,
-            response.status(),
+            "Checksum validation failed! Expected: {} Actual: {}",
+            checksum, actual_checksum,
         )
         .into());
     }
 
-    let mut content = Vec::new();
-    response.body_mut().as_reader().read_to_end(&mut content)?;
-
-    let mut sha256 = cargo_util::Sha256::new();
-    sha256.update(&content);
-
-    if let Some(expected_checksum) = checksum {
-        let actual_checksum = sha256.finish_hex();
-        if actual_checksum != expected_checksum {
-            return Err(format!(
-                "Checksum validation failed! Expected: {} Actual: {}",
-                expected_checksum, actual_checksum,
-            )
-            .into());
-        }
+    if downloaded {
+        std::fs::create_dir_all(cache_dir)?;
+        let mut file = std::fs::File::create(&output_path)?;
+        file.write_all(content.as_slice())?;
+        file.flush()?;
     }
-
-    let mut file = std::fs::File::create(&output_path)?;
-    file.write_all(content.as_slice())?;
-    file.flush()?;
-
-    println!("cargo:rerun-if-changed={}", output_path);
-
+    println!("cargo:rerun-if-changed={}", output_path.display());
     Ok(output_path)
 }
 
@@ -119,10 +119,33 @@ fn prepare_third_party_sources(
         "{}/3rdparty",
         std::env::var("CARGO_MANIFEST_DIR")?
     ));
-    let mut out_dir = std::env::var("OUT_DIR")?;
-    out_dir.push_str("/../../native");
+    println!("cargo:rerun-if-changed={}", third_party_path.display());
+    // The older Flatpak source manifest prepares and verifies the patched tree
+    // outside its two proot toolchains, which need not contain a patch program.
+    // This is an explicit packager input, not an implicit cached-extraction hit.
+    if let Some(source) = std::env::var_os("MC_NVTOP_SOURCE_DIR") {
+        if std::env::var_os("MC_NVTOP_ARCHIVE").is_some() {
+            return Err("MC_NVTOP_ARCHIVE and MC_NVTOP_SOURCE_DIR are mutually exclusive".into());
+        }
+        let source = std::path::PathBuf::from(source).canonicalize()?;
+        for required in ["src/get_process_info_linux.c", "include/nvtop/interface.h"] {
+            if !source.join(required).is_file() {
+                return Err(format!("Missing NVTOP source file {required}").into());
+            }
+        }
+        println!("cargo:rerun-if-changed={}", source.display());
+        return Ok(HashMap::from([("nvtop".to_owned(), source)]));
+    }
+    let build_dir = std::path::PathBuf::from(std::env::var("OUT_DIR")?);
+    // OUT_DIR belongs to this build-script instance. Re-extract on every actual
+    // script invocation (Cargo caches successful unchanged builds) so changed
+    // patches and interrupted/failed extraction cannot become false cache hits.
+    let out_dir = build_dir.join("native");
+    if out_dir.exists() {
+        std::fs::remove_dir_all(&out_dir)?;
+    }
     std::fs::create_dir_all(&out_dir)?;
-    let out_dir = std::path::PathBuf::from(out_dir).canonicalize()?;
+    let cache_dir = build_dir.join("archive-cache");
 
     let mut result = HashMap::new();
 
@@ -140,15 +163,8 @@ fn prepare_third_party_sources(
 
                 let extracted_path = out_dir.join(&package.directory);
                 result.insert(std::mem::take(&mut package.name), extracted_path.clone());
-                if extracted_path.exists() {
-                    break;
-                }
-
-                let output_path = download_file(
-                    &package.source_url,
-                    &format!("{}", out_dir.display()),
-                    Some(&package.source_hash),
-                )?;
+                let output_path =
+                    download_file(&package.source_url, &cache_dir, &package.source_hash)?;
 
                 let mut archive = std::fs::File::open(&output_path)?;
                 let tar = flate2::read::GzDecoder::new(&mut archive);
@@ -157,11 +173,20 @@ fn prepare_third_party_sources(
 
                 for patch in package.patches.iter().map(|p| p.as_str()) {
                     let mut cmd = std::process::Command::new(patch_program());
-                    cmd.args(["-p1", "-i", &format!("{}/{}", dir.path().display(), patch)]);
+                    cmd.args([
+                        "--batch",
+                        "--forward",
+                        "--fuzz=0",
+                        "-p1",
+                        "-i",
+                        &format!("{}/{}", dir.path().display(), patch),
+                    ]);
                     cmd.current_dir(&extracted_path);
                     cmd.stdout(std::process::Stdio::inherit())
                         .stderr(std::process::Stdio::inherit());
-                    cmd.spawn()?.wait()?;
+                    if !cmd.status()?.success() {
+                        return Err(format!("Failed to apply NVTOP patch {patch}").into());
+                    }
                 }
 
                 break;
@@ -262,6 +287,9 @@ fn build_nvtop(src_dir: &std::path::Path) -> Result<(), Box<dyn std::error::Erro
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    println!("cargo:rerun-if-env-changed=MC_NVTOP_ARCHIVE");
+    println!("cargo:rerun-if-env-changed=MC_NVTOP_SOURCE_DIR");
+    println!("cargo:rerun-if-env-changed=MC_PATCH_BINARY");
     let dirs = prepare_third_party_sources()?;
     build_nvtop(
         dirs.get("nvtop")

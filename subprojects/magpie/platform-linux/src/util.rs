@@ -131,7 +131,16 @@ pub fn hardware_db() -> &'static Path {
                 })
             } else {
                 log::debug!("MC_MAGPIE_HW_DB not set, using default hardware database location");
-                PathBuf::from("/usr/share/missioncenter/hw.db")
+                // Native packages in arbitrary installation prefixes (including Nix)
+                // keep the same bin/ and share/ layout. Use the actual installed daemon
+                // path, never a lookup through PATH, to find its accompanying database.
+                std::env::current_exe()
+                    .ok()
+                    .and_then(|path| path.parent()?.parent().map(|prefix| {
+                        prefix.join("share/missioncenter/hw.db")
+                    }))
+                    .filter(|path| path.is_file())
+                    .unwrap_or_else(|| PathBuf::from("/usr/share/missioncenter/hw.db"))
             }
         })
         .as_path()
