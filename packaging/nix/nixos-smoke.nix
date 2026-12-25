@@ -39,6 +39,9 @@ pkgs.testers.runNixOSTest {
   globalTimeout = 15 * 60;
 
   nodes.machine = { ... }: {
+    # The guest exercises runtime behavior only. Avoid pulling irrelevant
+    # documentation outputs (the locked Python HTML manual fails in Sphinx).
+    documentation.enable = false;
     virtualisation.memorySize = 2048;
     virtualisation.cores = 2;
     virtualisation.restrictNetwork = true;
