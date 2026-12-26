@@ -795,7 +795,7 @@ msgstr "停止应用或进程"
 
 #: crates/mc-ui/src/dialogs.rs:500
 msgid "Force Stop App or Process"
-msgstr "强制停止应用或进程"
+msgstr "强制结束应用或进程"
 
 #: crates/mc-ui/src/dialogs.rs:501 crates/mc-ui/src/dialogs.rs:512
 msgid "Show Details Dialog"
@@ -2177,7 +2177,7 @@ msgstr "温度"
 
 #: crates/mc-ui/src/smart.rs:97
 msgid "Unsafe Shutdowns"
-msgstr "不安全关机"
+msgstr "不安全关机次数"
 
 #: crates/mc-ui/src/smart.rs:101
 msgid "Media Errors"

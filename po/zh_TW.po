@@ -2176,7 +2176,7 @@ msgstr "溫度"
 
 #: crates/mc-ui/src/smart.rs:97
 msgid "Unsafe Shutdowns"
-msgstr "不安全關機"
+msgstr "非正常關機次數"
 
 #: crates/mc-ui/src/smart.rs:101
 msgid "Media Errors"

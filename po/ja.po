@@ -797,7 +797,7 @@ msgstr "アプリまたはプロセスを停止"
 
 #: crates/mc-ui/src/dialogs.rs:500
 msgid "Force Stop App or Process"
-msgstr "アプリまたはプロセスを強制停止"
+msgstr "アプリまたはプロセスを強制終了"
 
 #: crates/mc-ui/src/dialogs.rs:501 crates/mc-ui/src/dialogs.rs:512
 msgid "Show Details Dialog"
@@ -2163,7 +2163,7 @@ msgstr "危険温度での累積時間"
 
 #: crates/mc-ui/src/smart.rs:80
 msgid "Control Busy Time"
-msgstr "コントローラーの稼働時間"
+msgstr "コントローラー処理時間"
 
 #: crates/mc-ui/src/smart.rs:84
 msgid "Warning Temperature"
@@ -2179,7 +2179,7 @@ msgstr "温度"
 
 #: crates/mc-ui/src/smart.rs:97
 msgid "Unsafe Shutdowns"
-msgstr "安全でないシャットダウン"
+msgstr "異常シャットダウン回数"
 
 #: crates/mc-ui/src/smart.rs:101
 msgid "Media Errors"

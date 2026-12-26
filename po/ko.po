@@ -534,7 +534,7 @@ msgstr "이름"
 #: crates/mc-ui/src/perf/cpu.rs:548 crates/mc-ui/src/perf/gpu.rs:575
 #: crates/mc-ui/src/perf/gpu.rs:1009
 msgid "Utilization"
-msgstr "이용량"
+msgstr "사용률"
 
 #: crates/mc-ui/src/cx.rs:67
 msgid "Performance"
@@ -798,7 +798,7 @@ msgstr "앱 또는 프로세스 중단"
 
 #: crates/mc-ui/src/dialogs.rs:500
 msgid "Force Stop App or Process"
-msgstr "앱 또는 프로세스 강제 중단"
+msgstr "앱 또는 프로세스 강제 종료"
 
 #: crates/mc-ui/src/dialogs.rs:501 crates/mc-ui/src/dialogs.rs:512
 msgid "Show Details Dialog"
@@ -2181,7 +2181,7 @@ msgstr "온도"
 
 #: crates/mc-ui/src/smart.rs:97
 msgid "Unsafe Shutdowns"
-msgstr "위험한 셧다운"
+msgstr "비정상 종료 횟수"
 
 #: crates/mc-ui/src/smart.rs:101
 msgid "Media Errors"
@@ -2189,7 +2189,7 @@ msgstr "미디어 에러"
 
 #: crates/mc-ui/src/smart.rs:105
 msgid "Number Error Log Entries"
-msgstr "에러 로그 갯수"
+msgstr "오류 로그 항목 수"
 
 #: crates/mc-ui/src/smart.rs:109
 msgid "Power Cycles"
