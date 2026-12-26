@@ -12,6 +12,7 @@ fi
 distro=$1
 package=$(realpath "$2")
 version=$3
+root_dir=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 
 case $distro in
     fedora45)
@@ -101,20 +102,24 @@ done
 
 case $distro in
     fedora45)
-        dnf install -y binutils dbus-x11 python3 xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-vulkan-drivers
+        dnf install -y binutils dbus-x11 gettext python3 xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers mesa-vulkan-drivers
         ;;
     opensuse-tumbleweed)
-        zypper --non-interactive --no-refresh install binutils dbus-1-daemon gawk python3 xorg-x11-server xvfb-run xauth Mesa-dri libvulkan_lvp
+        zypper --non-interactive --no-refresh install binutils dbus-1-daemon gawk gettext-tools python3 xorg-x11-server xvfb-run xauth Mesa-dri libvulkan_lvp
         ;;
     arch)
-        pacman -S --needed --noconfirm binutils dbus python xorg-server-xvfb xorg-xauth mesa vulkan-swrast
+        pacman -S --needed --noconfirm binutils dbus gettext python xorg-server-xvfb xorg-xauth mesa vulkan-swrast
         ;;
     debian13|ubuntu26.04)
         apt-get update
         DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            binutils dbus-x11 libgl1-mesa-dri mesa-vulkan-drivers python3 xauth xvfb
+            binutils dbus-x11 gettext libgl1-mesa-dri mesa-vulkan-drivers python3 xauth xvfb
         ;;
 esac
+
+# The verifier's distro gettext compiles a fresh source reference; never
+# use another package's catalogs as the oracle. All LINGUAS are required.
+python3 "$root_dir/support/ci/verify-locales.py" /usr/share/locale
 
 python3 /workspace/support/bundle-gpu-libs.py \
     --verify --dest /usr/lib/taskmanager/gpu --binary /usr/bin/missioncenter-magpie

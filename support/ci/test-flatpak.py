@@ -32,6 +32,11 @@ if installed.returncode==0:
 
 run('flatpak','--user','install','--noninteractive','--no-deps','--bundle',str(bundle))
 location=Path(output('flatpak','--user','info','--show-location',app))
+# This bundle does not split translation files into locale extensions. Check
+# the unfiltered installation against the matching source checkout; do not
+# silently accept a missing catalog as a locale-filtered installation.
+run(sys.executable, str(Path(__file__).with_name("verify-locales.py")),
+    str(location/'files/share/locale'))
 daemon=str(location/'files/bin/missioncenter-magpie')
 assert Path(daemon).is_file()
 args=['flatpak','run','--no-documents-portal','--no-a11y-bus']

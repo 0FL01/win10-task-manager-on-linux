@@ -42,6 +42,17 @@ Check all 45 catalogs in:
 - Nix output's share/locale; smoke the installed/profile UI, not the source
   directory alone.
 
+The existing CI jobs call the verifier against installed native packages,
+extracted AppImages and installed Nix profiles using the gettext compiler
+available in their disposable verification environments. The Flatpak job
+checks the copied app payload, imports the actual finished bundle into a
+fresh temporary OSTree repository, then checks out only its locale subtree
+for strict full-catalog verification. No extra release job or artifact
+is added. The optional local Flatpak smoke also checks the installed
+app location before runtime testing; normal bundles have no split locale
+extension, so this check is strict. Manual subset verification is reserved
+for deliberately filtered installations with explicit required locales.
+
 Run the existing native/AppImage/Flatpak/Nix smoke checks on the final
 packages. A compiler comparison cannot prove that the UI found the MO.
 Use actual GUI locale selection/lookup below. Keep all unexercised package
@@ -61,6 +72,17 @@ Unit/negative controls exercise byte-order differences, wrong translated
 text, context and plural differences, mismatched plural metadata, missing
 or unexpected catalog, filtered install missing a required locale, malformed
 MO and LINGUAS inconsistency.
+
+CI integration additionally checked the **actual v1.2.89 Debian release
+artifact** against independently compiled PO files from its exact tag commit:
+45/45 catalogs, 7,917 singular and 351 plural forms, no contextual entries.
+The same released binary payload compared against the new candidate source
+was correctly rejected as stale (cs: 10 unexpected entries). A small
+synthetic Flatpak carrying the candidate's real 45 MO files exercised the
+actual Flatpak 1.16.6 / OSTree 2025.2 build-bundle, fresh import and locale
+subtree checkout commands; all 45 passed the independent GNU gettext 0.23.1
+semantic check. That was a bundle transport/verification test, not a build
+or runtime qualification of the final application Flatpak.
 
 ## Matched steady-state performance
 

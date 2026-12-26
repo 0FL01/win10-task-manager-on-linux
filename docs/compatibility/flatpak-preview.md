@@ -8,8 +8,11 @@ as the caller. It must also pass its host ABI self-test. A broad host D-Bus
 permission is intentionally explicit; this is not full containment, nor a
 grant of root.
 
-The release workflow verifies the Flatpak SHA-256 and includes both files
-in the GitHub Release alongside the native packages, AppImage and sources.
+The release workflow verifies every catalog against independently compiled
+source PO files in the copied staging payload and again after importing the
+finished Flatpak bundle into a fresh OSTree repository. Only the bundle is
+published in the GitHub Release alongside the native packages, AppImage and
+sources (no checksum sidecar).
 The manual smoke matrix is x86_64. Fedora Atomic/Kinoite and other GPU/driver
 combinations are still worth testing before claiming parity. GitHub Releases
 are separate from Flathub publication.
@@ -36,7 +39,9 @@ smoke on Debian 13, Ubuntu 24.04 and Arch with the same tested host payload.
 ## Local smoke
 
 On a disposable desktop user or in an isolated container, with the matching
-Freedesktop runtime installed, run:
+Freedesktop runtime installed, the matching package source checked out,
+and Python 3 plus GNU gettext installed for the independent source-catalog
+verification, run:
 
 ```sh
 dbus-run-session -- python3 support/ci/test-flatpak.py path/to/TaskManager.flatpak
@@ -46,7 +51,11 @@ Add `--gui` if Xvfb is available. The script starts a controlled process
 outside the app sandbox, checks that the packaged host daemon sees it, asserts
 three complete sample sequences and bounded cleanup, and confirms that removing
 the bridge permission denies the host command. It rejects a pre-existing user
-installation/native daemon. Use a fresh home and a short private
+installation/native daemon. The bundle stores all Task Manager translations
+in the main app, not locale extensions; the ordinary smoke requires every
+catalog after installation. A separately and deliberately filtered install
+can be qualified using the locale verifier's explicit subset mode with the
+required locales, never by relaxing the unfiltered bundle gate. Use a fresh home and a short private
 `XDG_RUNTIME_DIR`; live fixtures contain names and PIDs and should stay in the
 disposable environment. The optional Xvfb smoke uses a synthetic workload;
 it verifies the actual frontend window, not real GPU readings.

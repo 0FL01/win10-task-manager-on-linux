@@ -61,7 +61,7 @@
         GETTEXTDATADIRS = "${pkgs.gettext}/share/gettext-${pkgs.gettext.version}";
       };
       devShells.${system}.smoke = pkgs.mkShell {
-        packages = with pkgs; [ bash coreutils binutils python3 dbus xvfb-run desktop-file-utils mesa libglvnd vulkan-loader ];
+        packages = with pkgs; [ bash coreutils binutils python3 gettext dbus xvfb-run desktop-file-utils mesa libglvnd vulkan-loader ];
         # Test-only software-rendering settings. Never force these on end users.
         # GLVND on non-NixOS needs the Mesa vendor library directory, not just
         # DRI/ICD paths. The verifier applies this only to the GUI process.

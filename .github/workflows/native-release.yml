@@ -269,7 +269,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            binutils dbus dbus-x11 libgl1-mesa-dri mesa-vulkan-drivers python3 xauth xvfb
+            binutils dbus dbus-x11 gettext libgl1-mesa-dri mesa-vulkan-drivers python3 xauth xvfb
       - name: Verify AppImage
         if: matrix.distro == 'arch'
         run: |

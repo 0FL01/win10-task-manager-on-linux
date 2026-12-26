@@ -63,11 +63,8 @@ test -s "$extracted/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xm
 grep -Fq "version=\"$version\"" \
     "$extracted/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xml"
 
-locales=("$extracted"/share/locale/*/LC_MESSAGES/taskmanager.mo)
-if [[ ${#locales[@]} -eq 0 ]]; then
-    printf 'No taskmanager translations found in AppImage\n' >&2
-    exit 1
-fi
+# Inspect the actual extracted bundle, not the native stage or host catalogs.
+python3 "$root_dir/support/ci/verify-locales.py" "$extracted/share/locale"
 
 python3 "$root_dir/support/bundle-gpu-libs.py" \
     --verify --dest "$extracted/lib/taskmanager/gpu" \

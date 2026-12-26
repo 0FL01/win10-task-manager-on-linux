@@ -10,6 +10,7 @@ if [[ $# -ne 1 ]]; then
     exit 2
 fi
 prefix=$(realpath "$1")
+root_dir=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 app="$prefix/bin/taskmanager"
 daemon="$prefix/bin/missioncenter-magpie"
 test -x "$app"
@@ -35,6 +36,8 @@ test -s "$prefix/share/locale/ru/LC_MESSAGES/taskmanager.mo"
 test -s "$prefix/share/licenses/taskmanager/COPYING"
 grep -Fx 'Exec=taskmanager' "$prefix/share/applications/io.github.taskmanager.TaskManager.desktop"
 desktop-file-validate "$prefix/share/applications/io.github.taskmanager.TaskManager.desktop"
+# Verify every installed profile catalog against a fresh source compile.
+python3 "$root_dir/support/ci/verify-locales.py" "$prefix/share/locale"
 python3 - "$prefix/share" <<'PY'
 import gettext
 import pathlib

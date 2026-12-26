@@ -11,6 +11,7 @@ version=$2
 commit=$3
 output=$(realpath -m "$4")
 app=io.github.taskmanager.TaskManager
+root_dir=$(cd -- "$(dirname -- "$0")/../.." && pwd -P)
 sdk=org.freedesktop.Sdk
 runtime=org.freedesktop.Platform
 runtime_version=$(<"$(dirname -- "${BASH_SOURCE[0]}")/flatpak-runtime.version")
@@ -54,6 +55,8 @@ cp -a "$src/lib/taskmanager/gpu" "$root/lib/taskmanager/"
 for d in applications icons locale metainfo missioncenter doc; do
     cp -a "$src/share/$d" "$root/share/"
 done
+# This is an unfiltered app payload: every LINGUAS catalog must survive copying.
+python3 "$root_dir/support/ci/verify-locales.py" "$root/share/locale"
 # No pkexec helper, systemd unit or polkit policy from the native package is exported.
 # The Wayland/X11 UI uses /dev/dri. Host Magpie uses the explicitly advertised D-Bus bridge.
 flatpak build-finish --command=taskmanager --device=dri --share=ipc \
@@ -67,3 +70,11 @@ flatpak build-export --arch=x86_64 "$tmp/repo" "$tmp/build" stable
 flatpak build-bundle --arch=x86_64 --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
     "$tmp/repo" "$bundle" "$app" stable
 test -s "$bundle"
+# Import the actual finished bundle, not the builder/export staging tree.
+# A fresh OSTree repository has no pre-existing objects or refs with which to
+# accidentally satisfy a stale/partial artifact. Check out only locale files.
+ostree --repo="$tmp/bundle-repo" init --mode=archive
+flatpak build-import-bundle "$tmp/bundle-repo" "$bundle"
+ostree --repo="$tmp/bundle-repo" checkout --user-mode --subpath=/files/share/locale \
+    "app/$app/x86_64/stable" "$tmp/exported-locale"
+python3 "$root_dir/support/ci/verify-locales.py" "$tmp/exported-locale"
