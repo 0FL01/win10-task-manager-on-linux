@@ -2174,11 +2174,11 @@ msgstr "Kritische Grenze:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "Verwendung in Prozent"
+msgstr "Verschleiß in Prozent"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
-msgstr "Verfügbarer Ersatz"
+msgstr "Verfügbare Reservekapazität"
 
 #: crates/mc-ui/src/smart.rs:52
 msgid "Spare Threshold"
@@ -2341,7 +2341,7 @@ msgstr "Auswerfen fehlgeschlagen"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "Beenden"
+msgstr "Beenden erzwingen"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"
@@ -2349,7 +2349,7 @@ msgstr "Erneut versuchen"
 
 #: crates/mc-ui/src/smart.rs:360
 msgid "Kill All"
-msgstr "Alle beenden"
+msgstr "Beenden aller erzwingen"
 
 #: crates/mc-ui/src/smart.rs:385
 msgid "Operating System Information"

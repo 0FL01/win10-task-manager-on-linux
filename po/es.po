@@ -2171,7 +2171,7 @@ msgstr "Límite crítico:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "Porcentaje usado"
+msgstr "Desgaste estimado"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
@@ -2338,7 +2338,7 @@ msgstr "Error al expulsar"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "Matar"
+msgstr "Forzar detención"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"

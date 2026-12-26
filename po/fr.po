@@ -2174,7 +2174,7 @@ msgstr "Limite critique :"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "pour-cent utilisé"
+msgstr "Usure estimée"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
@@ -2341,7 +2341,7 @@ msgstr "Échec de l'éjection"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "Tuer"
+msgstr "Forcer l’arrêt"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"

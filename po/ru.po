@@ -597,7 +597,7 @@ msgstr "Запустить службу"
 #: crates/mc-ui/src/dialogs.rs:205 crates/mc-ui/src/win10/details.rs:124
 #: crates/mc-ui/src/win10/services.rs:91
 msgid "Running"
-msgstr "Запущен"
+msgstr "Выполняется"
 
 #: crates/mc-ui/src/dialogs.rs:207 crates/mc-ui/src/perf/network.rs:44
 #: crates/mc-ui/src/win10/services.rs:93

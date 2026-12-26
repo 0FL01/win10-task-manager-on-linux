@@ -2126,7 +2126,7 @@ msgstr "临界温度:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "使用百分比"
+msgstr "寿命消耗百分比"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
@@ -2291,7 +2291,7 @@ msgstr "弹出失败"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "杀死"
+msgstr "强制结束"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"
@@ -2299,7 +2299,7 @@ msgstr "重试"
 
 #: crates/mc-ui/src/smart.rs:360
 msgid "Kill All"
-msgstr "全部杀死"
+msgstr "全部强制结束"
 
 #: crates/mc-ui/src/smart.rs:385
 msgid "Operating System Information"

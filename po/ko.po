@@ -2130,7 +2130,7 @@ msgstr "위험 온도 한계:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "사용량 백분율"
+msgstr "수명 소모율"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
@@ -2158,7 +2158,7 @@ msgstr "위험 온도 시간"
 
 #: crates/mc-ui/src/smart.rs:80
 msgid "Control Busy Time"
-msgstr "제어 중 시간"
+msgstr "컨트롤러 처리 시간"
 
 #: crates/mc-ui/src/smart.rs:84
 msgid "Warning Temperature"
@@ -2303,7 +2303,7 @@ msgstr "재시도"
 
 #: crates/mc-ui/src/smart.rs:360
 msgid "Kill All"
-msgstr "모두 중지"
+msgstr "모두 강제 종료"
 
 #: crates/mc-ui/src/smart.rs:385
 msgid "Operating System Information"

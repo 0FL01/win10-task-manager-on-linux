@@ -2128,7 +2128,7 @@ msgstr "危険温度しきい値:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "使用済みの割合"
+msgstr "寿命消費率"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
@@ -2293,7 +2293,7 @@ msgstr "取り出しに失敗しました"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "キル"
+msgstr "強制終了"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"

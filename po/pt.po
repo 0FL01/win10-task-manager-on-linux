@@ -2165,11 +2165,11 @@ msgstr "Limite crítico:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "Percentagem usada"
+msgstr "Desgaste estimado"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
-msgstr "Disponível"
+msgstr "Capacidade de reserva disponível"
 
 #: crates/mc-ui/src/smart.rs:52
 msgid "Spare Threshold"
@@ -2193,7 +2193,7 @@ msgstr "Tempo para temperatura crítica"
 
 #: crates/mc-ui/src/smart.rs:80
 msgid "Control Busy Time"
-msgstr "Controlar tempo ocupado"
+msgstr "Tempo de atividade do controlador"
 
 #: crates/mc-ui/src/smart.rs:84
 msgid "Warning Temperature"
@@ -2332,7 +2332,7 @@ msgstr "Falha ao ejetar"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "Matar"
+msgstr "Forçar a terminação"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"
@@ -2340,7 +2340,7 @@ msgstr "Tentar novamente"
 
 #: crates/mc-ui/src/smart.rs:360
 msgid "Kill All"
-msgstr "Matar tudo"
+msgstr "Forçar a terminação de todos"
 
 #: crates/mc-ui/src/smart.rs:385
 msgid "Operating System Information"
