@@ -259,10 +259,12 @@ impl DevicePage for DiskPage {
     }
 
     fn update(&mut self, readings: &Readings, env: &UpdateEnv) -> bool {
-        self.endurance = readings
-            .smart_data
-            .get(&self.disk_id)
-            .and_then(remaining_endurance);
+        if !env.presentation_only {
+            self.endurance = readings
+                .smart_data
+                .get(&self.disk_id)
+                .and_then(remaining_endurance);
+        }
         let Some(disk) = readings
             .disks_info
             .iter()

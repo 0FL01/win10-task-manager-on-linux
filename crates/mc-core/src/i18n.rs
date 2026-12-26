@@ -23,7 +23,7 @@
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 
 use gettext::Catalog;
 
@@ -252,26 +252,16 @@ pub fn init(locale_dir: &Path) {
 
 /// The worker retains at most one waiting request and one result. A previous
 /// load may complete after a new selection, but cannot publish stale state.
-struct LoadState<T> {
+#[derive(Default)]
+struct LoadState {
     generation: u64,
     request: Option<(u64, LocaleChoice)>,
-    result: Option<(u64, LoadedLanguage, T)>,
     stopped: bool,
 }
 
-impl<T> Default for LoadState<T> {
-    fn default() -> Self {
-        Self {
-            generation: 0,
-            request: None,
-            result: None,
-            stopped: false,
-        }
-    }
-}
-
 pub struct LocaleLoader<T = ()> {
-    shared: Arc<(Mutex<LoadState<T>>, Condvar)>,
+    shared: Arc<(Mutex<LoadState>, Condvar)>,
+    results: mpsc::Receiver<(u64, LoadedLanguage, T)>,
 }
 
 impl LocaleLoader {
@@ -305,6 +295,7 @@ impl<T: Send + 'static> LocaleLoader<T> {
     ) -> std::io::Result<Self> {
         let shared = Arc::new((Mutex::new(LoadState::default()), Condvar::new()));
         let worker = Arc::clone(&shared);
+        let (send, results) = mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("language-loader".into())
             .spawn(move || {
@@ -320,18 +311,23 @@ impl<T: Send + 'static> LocaleLoader<T> {
                         state.request.take().unwrap()
                     };
                     let (result, extra) = load(choice);
-                    let mut state = worker.0.lock().unwrap();
+                    let state = worker.0.lock().unwrap();
                     if state.stopped {
                         return;
                     }
                     if state.generation == id {
-                        state.result = Some((id, result, extra));
+                        // A request drains the previous result while holding
+                        // this same generation lock, so the one-slot result
+                        // channel cannot be full for its latest completion.
+                        let sent = send.try_send((id, result, extra)).is_ok();
                         drop(state);
-                        wake();
+                        if sent {
+                            wake();
+                        }
                     }
                 }
             })?;
-        Ok(Self { shared })
+        Ok(Self { shared, results })
     }
 
     pub fn request(&self, choice: LocaleChoice) -> u64 {
@@ -340,13 +336,17 @@ impl<T: Send + 'static> LocaleLoader<T> {
         state.generation = state.generation.wrapping_add(1);
         let id = state.generation;
         state.request = Some((id, choice));
-        state.result = None;
+        let previous = self.results.try_recv().ok();
+        drop(state);
         self.shared.1.notify_one();
+        drop(previous);
         id
     }
 
     pub fn try_result(&self) -> Option<(u64, LoadedLanguage, T)> {
-        self.shared.0.try_lock().ok()?.result.take()
+        // The channel is nonblocking and cannot lose the sole wake due to
+        // a racing worker lock acquisition (important while paused).
+        self.results.try_recv().ok()
     }
 }
 

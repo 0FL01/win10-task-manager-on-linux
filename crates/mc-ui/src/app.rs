@@ -477,6 +477,17 @@ impl App {
         readings.process_users = HashMap::new();
         readings.user_services = HashMap::new();
         readings.system_services = HashMap::new();
+        // These GPU allocations scale with the number of process owners;
+        // normalized device state and raw engine names already live in the
+        // pages and table rows. Retain only fields used to format GPU labels.
+        for gpu in readings.gpus.values_mut() {
+            gpu.telemetry = None;
+        }
+        // Historical series already live in their graph models.
+        for battery in &mut readings.batteries {
+            battery.history = Vec::new();
+        }
+        readings.smart_data = HashMap::new();
         self.last_displayed = Some(readings);
     }
 
@@ -1798,6 +1809,14 @@ mod tests {
         let cached = app.last_displayed.as_ref().unwrap();
         assert!(cached.running_processes.is_empty());
         assert_eq!(cached.running_processes.capacity(), 0);
+        assert!(cached.gpus.values().all(|gpu| gpu.telemetry.is_none()));
+        assert!(
+            cached
+                .batteries
+                .iter()
+                .all(|battery| battery.history.capacity() == 0)
+        );
+        assert_eq!(cached.smart_data.capacity(), 0);
 
         app.enable_language_selection(&ctx, root.clone(), false);
         app.request_language(LocaleChoice::Language("de"));
