@@ -1,0 +1,1 @@
+{"locales":{"en":{"lang":"C.UTF-8","config_id":"en"},"de":{"lang":"de_DE.UTF-8","config_id":"de"}},"start":"en","rois":[[20,15,390,65],[20,75,390,125]],"transitions":[{"from":"en","to":"de","clicks":[[290,190]]},{"from":"de","to":"en","clicks":[[90,190]]}]}
