@@ -1516,7 +1516,12 @@ impl App {
                 ));
             }
             if self.language_font_missing && pending.is_none() {
-                ui.label(i18n("A font for the selected language was not found. Some characters may be missing."));
+                let warning = n_("A font for the selected language was not found. Some characters may be missing.");
+                let translated = i18n(warning);
+                ui.label(&translated);
+                if translated != warning {
+                    ui.label(warning);
+                }
             }
             close = ui.button(i18n("Close")).clicked();
         });
