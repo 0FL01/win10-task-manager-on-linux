@@ -151,10 +151,37 @@ fn candidates(locale: Option<&str>, language: Option<&str>) -> Vec<String> {
             None => (name, None),
         };
         let base = base.split('.').next().unwrap_or_default();
-        let lang = base.split('_').next().unwrap_or_default();
         if !safe_id(base) || modifier.is_some_and(|m| !safe_id(m)) {
             continue;
         }
+        // POSIX locale names use underscores; desktop environments can also
+        // supply BCP 47 tags. Canonicalize case and separators so both address
+        // the shipped gettext directory names (e.g. pt-BR -> pt_BR).
+        let mut parts = base.split(['_', '-']);
+        let lang = parts.next().unwrap_or_default().to_ascii_lowercase();
+        if lang.is_empty() || !lang.bytes().all(|c| c.is_ascii_alphabetic()) {
+            continue;
+        }
+        let mut parts = parts.peekable();
+        let script = parts
+            .next_if(|part| part.len() == 4 && part.bytes().all(|c| c.is_ascii_alphabetic()))
+            .map(|part| {
+                let mut script = part.to_ascii_lowercase();
+                script[..1].make_ascii_uppercase();
+                script
+            });
+        let region = parts
+            .next_if(|part| {
+                (part.len() == 2 && part.bytes().all(|c| c.is_ascii_alphabetic()))
+                    || (part.len() == 3 && part.bytes().all(|c| c.is_ascii_digit()))
+            })
+            .map(str::to_ascii_uppercase);
+        let base = std::iter::once(lang.as_str())
+            .chain(script.as_deref())
+            .chain(region.as_deref())
+            .chain(parts)
+            .collect::<Vec<_>>()
+            .join("_");
         let mut push = |candidate: String| {
             if safe_id(&candidate) && !result.contains(&candidate) {
                 result.push(candidate);
@@ -164,8 +191,26 @@ fn candidates(locale: Option<&str>, language: Option<&str>) -> Vec<String> {
             push(format!("{base}@{modifier}"));
             push(format!("{lang}@{modifier}"));
         }
-        push(base.to_owned());
-        push(lang.to_owned());
+        push(base.clone());
+        // Explicit script wins over the territory. The catalogs distinguish
+        // simplified Chinese (zh) and traditional Chinese (zh_TW), not every
+        // region. Do not invent aliases for unsupported unrelated languages.
+        if lang == "zh" {
+            let traditional = match script.as_deref() {
+                Some("Hant") => true,
+                Some(_) => false,
+                None => matches!(region.as_deref(), Some("TW" | "HK" | "MO")),
+            };
+            if traditional {
+                push("zh_TW".to_owned());
+            }
+        } else if let Some(region) = region {
+            let regional = format!("{lang}_{region}");
+            if LANGUAGES.iter().any(|(id, _, _)| *id == regional) {
+                push(regional);
+            }
+        }
+        push(lang);
     }
     result
 }
@@ -489,6 +534,45 @@ mod tests {
         );
         assert_eq!(LocaleChoice::from_id("../../bad"), LocaleChoice::System);
         assert_eq!(LocaleChoice::from_id("en"), LocaleChoice::English);
+    }
+
+    #[test]
+    fn desktop_locale_tags_resolve_to_shipped_gettext_names() {
+        let cases: &[(&str, &[&str])] = &[
+            ("zh-TW", &["zh_TW", "zh"]),
+            ("zh-HK", &["zh_HK", "zh_TW", "zh"]),
+            ("zh_MO.UTF-8", &["zh_MO", "zh_TW", "zh"]),
+            ("zh-Hant-HK", &["zh_Hant_HK", "zh_TW", "zh"]),
+            ("zh-Hant", &["zh_Hant", "zh_TW", "zh"]),
+            ("zh-CN", &["zh_CN", "zh"]),
+            ("zh-SG", &["zh_SG", "zh"]),
+            ("zh-Hans", &["zh_Hans", "zh"]),
+            ("zh-Hans-TW", &["zh_Hans_TW", "zh"]),
+            ("zh-u-ca-HK", &["zh_u_ca_HK", "zh"]),
+            ("PT-br", &["pt_BR", "pt"]),
+            ("pt-Latn-BR", &["pt_Latn_BR", "pt_BR", "pt"]),
+            ("pt-BR.UTF-8", &["pt_BR", "pt"]),
+            ("de-DE", &["de_DE", "de"]),
+            ("nb-no", &["nb_NO", "nb"]),
+            ("en-US", &["en_US", "en"]),
+            ("zz-ZZ", &["zz_ZZ", "zz"]),
+        ];
+        for (locale, expected) in cases {
+            assert_eq!(candidates(Some(locale), None), *expected, "{locale}");
+        }
+        assert_eq!(
+            candidates(Some("de-DE"), Some("zh-HK:pt-BR")),
+            ["zh_HK", "zh_TW", "zh", "pt_BR", "pt", "de_DE", "de"]
+        );
+        assert!(candidates(Some("C"), Some("zh-HK")).is_empty());
+        assert_eq!(
+            candidates(Some("C.UTF-8"), Some("zh-HK")),
+            ["zh_HK", "zh_TW", "zh"]
+        );
+        assert_eq!(
+            candidates(Some("de-DE"), Some("zh-HK/../../bad:en-US:ru")),
+            ["en_US", "en", "ru", "de_DE", "de"]
+        );
     }
 
     #[test]
