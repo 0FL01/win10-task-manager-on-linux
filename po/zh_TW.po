@@ -10,8 +10,7 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-09-15 13:51+0000\n"
 "Last-Translator: Kisaragi Hiu <mail@kisaragi-hiu.com>\n"
-"Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/"
-"projects/mission-center/mission-center/zh_Hant/>\n"
+"Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/projects/mission-center/mission-center/zh_Hant/>\n"
 "Language: zh_TW\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -215,7 +214,8 @@ msgid "Cancelling the pending operation before revoking access…"
 msgstr "正在取消擱置中的操作，之後將撤銷存取權限…"
 
 #: crates/mc-ui/src/app.rs:870
-msgid "Cancellation requested; waiting for the authorized operation to finish."
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
 msgstr "已要求取消，正在等待已授權的作業完成。"
 
 #: crates/mc-ui/src/app.rs:929
@@ -249,7 +249,7 @@ msgstr "搜尋"
 msgid ""
 "A font for the selected language was not found. Some characters may be "
 "missing."
-msgstr ""
+msgstr "找不到支援所選語言的字型，部分字元可能無法顯示。"
 
 #: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
 #: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
@@ -461,9 +461,7 @@ msgstr "結束工作"
 msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
-msgstr ""
-"若未安裝服務，輔助程式只會執行到工作管理員關閉為止。安裝服務可在重新啟動後保"
-"有存取權限。"
+msgstr "若未安裝服務，輔助程式只會執行到工作管理員關閉為止。安裝服務可在重新啟動後保有存取權限。"
 
 #: crates/mc-ui/src/app.rs:1690
 msgid "Off"
@@ -502,9 +500,7 @@ msgid ""
 "Without an installed helper, authorization runs administrator code embedded "
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
-msgstr ""
-"若未安裝輔助程式，授權時會執行此版本內嵌的系統管理員程式碼。若已安裝輔助程式"
-"的授權遭拒，則不會退回替代方式。"
+msgstr "若未安裝輔助程式，授權時會執行此版本內嵌的系統管理員程式碼。若已安裝輔助程式的授權遭拒，則不會退回替代方式。"
 
 #: crates/mc-ui/src/app.rs:1702
 msgid "Retry hardware access…"
@@ -524,7 +520,8 @@ msgstr "安裝服務…"
 
 #: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "名稱"
@@ -726,7 +723,8 @@ msgid "Network"
 msgstr "網路"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
@@ -855,8 +853,8 @@ msgstr "系統資訊"
 msgid "Copy All"
 msgstr "全部複製"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "電池"
 
@@ -1036,9 +1034,9 @@ msgstr "溫度最高的感測器"
 msgid "Fan speed over "
 msgstr "此期間內的風扇速度： "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1088,7 +1086,8 @@ msgstr "插槽"
 msgid "Core"
 msgstr "核心"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "運作時間"
@@ -1560,29 +1559,22 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
 "其他 ({})\n"
 "\n"
-"程式、核心及快取、共用與緩衝區以外的其他記憶體。四個非閒置區段總和等於實際佔"
-"用的實體記憶體（MemTotal 減去 MemFree），而非主要的「使用中」數值。"
-"MemAvailable 是估計值，並非此長條圖的區段。"
+"程式、核心及快取、共用與緩衝區以外的其他記憶體。四個非閒置區段總和等於實際佔用的實體記憶體（MemTotal 減去 MemFree），而非主要的「使用中」數值。MemAvailable 是估計值，並非此長條圖的區段。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "快取 ({})\n"
 "\n"
-"排除共用記憶體的檔案快取，加上可回收 slab：max(Cached - Shmem, 0) + "
-"SReclaimable。此值並非原始 Cached 計數器。"
+"排除共用記憶體的檔案快取，加上可回收 slab：max(Cached - Shmem, 0) + SReclaimable。此值並非原始 Cached 計數器。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1611,8 +1603,7 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
 "閒置 ({})\n"
 "\n"
@@ -1624,11 +1615,11 @@ msgid ""
 "SReclaimable; overflow is saturated; Free, Shared, Buff, then Cache are "
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
-"調整後的計數：若 Cached 小於 Shmem，在加上 SReclaimable 前將差值視為零；溢位"
-"時取可表示上限；閒置、共用、緩衝區、快取依序受剩餘記憶體總量限制。顯示數值即"
-"圖中各區段的大小。"
+"調整後的計數：若 Cached 小於 Shmem，在加上 SReclaimable "
+"前將差值視為零；溢位時取可表示上限；閒置、共用、緩衝區、快取依序受剩餘記憶體總量限制。顯示數值即圖中各區段的大小。"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "空置"
@@ -1709,16 +1700,15 @@ msgstr "Rank 數量 (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
 msgstr "儲存在記憶體模組上的 JEDEC 支援能力；並非目前套用的時序。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:342
 msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
-msgstr ""
-"SPD 序號無法唯一符合。請在下方選取 EEPROM；匯流排位址無法識別實體插槽。"
+msgstr "SPD 序號無法唯一符合。請在下方選取 EEPROM；匯流排位址無法識別實體插槽。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:366
 msgid "SPD source"
@@ -1797,8 +1787,7 @@ msgstr ""
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
 "作業系統管理的記憶體: {}\n"
 "\n"
@@ -1809,16 +1798,11 @@ msgstr ""
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
 "使用中 ({})\n"
 "\n"
-"MemTotal 減去 MemAvailable。MemAvailable 估計不進行交換即可使用的記憶體，包括"
-"可回收的快取與緩衝區。如果 MemAvailable 超過 MemTotal，則改用 MemFree。快取另"
-"行顯示，不應加到使用中數值。"
+"MemTotal 減去 MemAvailable。MemAvailable 估計不進行交換即可使用的記憶體，包括可回收的快取與緩衝區。如果 MemAvailable 超過 MemTotal，則改用 MemFree。快取另行顯示，不應加到使用中數值。"
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -1992,13 +1976,11 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
 "交換空間使用量 ({} / {})\n"
 "\n"
-"使用中的邏輯交換槽，包括壓縮存放於 zram 與 zswap 中的頁面。這不是寫入磁碟的資"
-"料量。"
+"使用中的邏輯交換槽，包括壓縮存放於 zram 與 zswap 中的頁面。這不是寫入磁碟的資料量。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2026,8 +2008,7 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2037,16 +2018,14 @@ msgstr ""
 "RAM 使用量: {}\n"
 "已節省: {}\n"
 "\n"
-"壓縮比為原儲存資料量除以 RAM 使用量（mem_used_total）；RAM 使用量包含配置器額"
-"外負擔及中繼資料。"
+"壓縮比為原儲存資料量除以 RAM 使用量（mem_used_total）；RAM 使用量包含配置器額外負擔及中繼資料。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
@@ -2425,18 +2404,14 @@ msgstr "交換空間使用量"
 msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
-msgstr ""
-"個別處理程序數值統計您的處理程序的 TCP 流量，無法監測 UDP（例如 QUIC）及其他"
-"使用者的處理程序。"
+msgstr "個別處理程序數值統計您的處理程序的 TCP 流量，無法監測 UDP（例如 QUIC）及其他使用者的處理程序。"
 
 #. / Network column while the kernel's socket statistics cannot be read
 #: crates/mc-ui/src/win10/processes.rs:46
 msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
-msgstr ""
-"無法取得個別處理程序的網路使用量：無法讀取核心通訊端統計資料。該欄總計顯示所"
-"有網路介面的使用量。"
+msgstr "無法取得個別處理程序的網路使用量：無法讀取核心通訊端統計資料。該欄總計顯示所有網路介面的使用量。"
 
 #: crates/mc-ui/src/win10/processes.rs:49
 msgid ""
@@ -2494,13 +2469,12 @@ msgstr "監控處理程序、效能與服務"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
-"工作管理員;資源監控器;系統監控器;處理器;處理程序;效能監控器;CPU;GPU;磁碟;磁"
-"碟;記憶體;網路;使用率;使用量;磁碟;硬碟;服務;服務管理器;服務列表;系統服務;使用"
-"者服務"
+"工作管理員;資源監控器;系統監控器;處理器;處理程序;效能監控器;CPU;GPU;磁碟;磁碟;記憶體;網路;使用率;使用量;磁碟;硬碟;服務;服務管理器;服務列表;系統服務;使用者服務"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
 msgid ""
@@ -2510,10 +2484,8 @@ msgid ""
 "network, GPU, fans and batteries, a flat process list with owners and "
 "states, and systemd services you can start, stop and restart."
 msgstr ""
-"工作管理員以熟悉的分頁介面呈現系統的處理程序、效能、詳細資訊及服務：個別處理"
-"程序的 CPU、記憶體、磁碟與網路使用量以熱度色彩顯示；即時繪製 CPU、記憶體、磁"
-"碟、網路、GPU、風扇與電池圖表；以平面清單顯示處理程序、擁有者及狀態，並可啟"
-"動、停止與重新啟動 systemd 服務。"
+"工作管理員以熟悉的分頁介面呈現系統的處理程序、效能、詳細資訊及服務：個別處理程序的 CPU、記憶體、磁碟與網路使用量以熱度色彩顯示；即時繪製 "
+"CPU、記憶體、磁碟、網路、GPU、風扇與電池圖表；以平面清單顯示處理程序、擁有者及狀態，並可啟動、停止與重新啟動 systemd 服務。"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:20
 msgid ""
@@ -2522,9 +2494,8 @@ msgid ""
 "Mission Center Developers (GPL-3.0-or-later). Its interface is written from "
 "scratch with egui."
 msgstr ""
-"工作管理員基於 Mission Center，使用 Mission Center Developers 開發的 Mission "
-"Center 專案統計資料後端（magpie）與程式碼（GPL-3.0-or-later）。介面使用 egui "
-"從頭撰寫。"
+"工作管理員基於 Mission Center，使用 Mission Center Developers 開發的 Mission Center "
+"專案統計資料後端（magpie）與程式碼（GPL-3.0-or-later）。介面使用 egui 從頭撰寫。"
 
 #~ msgid "Fan"
 #~ msgstr "風扇"
@@ -2543,8 +2514,7 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "已修改（{}）\n"
 #~ "\n"
@@ -2564,13 +2534,11 @@ msgstr ""
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "空閒（{}）\n"
 #~ "\n"
-#~ "當作業系統、驅動程式或應用程式需要更多記憶體時，優先重新分配的未使用的記憶"
-#~ "體"
+#~ "當作業系統、驅動程式或應用程式需要更多記憶體時，優先重新分配的未使用的記憶體"
 
 #~ msgid "Swap used"
 #~ msgstr "已使用交換空間"

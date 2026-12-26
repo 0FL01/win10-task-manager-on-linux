@@ -10,8 +10,7 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-08-21 02:52+0000\n"
 "Last-Translator: Dacchiii <dacchihii@gmail.com>\n"
-"Language-Team: Japanese <https://hosted.weblate.org/projects/mission-center/"
-"mission-center/ja/>\n"
+"Language-Team: Japanese <https://hosted.weblate.org/projects/mission-center/mission-center/ja/>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -108,9 +107,7 @@ msgstr "ビデオ処理"
 msgid ""
 "Encoding and decoding share one hardware queue; the driver does not count "
 "them separately"
-msgstr ""
-"エンコードとデコードは同じハードウェアキューを共有し、ドライバーでは個別に計"
-"測されません"
+msgstr "エンコードとデコードは同じハードウェアキューを共有し、ドライバーでは個別に計測されません"
 
 #: crates/mc-core/src/gpu.rs:43
 msgid "Measured by the GPU driver"
@@ -217,7 +214,8 @@ msgid "Cancelling the pending operation before revoking access…"
 msgstr "アクセスを取り消す前に保留中の操作をキャンセルしています…"
 
 #: crates/mc-ui/src/app.rs:870
-msgid "Cancellation requested; waiting for the authorized operation to finish."
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
 msgstr "キャンセルを要求しました。許可された操作の完了を待っています。"
 
 #: crates/mc-ui/src/app.rs:929
@@ -251,7 +249,7 @@ msgstr "検索"
 msgid ""
 "A font for the selected language was not found. Some characters may be "
 "missing."
-msgstr ""
+msgstr "選択した言語に対応するフォントが見つかりませんでした。一部の文字が表示されない可能性があります。"
 
 #: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
 #: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
@@ -277,38 +275,29 @@ msgstr "このデスクトップでは常に手前に表示できません。"
 
 #: crates/mc-ui/src/app.rs:1215
 msgid "The window manager could not find the Task Manager window."
-msgstr ""
-"ウィンドウマネージャーがタスクマネージャーのウィンドウを見つけられませんでし"
-"た。"
+msgstr "ウィンドウマネージャーがタスクマネージャーのウィンドウを見つけられませんでした。"
 
 #: crates/mc-ui/src/app.rs:1218
 msgid "The window manager could not identify a unique Task Manager window."
-msgstr ""
-"ウィンドウマネージャーがタスクマネージャーのウィンドウを一意に特定できません"
-"でした。"
+msgstr "ウィンドウマネージャーがタスクマネージャーのウィンドウを一意に特定できませんでした。"
 
 #: crates/mc-ui/src/app.rs:1221
 msgid "The window manager did not apply the requested always-on-top state."
-msgstr ""
-"ウィンドウマネージャーが要求された常に手前に表示の状態を適用しませんでした。"
+msgstr "ウィンドウマネージャーが要求された常に手前に表示の状態を適用しませんでした。"
 
 #: crates/mc-ui/src/app.rs:1224
 msgid "The window manager did not confirm always on top in time."
-msgstr ""
-"ウィンドウマネージャーによる常に手前に表示の確認がタイムアウトしました。"
+msgstr "ウィンドウマネージャーによる常に手前に表示の確認がタイムアウトしました。"
 
 #: crates/mc-ui/src/app.rs:1227
 msgid "Could not communicate with the window manager to set always on top."
-msgstr ""
-"常に手前に表示を設定するためにウィンドウマネージャーと通信できませんでした。"
+msgstr "常に手前に表示を設定するためにウィンドウマネージャーと通信できませんでした。"
 
 #: crates/mc-ui/src/app.rs:1230
 msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
-msgstr ""
-"ウィンドウマネージャーのスクリプトを削除できませんでした。常に手前に表示の設"
-"定変更は無効になります。"
+msgstr "ウィンドウマネージャーのスクリプトを削除できませんでした。常に手前に表示の設定変更は無効になります。"
 
 #: crates/mc-ui/src/app.rs:1236
 msgid "Always on top"
@@ -407,9 +396,7 @@ msgstr "新しいタスクの作成"
 
 #: crates/mc-ui/src/app.rs:1418
 msgid "Type the name of a program and Task Manager will start it."
-msgstr ""
-"プログラムの名前を入力すると、タスクマネージャーがそのプログラムを起動しま"
-"す。"
+msgstr "プログラムの名前を入力すると、タスクマネージャーがそのプログラムを起動します。"
 
 #: crates/mc-ui/src/app.rs:1422
 msgid "Open:"
@@ -475,9 +462,7 @@ msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
 msgstr ""
-"サービスが未インストールの場合、ヘルパーはタスクマネージャーを閉じるまでのみ"
-"動作します。再起動後もアクセスを維持するにはサービスをインストールしてくださ"
-"い。"
+"サービスが未インストールの場合、ヘルパーはタスクマネージャーを閉じるまでのみ動作します。再起動後もアクセスを維持するにはサービスをインストールしてください。"
 
 #: crates/mc-ui/src/app.rs:1690
 msgid "Off"
@@ -517,9 +502,7 @@ msgid ""
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
 msgstr ""
-"ヘルパーが未インストールの場合、認証時にこのビルドに組み込まれた管理者権限の"
-"コードが実行されます。インストール済みヘルパーへのアクセスが拒否された場合、"
-"代替手段には切り替わりません。"
+"ヘルパーが未インストールの場合、認証時にこのビルドに組み込まれた管理者権限のコードが実行されます。インストール済みヘルパーへのアクセスが拒否された場合、代替手段には切り替わりません。"
 
 #: crates/mc-ui/src/app.rs:1702
 msgid "Retry hardware access…"
@@ -539,7 +522,8 @@ msgstr "サービスをインストール…"
 
 #: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "名前"
@@ -741,7 +725,8 @@ msgid "Network"
 msgstr "ネットワーク"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
@@ -852,9 +837,7 @@ msgstr "Mission Center をベースに開発"
 msgid ""
 "Uses the Mission Center statistics backend (magpie) and code from the "
 "Mission Center project."
-msgstr ""
-"Mission Center の統計バックエンド (magpie) およびプロジェクトのコードを使用し"
-"ています。"
+msgstr "Mission Center の統計バックエンド (magpie) およびプロジェクトのコードを使用しています。"
 
 #: crates/mc-ui/src/dialogs.rs:575
 msgid "Standing on the shoulders of giants"
@@ -872,8 +855,8 @@ msgstr "システム情報"
 msgid "Copy All"
 msgstr "すべてコピー"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "バッテリー"
 
@@ -1053,9 +1036,9 @@ msgstr "最も高温のセンサー"
 msgid "Fan speed over "
 msgstr "直近のファン速度: "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1105,7 +1088,8 @@ msgstr "ソケット"
 msgid "Core"
 msgstr "コア"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "稼働時間"
@@ -1577,30 +1561,22 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
 "その他 ({})\n"
 "\n"
-"キャッシュ、共有、バッファー以外のプログラム、カーネル、その他のメモリです。"
-"空き領域を除く 4 区分の合計は物理メモリの占有量 (MemTotal − MemFree) であり、"
-"主指標の「使用中」とは異なります。MemAvailable は推定値であり、このバーの区分"
-"には含まれません。"
+"キャッシュ、共有、バッファー以外のプログラム、カーネル、その他のメモリです。空き領域を除く 4 区分の合計は物理メモリの占有量 (MemTotal − MemFree) であり、主指標の「使用中」とは異なります。MemAvailable は推定値であり、このバーの区分には含まれません。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "キャッシュ ({})\n"
 "\n"
-"共有メモリを除くファイルキャッシュに回収可能なスラブを加えた量: max(Cached - "
-"Shmem, 0) + SReclaimable。Cached の生のカウンター値ではありません。"
+"共有メモリを除くファイルキャッシュに回収可能なスラブを加えた量: max(Cached - Shmem, 0) + SReclaimable。Cached の生のカウンター値ではありません。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1629,13 +1605,11 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
 "空き ({})\n"
 "\n"
-"未使用の物理メモリ (MemFree)。ZFS ARC を含むキャッシュは空きメモリではありま"
-"せん。"
+"未使用の物理メモリ (MemFree)。ZFS ARC を含むキャッシュは空きメモリではありません。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1643,12 +1617,11 @@ msgid ""
 "SReclaimable; overflow is saturated; Free, Shared, Buff, then Cache are "
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
-"補正されたカウンター: Cached が Shmem より小さい場合は差をゼロとして "
-"SReclaimable を加え、オーバーフロー時は上限値に丸めます。空き、共有、バッ"
-"ファー、キャッシュの順で残りの総メモリ量に収まるよう制限します。表示値はグラ"
-"フの各区分に対応します。"
+"補正されたカウンター: Cached が Shmem より小さい場合は差をゼロとして SReclaimable "
+"を加え、オーバーフロー時は上限値に丸めます。空き、共有、バッファー、キャッシュの順で残りの総メモリ量に収まるよう制限します。表示値はグラフの各区分に対応します。"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "空き"
@@ -1665,9 +1638,7 @@ msgstr "速度 (SMBIOS)"
 msgid ""
 "No readable SPD EEPROMs. Enable extended hardware monitoring or check the "
 "kernel SPD driver."
-msgstr ""
-"読み取り可能な SPD EEPROM がありません。拡張ハードウェア監視を有効にするか、"
-"カーネルの SPD ドライバーを確認してください。"
+msgstr "読み取り可能な SPD EEPROM がありません。拡張ハードウェア監視を有効にするか、カーネルの SPD ドライバーを確認してください。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:131
 msgid "SPD read completed."
@@ -1731,19 +1702,16 @@ msgstr "ランク数 (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
-msgstr ""
-"モジュールに記録されている JEDEC 対応仕様であり、現在適用中のタイミングではあ"
-"りません。"
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
+msgstr "モジュールに記録されている JEDEC 対応仕様であり、現在適用中のタイミングではありません。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:342
 msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
 msgstr ""
-"SPD のシリアル番号を一意に照合できません。下から EEPROM を選択してください。"
-"バスアドレスから物理スロットを特定することはできません。"
+"SPD のシリアル番号を一意に照合できません。下から EEPROM を選択してください。バスアドレスから物理スロットを特定することはできません。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:366
 msgid "SPD source"
@@ -1822,8 +1790,7 @@ msgstr ""
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
 "OS 管理下の RAM: {}\n"
 "\n"
@@ -1834,17 +1801,11 @@ msgstr ""
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
 "使用中 ({})\n"
 "\n"
-"MemTotal から MemAvailable を引いた値です。MemAvailable はスワップせずに利用"
-"できるメモリの推定値であり、回収可能なキャッシュとバッファーを含みます。"
-"MemAvailable が MemTotal を超える場合は、代わりに MemFree を使用します。"
-"キャッシュは別に表示され、「使用中」に加算してはいけません。"
+"MemTotal から MemAvailable を引いた値です。MemAvailable はスワップせずに利用できるメモリの推定値であり、回収可能なキャッシュとバッファーを含みます。MemAvailable が MemTotal を超える場合は、代わりに MemFree を使用します。キャッシュは別に表示され、「使用中」に加算してはいけません。"
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -2018,13 +1979,11 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
 "スワップ使用量 ({} / {})\n"
 "\n"
-"使用中の論理スワップスロット数に対応する容量です。zram と zswap に圧縮して保"
-"持しているページを含みます。ディスクへの書き込み量ではありません。"
+"使用中の論理スワップスロット数に対応する容量です。zram と zswap に圧縮して保持しているページを含みます。ディスクへの書き込み量ではありません。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2052,8 +2011,7 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2063,24 +2021,21 @@ msgstr ""
 "RAM 使用量: {}\n"
 "削減量: {}\n"
 "\n"
-"圧縮比は格納データ量を RAM 使用量 (mem_used_total) で割った値です。RAM 使用量"
-"にはアロケーターのオーバーヘッドとメタデータが含まれます。"
+"圧縮比は格納データ量を RAM 使用量 (mem_used_total) で割った値です。RAM 使用量にはアロケーターのオーバーヘッドとメタデータが含まれます。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"スワップ先へ送られるページの圧縮 RAM キャッシュです。スワップの手前にある層で"
-"あり、追加のスワップデバイスではありません。\n"
+"スワップ先へ送られるページの圧縮 RAM キャッシュです。スワップの手前にある層であり、追加のスワップデバイスではありません。\n"
 "格納データ: {}\n"
 "RAM 使用量: {}\n"
 "削減量: {}"
@@ -2089,9 +2044,7 @@ msgstr ""
 msgid ""
 "zswap is disabled; the remaining pool drains as pages are read back or "
 "written to swap."
-msgstr ""
-"zswap は無効になっています。残りのプールはページの読み戻しやスワップへの書き"
-"込みに伴い解放されます。"
+msgstr "zswap は無効になっています。残りのプールはページの読み戻しやスワップへの書き込みに伴い解放されます。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:177
 msgid "zswap · Compressed cache"
@@ -2338,9 +2291,7 @@ msgstr "SMART データの取得に失敗しました"
 msgid ""
 "There was a problem fetching SMART data. Try running from the command line "
 "to get more information."
-msgstr ""
-"SMART データの取得で問題が発生しました。さらなる情報を取得するにはコマンドラ"
-"インから実行してみてください。"
+msgstr "SMART データの取得で問題が発生しました。さらなる情報を取得するにはコマンドラインから実行してみてください。"
 
 #: crates/mc-ui/src/smart.rs:322
 msgid "Failed To Eject"
@@ -2457,8 +2408,8 @@ msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
 msgstr ""
-"プロセスごとの値は現在のユーザーのプロセスによる TCP トラフィックを集計しま"
-"す。UDP (QUIC など) と他のユーザーのプロセスは監視できません。"
+"プロセスごとの値は現在のユーザーのプロセスによる TCP トラフィックを集計します。UDP (QUIC など) "
+"と他のユーザーのプロセスは監視できません。"
 
 #. / Network column while the kernel's socket statistics cannot be read
 #: crates/mc-ui/src/win10/processes.rs:46
@@ -2466,17 +2417,14 @@ msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
 msgstr ""
-"プロセスごとのネットワーク使用量を取得できません: カーネルのソケット統計を読"
-"み取れませんでした。列の合計はすべてのネットワークインターフェイスを示しま"
-"す。"
+"プロセスごとのネットワーク使用量を取得できません: "
+"カーネルのソケット統計を読み取れませんでした。列の合計はすべてのネットワークインターフェイスを示します。"
 
 #: crates/mc-ui/src/win10/processes.rs:49
 msgid ""
 "Utilization is relative to the reported local link speed, not your Internet "
 "plan's speed."
-msgstr ""
-"使用率は報告されるローカルのリンク速度に対する値であり、インターネット回線の"
-"契約速度とは異なります。"
+msgstr "使用率は報告されるローカルのリンク速度に対する値であり、インターネット回線の契約速度とは異なります。"
 
 #: crates/mc-ui/src/win10/processes.rs:51
 msgid "Link utilization is unavailable: no usable link speed data."
@@ -2528,14 +2476,12 @@ msgstr "プロセス、パフォーマンス、サービスを監視"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
-"タスクマネージャー;リソースモニター;システムモニター;プロセッサ;プロセス;パ"
-"フォーマンスモニター;CPU;GPU;ディスク;メモリ;ネットワーク;使用率;サービス;"
-"サービスマネージャー;サービス一覧;システムサービス;ユーザーサービ"
-"ス;systemd;systemctl"
+"タスクマネージャー;リソースモニター;システムモニター;プロセッサ;プロセス;パフォーマンスモニター;CPU;GPU;ディスク;メモリ;ネットワーク;使用率;サービス;サービスマネージャー;サービス一覧;システムサービス;ユーザーサービス;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
 msgid ""
@@ -2545,12 +2491,9 @@ msgid ""
 "network, GPU, fans and batteries, a flat process list with owners and "
 "states, and systemd services you can start, stop and restart."
 msgstr ""
-"タスクマネージャーは使い慣れたタブ形式のインターフェイスで、システムのプロセ"
-"ス、パフォーマンス、詳細情報、サービスを表示します。プロセスごとの CPU、メモ"
-"リ、ディスク、ネットワーク使用量をヒートマップで表示し、CPU、メモリ、ディス"
-"ク、ネットワーク、GPU、ファン、バッテリーのリアルタイムグラフ、所有者や状態が"
-"付いたフラットなプロセス一覧、systemd サービスの開始・停止・再起動を提供しま"
-"す。"
+"タスクマネージャーは使い慣れたタブ形式のインターフェイスで、システムのプロセス、パフォーマンス、詳細情報、サービスを表示します。プロセスごとの "
+"CPU、メモリ、ディスク、ネットワーク使用量をヒートマップで表示し、CPU、メモリ、ディスク、ネットワーク、GPU、ファン、バッテリーのリアルタイムグラフ、所有者や状態が付いたフラットなプロセス一覧、systemd"
+" サービスの開始・停止・再起動を提供します。"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:20
 msgid ""
@@ -2559,10 +2502,9 @@ msgid ""
 "Mission Center Developers (GPL-3.0-or-later). Its interface is written from "
 "scratch with egui."
 msgstr ""
-"タスクマネージャーは Mission Center をベースとし、Mission Center Developers "
-"による Mission Center プロジェクトの統計バックエンド (magpie) およびコード "
-"(GPL-3.0-or-later) を使用しています。インターフェイスは egui を使用して最初か"
-"ら作成されています。"
+"タスクマネージャーは Mission Center をベースとし、Mission Center Developers による Mission "
+"Center プロジェクトの統計バックエンド (magpie) およびコード (GPL-3.0-or-later) を使用しています。インターフェイスは"
+" egui を使用して最初から作成されています。"
 
 #~ msgid "Fan"
 #~ msgstr "ファン"
@@ -2581,8 +2523,7 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "使用中 ({}B)\n"
 #~ "\n"
@@ -2602,13 +2543,11 @@ msgstr ""
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "空き ({}B)\n"
 #~ "\n"
-#~ "現在使用されておらず、オペレーティング システム、ドライバー、またはアプリ"
-#~ "ケーションがより多くのメモリを必要とするときに最初に再利用されるメモリ"
+#~ "現在使用されておらず、オペレーティング システム、ドライバー、またはアプリケーションがより多くのメモリを必要とするときに最初に再利用されるメモリ"
 
 #~ msgid "Swap used"
 #~ msgstr "スワップ使用率"

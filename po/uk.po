@@ -9,16 +9,13 @@ msgstr ""
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-08-06 10:01+0000\n"
-"Last-Translator: Hosted Weblate user 145873 "
-"<skrlatorr@users.noreply.hosted.weblate.org>\n"
-"Language-Team: Ukrainian <https://hosted.weblate.org/projects/mission-center/"
-"mission-center/uk/>\n"
+"Last-Translator: Hosted Weblate user 145873 <skrlatorr@users.noreply.hosted.weblate.org>\n"
+"Language-Team: Ukrainian <https://hosted.weblate.org/projects/mission-center/mission-center/uk/>\n"
 "Language: uk\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "X-Generator: Weblate 2026.8.1.dev0\n"
 
 #: crates/mc-core/src/format.rs:34
@@ -132,7 +129,8 @@ msgstr "Виміряно драйвером ГП"
 
 #: crates/mc-core/src/gpu.rs:45
 msgid "Partial GPU data: some engines or processes are not observable"
-msgstr "Неповні дані ГП: деякі модулі або процеси недоступні для спостереження"
+msgstr ""
+"Неповні дані ГП: деякі модулі або процеси недоступні для спостереження"
 
 #: crates/mc-core/src/gpu.rs:48
 msgid "Permission denied while reading GPU process counters"
@@ -232,7 +230,8 @@ msgid "Cancelling the pending operation before revoking access…"
 msgstr "Скасування незавершеної операції перед відкликанням доступу…"
 
 #: crates/mc-ui/src/app.rs:870
-msgid "Cancellation requested; waiting for the authorized operation to finish."
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
 msgstr "Запитано скасування; очікування завершення авторизованої операції."
 
 #: crates/mc-ui/src/app.rs:929
@@ -267,6 +266,7 @@ msgid ""
 "A font for the selected language was not found. Some characters may be "
 "missing."
 msgstr ""
+"Шрифт для вибраної мови не знайдено. Деякі символи можуть не відображатися."
 
 #: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
 #: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
@@ -484,7 +484,8 @@ msgid ""
 "closes. Install the service for persistent access across restarts."
 msgstr ""
 "Без установленого сервісу допоміжний процес працює лише до закриття "
-"диспетчера завдань. Встановіть сервіс, щоб зберегти доступ після перезапуску."
+"диспетчера завдань. Встановіть сервіс, щоб зберегти доступ після "
+"перезапуску."
 
 #: crates/mc-ui/src/app.rs:1690
 msgid "Off"
@@ -546,7 +547,8 @@ msgstr "Встановити сервіс…"
 
 #: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "Назва"
@@ -748,7 +750,8 @@ msgid "Network"
 msgstr "Мережа"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "ГП"
 
@@ -877,8 +880,8 @@ msgstr "Відомості про систему"
 msgid "Copy All"
 msgstr "Копіювати все"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "Акумулятори"
 
@@ -1064,9 +1067,9 @@ msgstr "Найгарячіший датчик"
 msgid "Fan speed over "
 msgstr "Швидкість вентилятора за "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1116,7 +1119,8 @@ msgstr "Сокет"
 msgid "Core"
 msgstr "Ядро"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "Час роботи"
@@ -1588,30 +1592,22 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
 "Інше ({})\n"
 "\n"
-"Програми, ядро та інша пам'ять, крім кешу, спільної пам'яті й буферів. "
-"Чотири зайняті ділянки разом дорівнюють фізично зайнятій оперативній пам'яті "
-"(MemTotal мінус MemFree), а не основному показнику «Використовується». "
-"MemAvailable — оцінка, а не ділянка цієї смуги."
+"Програми, ядро та інша пам'ять, крім кешу, спільної пам'яті й буферів. Чотири зайняті ділянки разом дорівнюють фізично зайнятій оперативній пам'яті (MemTotal мінус MemFree), а не основному показнику «Використовується». MemAvailable — оцінка, а не ділянка цієї смуги."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "Кеш ({})\n"
 "\n"
-"Файловий кеш без спільної пам'яті плюс звільнювана пам'ять slab: max(Cached "
-"- Shmem, 0) + SReclaimable. Це не початкове значення лічильника Cached."
+"Файловий кеш без спільної пам'яті плюс звільнювана пам'ять slab: max(Cached - Shmem, 0) + SReclaimable. Це не початкове значення лічильника Cached."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1640,13 +1636,11 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
 "Вільна ({})\n"
 "\n"
-"Незайнята фізична пам'ять (MemFree). Кеш, зокрема ZFS ARC, не є вільною "
-"пам'яттю."
+"Незайнята фізична пам'ять (MemFree). Кеш, зокрема ZFS ARC, не є вільною пам'яттю."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1660,7 +1654,8 @@ msgstr ""
 "обмежуються залишком загального обсягу пам'яті. Показано значення цього "
 "розподілу."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "Порожньо"
@@ -1743,17 +1738,18 @@ msgstr "Ранги (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
-msgstr "Параметри JEDEC, збережені в модулі; це не застосовані зараз таймінги."
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
+msgstr ""
+"Параметри JEDEC, збережені в модулі; це не застосовані зараз таймінги."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:342
 msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
 msgstr ""
-"Немає однозначного збігу серійного номера SPD. Виберіть EEPROM нижче; адреси "
-"шини не визначають фізичні слоти."
+"Немає однозначного збігу серійного номера SPD. Виберіть EEPROM нижче; адреси"
+" шини не визначають фізичні слоти."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:366
 msgid "SPD source"
@@ -1832,30 +1828,22 @@ msgstr ""
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
 "ОЗП під керуванням ОС: {}\n"
 "\n"
-"За наявними відомостями про пам'ять не вдалося надійно визначити "
-"встановлений обсяг."
+"За наявними відомостями про пам'ять не вдалося надійно визначити встановлений обсяг."
 
 #: crates/mc-ui/src/perf/memory.rs:482
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
 "Використовується ({})\n"
 "\n"
-"MemTotal мінус MemAvailable. MemAvailable оцінює пам'ять, доступну без "
-"підкачування, зокрема звільнюваний кеш і буфери. Якщо MemAvailable перевищує "
-"MemTotal, замість нього використовується MemFree. Cached показано окремо; "
-"його не слід додавати до використаної пам'яті."
+"MemTotal мінус MemAvailable. MemAvailable оцінює пам'ять, доступну без підкачування, зокрема звільнюваний кеш і буфери. Якщо MemAvailable перевищує MemTotal, замість нього використовується MemFree. Cached показано окремо; його не слід додавати до використаної пам'яті."
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -2029,13 +2017,11 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
 "Використання підкачування ({} із {})\n"
 "\n"
-"Зайняті логічні слоти підкачування, зокрема стиснені сторінки в zram і "
-"zswap. Це не обсяг даних, записаних на диск."
+"Зайняті логічні слоти підкачування, зокрема стиснені сторінки в zram і zswap. Це не обсяг даних, записаних на диск."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2063,8 +2049,7 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2074,25 +2059,21 @@ msgstr ""
 "Зайнято ОЗП: {}\n"
 "Заощаджено: {}\n"
 "\n"
-"Коефіцієнт — відношення обсягу збережених даних до зайнятої ОЗП "
-"(mem_used_total), включно зі службовими витратами розподільника пам'яті й "
-"метаданими."
+"Коефіцієнт — відношення обсягу збережених даних до зайнятої ОЗП (mem_used_total), включно зі службовими витратами розподільника пам'яті й метаданими."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"Стиснений кеш в ОЗП для сторінок, спрямованих у підкачування; проміжний шар "
-"перед підкачуванням, а не додатковий пристрій підкачування.\n"
+"Стиснений кеш в ОЗП для сторінок, спрямованих у підкачування; проміжний шар перед підкачуванням, а не додатковий пристрій підкачування.\n"
 "Збережено: {}\n"
 "Зайнято ОЗП: {}\n"
 "Заощаджено: {}"
@@ -2478,8 +2459,8 @@ msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
 msgstr ""
-"Використання мережі за процесами недоступне: не вдалося прочитати статистику "
-"сокетів ядра. Сума в стовпці охоплює всі мережеві інтерфейси."
+"Використання мережі за процесами недоступне: не вдалося прочитати статистику"
+" сокетів ядра. Сума в стовпці охоплює всі мережеві інтерфейси."
 
 #: crates/mc-ui/src/win10/processes.rs:49
 msgid ""
@@ -2541,14 +2522,15 @@ msgstr "Моніторинг процесів, продуктивності та
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
 "Диспетчер завдань;Монітор ресурсів;Системний "
 "монітор;Процесор;Процеси;Монітор "
-"продуктивності;CPU;GPU;ЦП;ГП;Диск;Пам'ять;Мережа;Завантаження;Використання;Сервіс;Сервіси;Диспетчер "
-"сервісів;Список сервісів;Системні сервіси;Сервіси "
+"продуктивності;CPU;GPU;ЦП;ГП;Диск;Пам'ять;Мережа;Завантаження;Використання;Сервіс;Сервіси;Диспетчер"
+" сервісів;Список сервісів;Системні сервіси;Сервіси "
 "користувача;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
@@ -2586,20 +2568,17 @@ msgstr ""
 #~ msgstr ""
 #~ "Використовується ({}Б)\n"
 #~ "\n"
-#~ "Пам'ять, яка використовується операційною системою або запущеними "
-#~ "програмами"
+#~ "Пам'ять, яка використовується операційною системою або запущеними програмами"
 
 #, fuzzy, rust-format
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "Змінено ({}Б)\n"
 #~ "\n"
-#~ "Пам'ять, вміст якої повинен бути записаний на диск, перед тим як інший "
-#~ "процес зможе використати її"
+#~ "Пам'ять, вміст якої повинен бути записаний на диск, перед тим як інший процес зможе використати її"
 
 #, fuzzy, rust-format
 #~ msgid ""
@@ -2609,21 +2588,17 @@ msgstr ""
 #~ msgstr ""
 #~ "Очікування ({}Б)\n"
 #~ "\n"
-#~ "Пам'ять яка містить кешовані дані та код, який зараз активно не "
-#~ "використовується"
+#~ "Пам'ять яка містить кешовані дані та код, який зараз активно не використовується"
 
 #, fuzzy, rust-format
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "Вільно ({}Б)\n"
 #~ "\n"
-#~ "Пам'ять яка зараз не використовується, і яка буде використана у першу "
-#~ "чергу, коли операційна система, драйвери або програми будуть потребувати "
-#~ "більше пам'яті"
+#~ "Пам'ять яка зараз не використовується, і яка буде використана у першу чергу, коли операційна система, драйвери або програми будуть потребувати більше пам'яті"
 
 #~ msgid "Swap used"
 #~ msgstr "Підкачування використано"

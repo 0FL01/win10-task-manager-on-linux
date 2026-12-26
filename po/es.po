@@ -10,8 +10,7 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2025-11-27 05:03+0000\n"
 "Last-Translator: Xusi Fons <xusi@keemail.me>\n"
-"Language-Team: Spanish <https://hosted.weblate.org/projects/mission-center/"
-"mission-center/es/>\n"
+"Language-Team: Spanish <https://hosted.weblate.org/projects/mission-center/mission-center/es/>\n"
 "Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -227,12 +226,15 @@ msgid "Cancelling the pending operation before revoking access…"
 msgstr "Cancelando la operación pendiente antes de revocar el acceso…"
 
 #: crates/mc-ui/src/app.rs:870
-msgid "Cancellation requested; waiting for the authorized operation to finish."
-msgstr "Cancelación solicitada; esperando que termine la operación autorizada."
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
+msgstr ""
+"Cancelación solicitada; esperando que termine la operación autorizada."
 
 #: crates/mc-ui/src/app.rs:929
 msgid "The hardware request could not be queued. Try again."
-msgstr "No se pudo poner en cola la solicitud de hardware. Inténtelo de nuevo."
+msgstr ""
+"No se pudo poner en cola la solicitud de hardware. Inténtelo de nuevo."
 
 #: crates/mc-ui/src/app.rs:946
 msgid "Waiting for hardware authorization…"
@@ -262,6 +264,8 @@ msgid ""
 "A font for the selected language was not found. Some characters may be "
 "missing."
 msgstr ""
+"No se encontró una fuente adecuada para el idioma seleccionado. Es posible "
+"que falten algunos caracteres."
 
 #: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
 #: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
@@ -549,7 +553,8 @@ msgstr "Instalar servicio…"
 
 #: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "Nombre"
@@ -751,7 +756,8 @@ msgid "Network"
 msgstr "Red"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
@@ -880,8 +886,8 @@ msgstr "Información del sistema"
 msgid "Copy All"
 msgstr "Copiar todo"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "Baterías"
 
@@ -1064,9 +1070,9 @@ msgstr "Sensor más caliente"
 msgid "Fan speed over "
 msgstr "Velocidad del ventilador durante "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1116,7 +1122,8 @@ msgstr "Socket"
 msgid "Core"
 msgstr "Núcleo"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "Tiempo de funcionamiento"
@@ -1285,7 +1292,8 @@ msgstr "Unidad USB"
 #: crates/mc-ui/src/perf/disk.rs:180 crates/mc-ui/src/perf/disk.rs:289
 msgid "Percentage of time the drive is processing read or write requests"
 msgstr ""
-"Porcentaje de tiempo que la unidad procesa solicitudes de lectura o escritura"
+"Porcentaje de tiempo que la unidad procesa solicitudes de lectura o "
+"escritura"
 
 #: crates/mc-ui/src/perf/disk.rs:181 crates/mc-ui/src/perf/disk.rs:290
 msgid "Read and write activity on this drive"
@@ -1589,30 +1597,22 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
 "Otros ({})\n"
 "\n"
-"Programas, núcleo y otra memoria que no pertenece a la caché, la memoria "
-"compartida ni los búferes. Las cuatro secciones no libres suman la RAM "
-"físicamente ocupada (MemTotal menos MemFree), no el valor principal En uso. "
-"MemAvailable es una estimación, no una sección de esta barra."
+"Programas, núcleo y otra memoria que no pertenece a la caché, la memoria compartida ni los búferes. Las cuatro secciones no libres suman la RAM físicamente ocupada (MemTotal menos MemFree), no el valor principal En uso. MemAvailable es una estimación, no una sección de esta barra."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "Caché ({})\n"
 "\n"
-"Caché de archivos sin la memoria compartida, más slab recuperable: "
-"max(Cached - Shmem, 0) + SReclaimable. No es el contador Cached sin procesar."
+"Caché de archivos sin la memoria compartida, más slab recuperable: max(Cached - Shmem, 0) + SReclaimable. No es el contador Cached sin procesar."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1623,8 +1623,7 @@ msgid ""
 msgstr ""
 "Compartida ({})\n"
 "\n"
-"Memoria compartida (Shmem), incluido tmpfs. Se contabiliza por separado de "
-"la caché."
+"Memoria compartida (Shmem), incluido tmpfs. Se contabiliza por separado de la caché."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:91
 #, rust-format
@@ -1642,13 +1641,11 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
 "Libre ({})\n"
 "\n"
-"Memoria física desocupada (MemFree). La caché, incluido ZFS ARC, no es "
-"memoria libre."
+"Memoria física desocupada (MemFree). La caché, incluido ZFS ARC, no es memoria libre."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1661,7 +1658,8 @@ msgstr ""
 "Libre, Compartida, Búferes y, después, Caché se limitan al total de memoria "
 "restante. Los valores muestran la partición representada."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "Vacío"
@@ -1744,8 +1742,8 @@ msgstr "Rangos (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
 msgstr ""
 "Capacidades JEDEC almacenadas en el módulo; no son las temporizaciones "
 "aplicadas actualmente."
@@ -1755,8 +1753,8 @@ msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
 msgstr ""
-"No hay una coincidencia única del número de serie SPD. Seleccione una EEPROM "
-"a continuación; las direcciones de bus no identifican las ranuras físicas."
+"No hay una coincidencia única del número de serie SPD. Seleccione una EEPROM"
+" a continuación; las direcciones de bus no identifican las ranuras físicas."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:366
 msgid "SPD source"
@@ -1828,38 +1826,29 @@ msgstr ""
 "RAM gestionada por el SO: {}\n"
 "Fuera de la RAM gestionada por el SO: {}\n"
 "\n"
-"La diferencia incluye las reservas de firmware y las asignaciones tempranas "
-"del núcleo."
+"La diferencia incluye las reservas de firmware y las asignaciones tempranas del núcleo."
 
 #: crates/mc-ui/src/perf/memory.rs:463
 #, rust-format
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
 "RAM gestionada por el SO: {}\n"
 "\n"
-"No se puede determinar de forma fiable la capacidad instalada con el "
-"inventario de memoria disponible."
+"No se puede determinar de forma fiable la capacidad instalada con el inventario de memoria disponible."
 
 #: crates/mc-ui/src/perf/memory.rs:482
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
 "En uso ({})\n"
 "\n"
-"MemTotal menos MemAvailable. MemAvailable estima la memoria disponible sin "
-"recurrir al intercambio, incluidas la caché y los búferes recuperables. Si "
-"MemAvailable supera MemTotal, se usa MemFree en su lugar. La memoria en "
-"caché se muestra por separado y no debe sumarse a En uso."
+"MemTotal menos MemAvailable. MemAvailable estima la memoria disponible sin recurrir al intercambio, incluidas la caché y los búferes recuperables. Si MemAvailable supera MemTotal, se usa MemFree en su lugar. La memoria en caché se muestra por separado y no debe sumarse a En uso."
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -2033,13 +2022,11 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
 "Uso de intercambio ({} de {})\n"
 "\n"
-"Espacios lógicos de intercambio en uso, incluidas las páginas comprimidas en "
-"zram y zswap. No es la cantidad escrita en el disco."
+"Espacios lógicos de intercambio en uso, incluidas las páginas comprimidas en zram y zswap. No es la cantidad escrita en el disco."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2067,8 +2054,7 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2078,24 +2064,21 @@ msgstr ""
 "RAM usada: {}\n"
 "Ahorrado: {}\n"
 "\n"
-"La relación es la cantidad de datos almacenados dividida entre la RAM usada "
-"(mem_used_total), que incluye la sobrecarga del asignador y los metadatos."
+"La relación es la cantidad de datos almacenados dividida entre la RAM usada (mem_used_total), que incluye la sobrecarga del asignador y los metadatos."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"Caché de RAM comprimida para las páginas destinadas al intercambio; una capa "
-"previa al intercambio, no un dispositivo adicional de intercambio.\n"
+"Caché de RAM comprimida para las páginas destinadas al intercambio; una capa previa al intercambio, no un dispositivo adicional de intercambio.\n"
 "Almacenado: {}\n"
 "RAM usada: {}\n"
 "Ahorrado: {}"
@@ -2482,16 +2465,16 @@ msgid ""
 "could not be read. The column total shows all network interfaces."
 msgstr ""
 "El uso de red por proceso no está disponible: no se pudieron leer las "
-"estadísticas de sockets del núcleo. El total de la columna muestra todas las "
-"interfaces de red."
+"estadísticas de sockets del núcleo. El total de la columna muestra todas las"
+" interfaces de red."
 
 #: crates/mc-ui/src/win10/processes.rs:49
 msgid ""
 "Utilization is relative to the reported local link speed, not your Internet "
 "plan's speed."
 msgstr ""
-"La utilización es relativa a la velocidad del enlace local indicada, no a la "
-"velocidad de su plan de Internet."
+"La utilización es relativa a la velocidad del enlace local indicada, no a la"
+" velocidad de su plan de Internet."
 
 #: crates/mc-ui/src/win10/processes.rs:51
 msgid "Link utilization is unavailable: no usable link speed data."
@@ -2545,14 +2528,15 @@ msgstr "Supervisar procesos, rendimiento y servicios"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
 "Administrador de tareas;Monitor de recursos;Monitor del "
 "sistema;Procesador;Procesos;Monitor de "
-"rendimiento;CPU;GPU;Disco;Unidad;Memoria;Red;Utilización;Uso;Servicio;Servicios;Gestor "
-"de servicios;Lista de servicios;Servicios del sistema;Servicios de "
+"rendimiento;CPU;GPU;Disco;Unidad;Memoria;Red;Utilización;Uso;Servicio;Servicios;Gestor"
+" de servicios;Lista de servicios;Servicios del sistema;Servicios de "
 "usuario;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
@@ -2578,8 +2562,8 @@ msgid ""
 "scratch with egui."
 msgstr ""
 "El Administrador de tareas se basa en Mission Center: utiliza el motor de "
-"estadísticas de Mission Center (magpie) y código del proyecto Mission Center "
-"de los desarrolladores de Mission Center (GPL-3.0-or-later). Su interfaz "
+"estadísticas de Mission Center (magpie) y código del proyecto Mission Center"
+" de los desarrolladores de Mission Center (GPL-3.0-or-later). Su interfaz "
 "está escrita desde cero con egui."
 
 #~ msgid "Fan"
@@ -2599,13 +2583,11 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "Modificada ({})\n"
 #~ "\n"
-#~ "Memoria cuyo contenido debe escribirse en disco antes de que pueda ser "
-#~ "usada por otro proceso"
+#~ "Memoria cuyo contenido debe escribirse en disco antes de que pueda ser usada por otro proceso"
 
 #, rust-format
 #~ msgid ""
@@ -2621,14 +2603,11 @@ msgstr ""
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "Libre ({})\n"
 #~ "\n"
-#~ "Memoria que no está actualmente en uso, y que será reusada en primer "
-#~ "lugar cuando el sistema operativo, los controladores o las aplicaciones "
-#~ "necesiten más memoria"
+#~ "Memoria que no está actualmente en uso, y que será reusada en primer lugar cuando el sistema operativo, los controladores o las aplicaciones necesiten más memoria"
 
 #~ msgid "Swap used"
 #~ msgstr "Intercambio usado"

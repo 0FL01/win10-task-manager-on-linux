@@ -10,8 +10,7 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-08-03 13:25+0000\n"
 "Last-Translator: numerfolt <numerfolt@users.noreply.hosted.weblate.org>\n"
-"Language-Team: German <https://hosted.weblate.org/projects/mission-center/"
-"mission-center/de/>\n"
+"Language-Team: German <https://hosted.weblate.org/projects/mission-center/mission-center/de/>\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -165,8 +164,8 @@ msgstr ""
 #: crates/mc-core/src/gpu.rs:142
 msgid "Driver-reported allocation; residency is not available"
 msgstr ""
-"Vom Treiber gemeldete Speicherzuweisung; tatsächliche Speicherbelegung nicht "
-"ermittelbar"
+"Vom Treiber gemeldete Speicherzuweisung; tatsächliche Speicherbelegung nicht"
+" ermittelbar"
 
 #: crates/mc-core/src/i18n.rs:556 crates/mc-core/src/i18n.rs:561
 #: crates/mc-core/src/table.rs:479 crates/mc-ui/src/app.rs:2027
@@ -228,7 +227,8 @@ msgid "Cancelling the pending operation before revoking access…"
 msgstr "Ausstehenden Vorgang vor Widerruf des Zugriffs abbrechen…"
 
 #: crates/mc-ui/src/app.rs:870
-msgid "Cancellation requested; waiting for the authorized operation to finish."
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
 msgstr "Abbruch angefordert; warte auf das Ende des autorisierten Vorgangs."
 
 #: crates/mc-ui/src/app.rs:929
@@ -264,6 +264,8 @@ msgid ""
 "A font for the selected language was not found. Some characters may be "
 "missing."
 msgstr ""
+"Für die ausgewählte Sprache wurde keine Schriftart gefunden. Einige Zeichen "
+"werden möglicherweise nicht angezeigt."
 
 #: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
 #: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
@@ -285,7 +287,8 @@ msgstr "Warte auf Bestätigung des Fenstermanagers für „Immer im Vordergrund�
 
 #: crates/mc-ui/src/app.rs:1212
 msgid "Always on top is unavailable on this desktop."
-msgstr "„Immer im Vordergrund“ ist in dieser Desktop-Umgebung nicht verfügbar."
+msgstr ""
+"„Immer im Vordergrund“ ist in dieser Desktop-Umgebung nicht verfügbar."
 
 #: crates/mc-ui/src/app.rs:1215
 msgid "The window manager could not find the Task Manager window."
@@ -527,9 +530,9 @@ msgid ""
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
 msgstr ""
-"Ohne installiertes Hilfsprogramm führt die Autorisierung den in diesem Build "
-"enthaltenen Administratorcode aus. Bei installiertem Hilfsprogramm wird nach "
-"einer Verweigerung nicht auf die andere Methode zurückgegriffen."
+"Ohne installiertes Hilfsprogramm führt die Autorisierung den in diesem Build"
+" enthaltenen Administratorcode aus. Bei installiertem Hilfsprogramm wird "
+"nach einer Verweigerung nicht auf die andere Methode zurückgegriffen."
 
 #: crates/mc-ui/src/app.rs:1702
 msgid "Retry hardware access…"
@@ -549,7 +552,8 @@ msgstr "Dienst installieren…"
 
 #: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "Name"
@@ -751,7 +755,8 @@ msgid "Network"
 msgstr "Netzwerk"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
@@ -864,8 +869,8 @@ msgid ""
 "Uses the Mission Center statistics backend (magpie) and code from the "
 "Mission Center project."
 msgstr ""
-"Verwendet das Statistik-Backend (magpie) von Mission Center und Code aus dem "
-"Mission-Center-Projekt."
+"Verwendet das Statistik-Backend (magpie) von Mission Center und Code aus dem"
+" Mission-Center-Projekt."
 
 #: crates/mc-ui/src/dialogs.rs:575
 msgid "Standing on the shoulders of giants"
@@ -883,8 +888,8 @@ msgstr "Systeminformationen"
 msgid "Copy All"
 msgstr "Alles kopieren"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "Akkus"
 
@@ -1067,9 +1072,9 @@ msgstr "Heißester Sensor"
 msgid "Fan speed over "
 msgstr "Lüftergeschwindigkeit über "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1119,7 +1124,8 @@ msgstr "Sockel"
 msgid "Core"
 msgstr "Kern"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "Betriebszeit"
@@ -1593,32 +1599,22 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
 "Sonstige ({})\n"
 "\n"
-"Programme, Kernel und anderer Speicher außerhalb von Cache, gemeinsam "
-"genutztem Speicher und Puffern. Die vier nicht freien Bereiche entsprechen "
-"zusammen dem physisch belegten RAM (MemTotal minus MemFree), nicht dem "
-"Hauptwert „In Verwendung“. MemAvailable ist ein Schätzwert, kein Bestandteil "
-"dieses Balkens."
+"Programme, Kernel und anderer Speicher außerhalb von Cache, gemeinsam genutztem Speicher und Puffern. Die vier nicht freien Bereiche entsprechen zusammen dem physisch belegten RAM (MemTotal minus MemFree), nicht dem Hauptwert „In Verwendung“. MemAvailable ist ein Schätzwert, kein Bestandteil dieses Balkens."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "Cache ({})\n"
 "\n"
-"Dateicache ohne gemeinsam genutzten Speicher, plus freigebbarer Slab-"
-"Speicher: max(Cached - Shmem, 0) + SReclaimable. Dies entspricht nicht dem "
-"unveränderten Cached-Zähler."
+"Dateicache ohne gemeinsam genutzten Speicher, plus freigebbarer Slab-Speicher: max(Cached - Shmem, 0) + SReclaimable. Dies entspricht nicht dem unveränderten Cached-Zähler."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1629,8 +1625,7 @@ msgid ""
 msgstr ""
 "Gemeinsam ({})\n"
 "\n"
-"Gemeinsam genutzter Speicher (Shmem), einschließlich tmpfs. Wird getrennt "
-"vom Cache erfasst."
+"Gemeinsam genutzter Speicher (Shmem), einschließlich tmpfs. Wird getrennt vom Cache erfasst."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:91
 #, rust-format
@@ -1648,13 +1643,11 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
 "Frei ({})\n"
 "\n"
-"Unbelegter physischer Speicher (MemFree). Cache, einschließlich ZFS ARC, ist "
-"kein freier Speicher."
+"Unbelegter physischer Speicher (MemFree). Cache, einschließlich ZFS ARC, ist kein freier Speicher."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1668,7 +1661,8 @@ msgstr ""
 "verbleibenden Gesamtspeicher begrenzt. Angezeigt wird die resultierende "
 "Aufteilung."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "Leer"
@@ -1751,8 +1745,8 @@ msgstr "Ranks (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
 msgstr ""
 "Auf dem Modul gespeicherte JEDEC-Spezifikationen; dies sind nicht die "
 "aktuell verwendeten Timings."
@@ -1835,39 +1829,29 @@ msgstr ""
 "Vom Betriebssystem verwalteter RAM: {}\n"
 "Außerhalb des vom Betriebssystem verwalteten RAM: {}\n"
 "\n"
-"Die Differenz umfasst Reservierungen der Firmware und frühe "
-"Speicherzuweisungen des Kernels."
+"Die Differenz umfasst Reservierungen der Firmware und frühe Speicherzuweisungen des Kernels."
 
 #: crates/mc-ui/src/perf/memory.rs:463
 #, rust-format
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
 "Vom Betriebssystem verwalteter RAM: {}\n"
 "\n"
-"Die installierte Kapazität lässt sich anhand der verfügbaren "
-"Speicherinformationen nicht zuverlässig bestimmen."
+"Die installierte Kapazität lässt sich anhand der verfügbaren Speicherinformationen nicht zuverlässig bestimmen."
 
 #: crates/mc-ui/src/perf/memory.rs:482
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
 "In Verwendung ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable schätzt den ohne Auslagerung "
-"verfügbaren Speicher, einschließlich freigebbarem Cache und Puffern. "
-"Übersteigt MemAvailable den Wert von MemTotal, wird stattdessen MemFree "
-"verwendet. Cached wird separat angezeigt und darf nicht zum verwendeten "
-"Speicher addiert werden."
+"MemTotal minus MemAvailable. MemAvailable schätzt den ohne Auslagerung verfügbaren Speicher, einschließlich freigebbarem Cache und Puffern. Übersteigt MemAvailable den Wert von MemTotal, wird stattdessen MemFree verwendet. Cached wird separat angezeigt und darf nicht zum verwendeten Speicher addiert werden."
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -2041,13 +2025,11 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
 "Swap-Auslastung ({} von {})\n"
 "\n"
-"Belegte logische Swap-Slots, einschließlich komprimierter Seiten in zram und "
-"zswap. Dies ist nicht die auf den Datenträger geschriebene Datenmenge."
+"Belegte logische Swap-Slots, einschließlich komprimierter Seiten in zram und zswap. Dies ist nicht die auf den Datenträger geschriebene Datenmenge."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2075,8 +2057,7 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2086,24 +2067,21 @@ msgstr ""
 "Belegter RAM: {}\n"
 "Eingespart: {}\n"
 "\n"
-"Das Verhältnis entspricht den gespeicherten Daten geteilt durch den belegten "
-"RAM (mem_used_total), einschließlich Verwaltungsaufwand und Metadaten."
+"Das Verhältnis entspricht den gespeicherten Daten geteilt durch den belegten RAM (mem_used_total), einschließlich Verwaltungsaufwand und Metadaten."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"Komprimierter RAM-Cache für Seiten auf dem Weg zum Swap; eine "
-"Zwischenschicht vor dem Swap, kein zusätzliches Swap-Gerät.\n"
+"Komprimierter RAM-Cache für Seiten auf dem Weg zum Swap; eine Zwischenschicht vor dem Swap, kein zusätzliches Swap-Gerät.\n"
 "Gespeichert: {}\n"
 "Belegter RAM: {}\n"
 "Eingespart: {}"
@@ -2489,8 +2467,8 @@ msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
 msgstr ""
-"Die Netzwerkauslastung pro Prozess ist nicht verfügbar: Die Socket-Statistik "
-"des Kernels konnte nicht gelesen werden. Die Spaltensumme zeigt alle "
+"Die Netzwerkauslastung pro Prozess ist nicht verfügbar: Die Socket-Statistik"
+" des Kernels konnte nicht gelesen werden. Die Spaltensumme zeigt alle "
 "Netzwerkschnittstellen."
 
 #: crates/mc-ui/src/win10/processes.rs:49
@@ -2553,9 +2531,10 @@ msgstr "Prozesse, Leistung und Dienste überwachen"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
 "Task-"
 "Manager;Ressourcenmonitor;Systemmonitor;Prozessor;Prozesse;Leistungsmonitor;CPU;GPU;Festplatte;Disk;Memory;Netzwerk;Auslastung;Utilization;Dienst;Dienste;Dienstmanager;Dienstliste;Systemdienste;Nutzerdienste;systemd;systemctl"
@@ -2568,10 +2547,10 @@ msgid ""
 "network, GPU, fans and batteries, a flat process list with owners and "
 "states, and systemd services you can start, stop and restart."
 msgstr ""
-"Der Task-Manager zeigt Prozesse, Leistung, Details und Dienste Ihres Systems "
-"in einer vertrauten Oberfläche mit Registerkarten: CPU-, Speicher-, "
-"Datenträger- und Netzwerkauslastung pro Prozess mit farblicher Hervorhebung, "
-"Live-Diagramme für CPU, Speicher, Laufwerke, Netzwerk, GPU, Lüfter und "
+"Der Task-Manager zeigt Prozesse, Leistung, Details und Dienste Ihres Systems"
+" in einer vertrauten Oberfläche mit Registerkarten: CPU-, Speicher-, "
+"Datenträger- und Netzwerkauslastung pro Prozess mit farblicher Hervorhebung,"
+" Live-Diagramme für CPU, Speicher, Laufwerke, Netzwerk, GPU, Lüfter und "
 "Akkus, eine flache Prozessliste mit Besitzern und Zuständen sowie systemd-"
 "Dienste, die Sie starten, beenden und neu starten können."
 
@@ -2584,8 +2563,8 @@ msgid ""
 msgstr ""
 "Der Task-Manager basiert auf Mission Center: Er verwendet das Statistik-"
 "Backend (magpie) von Mission Center und Code aus dem Mission-Center-Projekt "
-"von den Mission Center Developers (GPL-3.0-or-later). Seine Oberfläche wurde "
-"mit egui von Grund auf neu entwickelt."
+"von den Mission Center Developers (GPL-3.0-or-later). Seine Oberfläche wurde"
+" mit egui von Grund auf neu entwickelt."
 
 #~ msgid "Fan"
 #~ msgstr "Lüfter"
@@ -2598,20 +2577,17 @@ msgstr ""
 #~ msgstr ""
 #~ "In Verwendung ({})\n"
 #~ "\n"
-#~ "Speicher, der vom Betriebssystem und den laufenden Anwendungen genutzt "
-#~ "wird"
+#~ "Speicher, der vom Betriebssystem und den laufenden Anwendungen genutzt wird"
 
 #, rust-format
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "Geändert ({})\n"
 #~ "\n"
-#~ "Speicher, dessen Inhalt auf die Festplatte geschrieben werden muss, bevor "
-#~ "er von einem anderen Prozess verwendet werden kann"
+#~ "Speicher, dessen Inhalt auf die Festplatte geschrieben werden muss, bevor er von einem anderen Prozess verwendet werden kann"
 
 #, rust-format
 #~ msgid ""
@@ -2621,21 +2597,17 @@ msgstr ""
 #~ msgstr ""
 #~ "Standby ({})\n"
 #~ "\n"
-#~ "Speicher, der zwischengespeicherte Daten und Code enthält, der nicht "
-#~ "aktiv genutzt wird"
+#~ "Speicher, der zwischengespeicherte Daten und Code enthält, der nicht aktiv genutzt wird"
 
 #, rust-format
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "Frei ({})\n"
 #~ "\n"
-#~ "Speicher, der derzeit nicht verwendet wird und der als erstes "
-#~ "wiederverwendet wird, wenn das Betriebssystem, die Treiber oder die "
-#~ "Anwendungen mehr Speicher benötigen"
+#~ "Speicher, der derzeit nicht verwendet wird und der als erstes wiederverwendet wird, wenn das Betriebssystem, die Treiber oder die Anwendungen mehr Speicher benötigen"
 
 #~ msgid "Swap used"
 #~ msgstr "Verwendeter Swap"

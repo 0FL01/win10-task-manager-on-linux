@@ -10,14 +10,12 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-06-14 06:01+0000\n"
 "Last-Translator: Anatoly Bogomolov <tolya.bogomolov2019@gmail.com>\n"
-"Language-Team: Russian <https://hosted.weblate.org/projects/mission-center/"
-"mission-center/ru/>\n"
+"Language-Team: Russian <https://hosted.weblate.org/projects/mission-center/mission-center/ru/>\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 "X-Generator: Weblate 2026.7.dev0\n"
 
 #: crates/mc-core/src/format.rs:34
@@ -233,7 +231,8 @@ msgid "Cancelling the pending operation before revoking access…"
 msgstr "Отмена незавершённой операции перед отзывом доступа…"
 
 #: crates/mc-ui/src/app.rs:870
-msgid "Cancellation requested; waiting for the authorized operation to finish."
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
 msgstr "Запрошена отмена; ожидание завершения авторизованной операции."
 
 #: crates/mc-ui/src/app.rs:929
@@ -269,6 +268,8 @@ msgid ""
 "A font for the selected language was not found. Some characters may be "
 "missing."
 msgstr ""
+"Шрифт для выбранного языка не найден. Некоторые символы могут не "
+"отображаться."
 
 #: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
 #: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
@@ -487,8 +488,9 @@ msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
 msgstr ""
-"Без установленной службы вспомогательный процесс работает только до закрытия "
-"диспетчера задач. Установите службу для сохранения доступа после перезапуска."
+"Без установленной службы вспомогательный процесс работает только до закрытия"
+" диспетчера задач. Установите службу для сохранения доступа после "
+"перезапуска."
 
 #: crates/mc-ui/src/app.rs:1690
 msgid "Off"
@@ -551,7 +553,8 @@ msgstr "Установить службу…"
 
 #: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "Имя"
@@ -753,7 +756,8 @@ msgid "Network"
 msgstr "Сеть"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "ГП"
 
@@ -884,8 +888,8 @@ msgstr "Сведения о системе"
 msgid "Copy All"
 msgstr "Копировать всё"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "Аккумуляторы"
 
@@ -1071,9 +1075,9 @@ msgstr "Самый горячий датчик"
 msgid "Fan speed over "
 msgstr "Скорость вентилятора за "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1123,7 +1127,8 @@ msgstr "Сокет"
 msgid "Core"
 msgstr "Ядро"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "Время работы"
@@ -1596,30 +1601,22 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
 "Прочее ({})\n"
 "\n"
-"Программы, ядро и другая память за исключением Кеша, Общей памяти и Буферов. "
-"Все четыре несвободных раздела вместе равны физически занятой RAM (MemTotal "
-"минус MemFree), а не основному показателю «Используется». MemAvailable — "
-"оценка, а не раздел этой полосы."
+"Программы, ядро и другая память за исключением Кеша, Общей памяти и Буферов. Все четыре несвободных раздела вместе равны физически занятой RAM (MemTotal минус MemFree), а не основному показателю «Используется». MemAvailable — оценка, а не раздел этой полосы."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "Кеш ({})\n"
 "\n"
-"Файловый кеш без общей памяти плюс освобождаемая память slab: max(Cached - "
-"Shmem, 0) + SReclaimable. Это не исходное значение счётчика Cached."
+"Файловый кеш без общей памяти плюс освобождаемая память slab: max(Cached - Shmem, 0) + SReclaimable. Это не исходное значение счётчика Cached."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1648,13 +1645,11 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
 "Свободно ({})\n"
 "\n"
-"Незанятая физическая память (MemFree). Кеш, включая ZFS ARC, не является "
-"свободной памятью."
+"Незанятая физическая память (MemFree). Кеш, включая ZFS ARC, не является свободной памятью."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1668,7 +1663,8 @@ msgstr ""
 "ограничиваются оставшимся общим объёмом памяти. Показаны значения "
 "получившегося распределения."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "Пусто"
@@ -1751,8 +1747,8 @@ msgstr "Ранги (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
 msgstr ""
 "Параметры JEDEC, сохранённые в модуле; это не применяемые в данный момент "
 "тайминги."
@@ -1842,30 +1838,22 @@ msgstr ""
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
 "Объём для ОС: {}\n"
 "\n"
-"Имеющиеся сведения о памяти не позволяют достоверно определить установленный "
-"объём."
+"Имеющиеся сведения о памяти не позволяют достоверно определить установленный объём."
 
 #: crates/mc-ui/src/perf/memory.rs:482
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
 "Используется ({})\n"
 "\n"
-"MemTotal минус MemAvailable. MemAvailable оценивает память, доступную без "
-"подкачки, включая освобождаемые кеш и буферы. Если MemAvailable превышает "
-"MemTotal, вместо него используется MemFree. Кеш показан отдельно и не должен "
-"прибавляться к используемой памяти."
+"MemTotal минус MemAvailable. MemAvailable оценивает память, доступную без подкачки, включая освобождаемые кеш и буферы. Если MemAvailable превышает MemTotal, вместо него используется MemFree. Кеш показан отдельно и не должен прибавляться к используемой памяти."
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -2039,13 +2027,11 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
 "Использование подкачки ({} из {})\n"
 "\n"
-"Занятые логические слоты подкачки, включая сжатые страницы в zram и zswap. "
-"Это не объём данных, записанных на диск."
+"Занятые логические слоты подкачки, включая сжатые страницы в zram и zswap. Это не объём данных, записанных на диск."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2073,8 +2059,7 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2084,25 +2069,21 @@ msgstr ""
 "Занято ОЗУ: {}\n"
 "Сэкономлено: {}\n"
 "\n"
-"Коэффициент — отношение объёма сохранённых данных к занятому ОЗУ "
-"(mem_used_total), включая накладные расходы распределителя памяти и "
-"метаданные."
+"Коэффициент — отношение объёма сохранённых данных к занятому ОЗУ (mem_used_total), включая накладные расходы распределителя памяти и метаданные."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"Сжатый кеш в ОЗУ для страниц, направляемых в подкачку; промежуточный слой "
-"перед подкачкой, а не отдельное устройство подкачки.\n"
+"Сжатый кеш в ОЗУ для страниц, направляемых в подкачку; промежуточный слой перед подкачкой, а не отдельное устройство подкачки.\n"
 "Сохранено: {}\n"
 "Занято ОЗУ: {}\n"
 "Сэкономлено: {}"
@@ -2550,14 +2531,16 @@ msgstr "Мониторинг процессов, производительно�
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
 "Диспетчер задач;Монитор ресурсов;Системный "
 "монитор;Процессор;Процессы;Монитор "
-"производительности;CPU;GPU;ЦП;ГП;Диск;Память;Сеть;Загрузка;Использование;Служба;Службы;Диспетчер "
-"служб;Список служб;Системные службы;Пользовательские службы;systemd;systemctl"
+"производительности;CPU;GPU;ЦП;ГП;Диск;Память;Сеть;Загрузка;Использование;Служба;Службы;Диспетчер"
+" служб;Список служб;Системные службы;Пользовательские "
+"службы;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
 msgid ""
@@ -2569,8 +2552,8 @@ msgid ""
 msgstr ""
 "Диспетчер задач отображает процессы, производительность, подробные сведения "
 "и службы системы в знакомом интерфейсе с вкладками: использование ЦП, "
-"памяти, диска и сети по процессам с цветовым выделением, графики ЦП, памяти, "
-"дисков, сети, ГП, вентиляторов и аккумуляторов в реальном времени, плоский "
+"памяти, диска и сети по процессам с цветовым выделением, графики ЦП, памяти,"
+" дисков, сети, ГП, вентиляторов и аккумуляторов в реальном времени, плоский "
 "список процессов с владельцами и состояниями, а также службы systemd, "
 "которые можно запускать, останавливать и перезапускать."
 
@@ -2581,10 +2564,10 @@ msgid ""
 "Mission Center Developers (GPL-3.0-or-later). Its interface is written from "
 "scratch with egui."
 msgstr ""
-"Диспетчер задач основан на Mission Center: он использует серверный компонент "
-"статистики Mission Center (magpie) и код проекта Mission Center от Mission "
-"Center Developers (GPL-3.0-or-later). Его интерфейс написан с нуля с помощью "
-"egui."
+"Диспетчер задач основан на Mission Center: он использует серверный компонент"
+" статистики Mission Center (magpie) и код проекта Mission Center от Mission "
+"Center Developers (GPL-3.0-or-later). Его интерфейс написан с нуля с помощью"
+" egui."
 
 #~ msgid "Used (incl. cache)"
 #~ msgstr "Занято (вкл. кеш)"
@@ -2615,13 +2598,11 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "Изменено ({}B)\n"
 #~ "\n"
-#~ "Память, содержимое которой должно быть записано на диск, прежде чем она "
-#~ "сможет быть использована другим процессом"
+#~ "Память, содержимое которой должно быть записано на диск, прежде чем она сможет быть использована другим процессом"
 
 #, fuzzy, rust-format
 #~ msgid ""
@@ -2631,21 +2612,17 @@ msgstr ""
 #~ msgstr ""
 #~ "Режим ожидания ({}B)\n"
 #~ "\n"
-#~ "Память, содержащая кэшированные данные и код, которые активно не "
-#~ "используются"
+#~ "Память, содержащая кэшированные данные и код, которые активно не используются"
 
 #, fuzzy, rust-format
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "Свободно ({}B)\n"
 #~ "\n"
-#~ "Память, которая в данный момент не используется и будет использована в "
-#~ "первую очередь, когда операционной системе, драйверам или приложениям "
-#~ "потребуется больше памяти"
+#~ "Память, которая в данный момент не используется и будет использована в первую очередь, когда операционной системе, драйверам или приложениям потребуется больше памяти"
 
 #~ msgid "Swap used"
 #~ msgstr "Использовано подкачки"

@@ -10,8 +10,7 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-02-13 10:09+0000\n"
 "Last-Translator: Loc Huynh <huynhloc.contact@gmail.com>\n"
-"Language-Team: Vietnamese <https://hosted.weblate.org/projects/mission-"
-"center/mission-center/vi/>\n"
+"Language-Team: Vietnamese <https://hosted.weblate.org/projects/mission-center/mission-center/vi/>\n"
 "Language: vi\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -222,7 +221,8 @@ msgid "Cancelling the pending operation before revoking access…"
 msgstr "Đang hủy thao tác chờ xử lý trước khi thu hồi quyền truy cập…"
 
 #: crates/mc-ui/src/app.rs:870
-msgid "Cancellation requested; waiting for the authorized operation to finish."
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
 msgstr "Đã yêu cầu hủy; đang chờ thao tác được cấp quyền hoàn tất."
 
 #: crates/mc-ui/src/app.rs:929
@@ -257,6 +257,8 @@ msgid ""
 "A font for the selected language was not found. Some characters may be "
 "missing."
 msgstr ""
+"Không tìm thấy phông chữ cho ngôn ngữ đã chọn. Một số ký tự có thể không "
+"hiển thị."
 
 #: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
 #: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
@@ -310,8 +312,8 @@ msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
 msgstr ""
-"Không thể xóa tập lệnh của trình quản lý cửa sổ. Đã vô hiệu hóa các thay đổi "
-"tiếp theo đối với chế độ luôn ở trên cùng."
+"Không thể xóa tập lệnh của trình quản lý cửa sổ. Đã vô hiệu hóa các thay đổi"
+" tiếp theo đối với chế độ luôn ở trên cùng."
 
 #: crates/mc-ui/src/app.rs:1236
 msgid "Always on top"
@@ -539,7 +541,8 @@ msgstr "Cài đặt dịch vụ…"
 
 #: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "Tên"
@@ -741,7 +744,8 @@ msgid "Network"
 msgstr "Mạng"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
@@ -872,8 +876,8 @@ msgstr "Thông tin hệ thống"
 msgid "Copy All"
 msgstr "Sao chép tất cả"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "Pin"
 
@@ -1053,9 +1057,9 @@ msgstr "Cảm biến nóng nhất"
 msgid "Fan speed over "
 msgstr "Tốc độ quạt trong "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1105,7 +1109,8 @@ msgstr "Socket"
 msgid "Core"
 msgstr "Lõi"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "Thời gian hoạt động"
@@ -1577,30 +1582,22 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
 "Khác ({})\n"
 "\n"
-"Chương trình, nhân hệ điều hành và bộ nhớ khác ngoài bộ nhớ đệm, bộ nhớ dùng "
-"chung và bộ đệm. Tổng bốn phần không trống bằng lượng RAM vật lý đã chiếm "
-"dụng (MemTotal trừ MemFree), không phải giá trị Đang sử dụng chính. "
-"MemAvailable là giá trị ước tính, không phải một phần của thanh này."
+"Chương trình, nhân hệ điều hành và bộ nhớ khác ngoài bộ nhớ đệm, bộ nhớ dùng chung và bộ đệm. Tổng bốn phần không trống bằng lượng RAM vật lý đã chiếm dụng (MemTotal trừ MemFree), không phải giá trị Đang sử dụng chính. MemAvailable là giá trị ước tính, không phải một phần của thanh này."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "Bộ nhớ đệm ({})\n"
 "\n"
-"Bộ nhớ đệm tệp không gồm bộ nhớ Dùng chung, cộng slab có thể thu hồi: "
-"max(Cached - Shmem, 0) + SReclaimable. Đây không phải bộ đếm Cached thô."
+"Bộ nhớ đệm tệp không gồm bộ nhớ Dùng chung, cộng slab có thể thu hồi: max(Cached - Shmem, 0) + SReclaimable. Đây không phải bộ đếm Cached thô."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1629,13 +1626,11 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
 "Trống ({})\n"
 "\n"
-"Bộ nhớ vật lý chưa bị chiếm dụng (MemFree). Bộ nhớ đệm, kể cả ZFS ARC, không "
-"phải bộ nhớ trống."
+"Bộ nhớ vật lý chưa bị chiếm dụng (MemFree). Bộ nhớ đệm, kể cả ZFS ARC, không phải bộ nhớ trống."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1643,12 +1638,13 @@ msgid ""
 "SReclaimable; overflow is saturated; Free, Shared, Buff, then Cache are "
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
-"Bộ đếm đã điều chỉnh: nếu Cached nhỏ hơn Shmem, hiệu được xem là 0 trước khi "
-"cộng SReclaimable; giá trị tràn được giới hạn ở mức cực đại; Trống, Dùng "
-"chung, Bộ đệm rồi Bộ nhớ đệm được giới hạn theo tổng bộ nhớ còn lại. Các giá "
-"trị là phần phân bổ hiển thị trên thanh."
+"Bộ đếm đã điều chỉnh: nếu Cached nhỏ hơn Shmem, hiệu được xem là 0 trước khi"
+" cộng SReclaimable; giá trị tràn được giới hạn ở mức cực đại; Trống, Dùng "
+"chung, Bộ đệm rồi Bộ nhớ đệm được giới hạn theo tổng bộ nhớ còn lại. Các giá"
+" trị là phần phân bổ hiển thị trên thanh."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "Trống"
@@ -1731,8 +1727,8 @@ msgstr "Rank (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
 msgstr ""
 "Các khả năng JEDEC lưu trên mô-đun; đây không phải thông số định thời đang "
 "được áp dụng."
@@ -1815,38 +1811,29 @@ msgstr ""
 "RAM do hệ điều hành quản lý: {}\n"
 "RAM nằm ngoài quản lý của hệ điều hành: {}\n"
 "\n"
-"Phần chênh lệch gồm bộ nhớ firmware dành riêng và các cấp phát ban đầu của "
-"nhân hệ điều hành."
+"Phần chênh lệch gồm bộ nhớ firmware dành riêng và các cấp phát ban đầu của nhân hệ điều hành."
 
 #: crates/mc-ui/src/perf/memory.rs:463
 #, rust-format
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
 "RAM do hệ điều hành quản lý: {}\n"
 "\n"
-"Không thể xác định đáng tin cậy dung lượng đã lắp từ thông tin bộ nhớ hiện "
-"có."
+"Không thể xác định đáng tin cậy dung lượng đã lắp từ thông tin bộ nhớ hiện có."
 
 #: crates/mc-ui/src/perf/memory.rs:482
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
 "Đang sử dụng ({})\n"
 "\n"
-"MemTotal trừ MemAvailable. MemAvailable ước tính bộ nhớ khả dụng mà không "
-"cần swap, gồm bộ nhớ đệm và bộ đệm có thể thu hồi. Nếu MemAvailable vượt "
-"MemTotal, dùng MemFree thay thế. Cached được hiển thị riêng và không được "
-"cộng vào Đang sử dụng."
+"MemTotal trừ MemAvailable. MemAvailable ước tính bộ nhớ khả dụng mà không cần swap, gồm bộ nhớ đệm và bộ đệm có thể thu hồi. Nếu MemAvailable vượt MemTotal, dùng MemFree thay thế. Cached được hiển thị riêng và không được cộng vào Đang sử dụng."
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -2020,13 +2007,11 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
 "Mức sử dụng swap ({} trên {})\n"
 "\n"
-"Các ô swap logic đang dùng, gồm các trang lưu dưới dạng nén trong zram và "
-"zswap. Đây không phải lượng dữ liệu đã ghi xuống đĩa."
+"Các ô swap logic đang dùng, gồm các trang lưu dưới dạng nén trong zram và zswap. Đây không phải lượng dữ liệu đã ghi xuống đĩa."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2054,8 +2039,7 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2065,24 +2049,21 @@ msgstr ""
 "RAM sử dụng: {}\n"
 "Tiết kiệm: {}\n"
 "\n"
-"Tỷ lệ bằng dữ liệu đã lưu chia cho RAM sử dụng (mem_used_total), gồm chi phí "
-"bộ cấp phát và siêu dữ liệu."
+"Tỷ lệ bằng dữ liệu đã lưu chia cho RAM sử dụng (mem_used_total), gồm chi phí bộ cấp phát và siêu dữ liệu."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"Bộ nhớ đệm RAM nén cho các trang sắp được chuyển vào swap; đây là lớp trước "
-"swap, không phải thiết bị swap bổ sung.\n"
+"Bộ nhớ đệm RAM nén cho các trang sắp được chuyển vào swap; đây là lớp trước swap, không phải thiết bị swap bổ sung.\n"
 "Đã lưu: {}\n"
 "RAM sử dụng: {}\n"
 "Tiết kiệm: {}"
@@ -2459,8 +2440,8 @@ msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
 msgstr ""
-"Giá trị theo tiến trình tính lưu lượng TCP của các tiến trình của bạn; không "
-"quan sát được UDP (như QUIC) và tiến trình của người dùng khác."
+"Giá trị theo tiến trình tính lưu lượng TCP của các tiến trình của bạn; không"
+" quan sát được UDP (như QUIC) và tiến trình của người dùng khác."
 
 #. / Network column while the kernel's socket statistics cannot be read
 #: crates/mc-ui/src/win10/processes.rs:46
@@ -2530,13 +2511,14 @@ msgstr "Giám sát tiến trình, hiệu suất và dịch vụ"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
 "Task Manager;Trình quản lý tác vụ;Giám sát tài nguyên;Giám sát hệ thống;Bộ "
-"xử lý;Tiến trình;Giám sát hiệu suất;CPU;GPU;Đĩa;Bộ nhớ;Mạng;Mức sử dụng;Dịch "
-"vụ;Trình quản lý dịch vụ;Danh sách dịch vụ;Dịch vụ hệ thống;Dịch vụ người "
+"xử lý;Tiến trình;Giám sát hiệu suất;CPU;GPU;Đĩa;Bộ nhớ;Mạng;Mức sử dụng;Dịch"
+" vụ;Trình quản lý dịch vụ;Danh sách dịch vụ;Dịch vụ hệ thống;Dịch vụ người "
 "dùng;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
@@ -2549,10 +2531,10 @@ msgid ""
 msgstr ""
 "Task Manager hiển thị tiến trình, hiệu suất, chi tiết và dịch vụ của hệ "
 "thống trong giao diện thẻ quen thuộc: mức sử dụng CPU, bộ nhớ, đĩa và mạng "
-"theo tiến trình với màu biểu thị mức tải; biểu đồ trực tiếp cho CPU, bộ nhớ, "
-"đĩa, mạng, GPU, quạt và pin; danh sách tiến trình dạng phẳng kèm chủ sở hữu "
-"và trạng thái; cùng các dịch vụ systemd có thể khởi động, dừng và khởi động "
-"lại."
+"theo tiến trình với màu biểu thị mức tải; biểu đồ trực tiếp cho CPU, bộ nhớ,"
+" đĩa, mạng, GPU, quạt và pin; danh sách tiến trình dạng phẳng kèm chủ sở hữu"
+" và trạng thái; cùng các dịch vụ systemd có thể khởi động, dừng và khởi động"
+" lại."
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:20
 msgid ""
@@ -2582,13 +2564,11 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "Đã sửa đổi ({})\n"
 #~ "\n"
-#~ "Bộ nhớ có nội dung phải được ghi vào đĩa trước khi nó có thể được sử dụng "
-#~ "bởi một tiến trình khác"
+#~ "Bộ nhớ có nội dung phải được ghi vào đĩa trước khi nó có thể được sử dụng bởi một tiến trình khác"
 
 #, rust-format
 #~ msgid ""
@@ -2598,20 +2578,17 @@ msgstr ""
 #~ msgstr ""
 #~ "Chờ ({})\n"
 #~ "\n"
-#~ "Bộ nhớ chứa dữ liệu được lưu trong bộ nhớ đệm và mã không được sử dụng "
-#~ "tích cực"
+#~ "Bộ nhớ chứa dữ liệu được lưu trong bộ nhớ đệm và mã không được sử dụng tích cực"
 
 #, rust-format
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "Trống ({})\n"
 #~ "\n"
-#~ "Bộ nhớ hiện không được sử dụng và sẽ được tái sử dụng trước tiên khi hệ "
-#~ "điều hành, trình điều khiển hoặc ứng dụng cần thêm bộ nhớ"
+#~ "Bộ nhớ hiện không được sử dụng và sẽ được tái sử dụng trước tiên khi hệ điều hành, trình điều khiển hoặc ứng dụng cần thêm bộ nhớ"
 
 #~ msgid "Swap used"
 #~ msgstr "Đã sử dụng hoán đổi"

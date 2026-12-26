@@ -10,8 +10,7 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-08-01 07:01+0000\n"
 "Last-Translator: Doyoung Park <doyoungp.00@gmail.com>\n"
-"Language-Team: Korean <https://hosted.weblate.org/projects/mission-center/"
-"mission-center/ko/>\n"
+"Language-Team: Korean <https://hosted.weblate.org/projects/mission-center/mission-center/ko/>\n"
 "Language: ko\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -108,9 +107,7 @@ msgstr "비디오 향상"
 msgid ""
 "Encoding and decoding share one hardware queue; the driver does not count "
 "them separately"
-msgstr ""
-"인코딩과 디코딩이 하나의 하드웨어 큐를 공유하므로 드라이버가 각각 집계하지 않"
-"습니다"
+msgstr "인코딩과 디코딩이 하나의 하드웨어 큐를 공유하므로 드라이버가 각각 집계하지 않습니다"
 
 #: crates/mc-core/src/gpu.rs:43
 msgid "Measured by the GPU driver"
@@ -217,7 +214,8 @@ msgid "Cancelling the pending operation before revoking access…"
 msgstr "액세스 권한을 취소하기 전에 보류 중인 작업을 취소하는 중…"
 
 #: crates/mc-ui/src/app.rs:870
-msgid "Cancellation requested; waiting for the authorized operation to finish."
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
 msgstr "취소를 요청했습니다. 승인된 작업이 완료될 때까지 기다리는 중입니다."
 
 #: crates/mc-ui/src/app.rs:929
@@ -251,7 +249,7 @@ msgstr "검색"
 msgid ""
 "A font for the selected language was not found. Some characters may be "
 "missing."
-msgstr ""
+msgstr "선택한 언어를 지원하는 글꼴을 찾지 못했습니다. 일부 문자가 표시되지 않을 수 있습니다."
 
 #: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
 #: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
@@ -299,9 +297,7 @@ msgstr "항상 위 설정을 위해 창 관리자와 통신할 수 없습니다.
 msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
-msgstr ""
-"창 관리자 스크립트를 제거할 수 없습니다. 항상 위 상태를 더 이상 변경할 수 없"
-"습니다."
+msgstr "창 관리자 스크립트를 제거할 수 없습니다. 항상 위 상태를 더 이상 변경할 수 없습니다."
 
 #: crates/mc-ui/src/app.rs:1236
 msgid "Always on top"
@@ -466,8 +462,7 @@ msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
 msgstr ""
-"서비스가 설치되지 않은 경우 도우미는 작업 관리자를 닫을 때까지만 실행됩니다. "
-"다시 시작한 후에도 액세스하려면 서비스를 설치하세요."
+"서비스가 설치되지 않은 경우 도우미는 작업 관리자를 닫을 때까지만 실행됩니다. 다시 시작한 후에도 액세스하려면 서비스를 설치하세요."
 
 #: crates/mc-ui/src/app.rs:1690
 msgid "Off"
@@ -507,8 +502,8 @@ msgid ""
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
 msgstr ""
-"도우미가 설치되지 않은 경우 승인 시 이 빌드에 내장된 관리자 코드가 실행됩니"
-"다. 설치된 도우미의 승인이 거부되면 대체 방식으로 전환하지 않습니다."
+"도우미가 설치되지 않은 경우 승인 시 이 빌드에 내장된 관리자 코드가 실행됩니다. 설치된 도우미의 승인이 거부되면 대체 방식으로 전환하지"
+" 않습니다."
 
 #: crates/mc-ui/src/app.rs:1702
 msgid "Retry hardware access…"
@@ -528,7 +523,8 @@ msgstr "서비스 설치…"
 
 #: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "이름"
@@ -730,7 +726,8 @@ msgid "Network"
 msgstr "네트워크"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
@@ -859,8 +856,8 @@ msgstr "시스템 정보"
 msgid "Copy All"
 msgstr "모두 복사"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "배터리"
 
@@ -1040,9 +1037,9 @@ msgstr "온도가 가장 높은 센서"
 msgid "Fan speed over "
 msgstr "팬 속도 "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1092,7 +1089,8 @@ msgstr "소켓"
 msgid "Core"
 msgstr "코어"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "가동 시간"
@@ -1564,30 +1562,22 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
 "기타 ({})\n"
 "\n"
-"캐시, 공유 및 버퍼에 해당하지 않는 프로그램, 커널 및 기타 메모리입니다. 여유"
-"를 제외한 네 영역의 합은 실제 점유된 물리적 메모리(MemTotal - MemFree)와 같으"
-"며 기본 '사용 중' 값과는 다릅니다. MemAvailable은 추정치이며 이 막대의 구성 "
-"요소가 아닙니다."
+"캐시, 공유 및 버퍼에 해당하지 않는 프로그램, 커널 및 기타 메모리입니다. 여유를 제외한 네 영역의 합은 실제 점유된 물리적 메모리(MemTotal - MemFree)와 같으며 기본 '사용 중' 값과는 다릅니다. MemAvailable은 추정치이며 이 막대의 구성 요소가 아닙니다."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "캐시 ({})\n"
 "\n"
-"공유 메모리를 제외한 파일 캐시에 회수 가능한 슬랩을 더한 값: max(Cached - "
-"Shmem, 0) + SReclaimable. 원래의 Cached 카운터 값과는 다릅니다."
+"공유 메모리를 제외한 파일 캐시에 회수 가능한 슬랩을 더한 값: max(Cached - Shmem, 0) + SReclaimable. 원래의 Cached 카운터 값과는 다릅니다."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1616,13 +1606,11 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
 "여유 ({})\n"
 "\n"
-"점유되지 않은 물리적 메모리(MemFree)입니다. ZFS ARC를 포함한 캐시는 여유 메모"
-"리가 아닙니다."
+"점유되지 않은 물리적 메모리(MemFree)입니다. ZFS ARC를 포함한 캐시는 여유 메모리가 아닙니다."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1630,12 +1618,12 @@ msgid ""
 "SReclaimable; overflow is saturated; Free, Shared, Buff, then Cache are "
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
-"보정된 카운터: Cached가 Shmem보다 작으면 차이를 0으로 처리한 후 SReclaimable"
-"을 더합니다. 오버플로는 최댓값으로 제한하며 여유, 공유, 버퍼, 캐시 순서대로 "
-"남은 전체 메모리 용량을 넘지 않도록 제한합니다. 표시된 값은 그래프의 각 영역"
-"에 해당합니다."
+"보정된 카운터: Cached가 Shmem보다 작으면 차이를 0으로 처리한 후 SReclaimable을 더합니다. 오버플로는 최댓값으로 "
+"제한하며 여유, 공유, 버퍼, 캐시 순서대로 남은 전체 메모리 용량을 넘지 않도록 제한합니다. 표시된 값은 그래프의 각 영역에 "
+"해당합니다."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "비어 있음"
@@ -1652,9 +1640,7 @@ msgstr "속도(SMBIOS)"
 msgid ""
 "No readable SPD EEPROMs. Enable extended hardware monitoring or check the "
 "kernel SPD driver."
-msgstr ""
-"읽을 수 있는 SPD EEPROM이 없습니다. 확장 하드웨어 모니터링을 활성화하거나 커"
-"널 SPD 드라이버를 확인하세요."
+msgstr "읽을 수 있는 SPD EEPROM이 없습니다. 확장 하드웨어 모니터링을 활성화하거나 커널 SPD 드라이버를 확인하세요."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:131
 msgid "SPD read completed."
@@ -1718,8 +1704,8 @@ msgstr "랭크 수(SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
 msgstr "모듈에 저장된 JEDEC 지원 사양이며 현재 적용된 타이밍이 아닙니다."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:342
@@ -1727,8 +1713,7 @@ msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
 msgstr ""
-"고유한 SPD 일련번호를 찾을 수 없습니다. 아래에서 EEPROM을 선택하세요. 버스 주"
-"소만으로 물리적 슬롯을 식별할 수 없습니다."
+"고유한 SPD 일련번호를 찾을 수 없습니다. 아래에서 EEPROM을 선택하세요. 버스 주소만으로 물리적 슬롯을 식별할 수 없습니다."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:366
 msgid "SPD source"
@@ -1807,8 +1792,7 @@ msgstr ""
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
 "OS 관리 RAM: {}\n"
 "\n"
@@ -1819,17 +1803,11 @@ msgstr ""
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
 "사용 중 ({})\n"
 "\n"
-"MemTotal에서 MemAvailable을 뺀 값입니다. MemAvailable은 스왑 없이 사용할 수 "
-"있는 메모리의 추정치이며 회수 가능한 캐시와 버퍼를 포함합니다. MemAvailable"
-"이 MemTotal을 초과하면 대신 MemFree를 사용합니다. 캐시는 별도로 표시되며 '사"
-"용 중' 값에 더하면 안 됩니다."
+"MemTotal에서 MemAvailable을 뺀 값입니다. MemAvailable은 스왑 없이 사용할 수 있는 메모리의 추정치이며 회수 가능한 캐시와 버퍼를 포함합니다. MemAvailable이 MemTotal을 초과하면 대신 MemFree를 사용합니다. 캐시는 별도로 표시되며 '사용 중' 값에 더하면 안 됩니다."
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -2003,13 +1981,11 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
 "스왑 사용량 ({} / {})\n"
 "\n"
-"사용 중인 논리적 스왑 슬롯으로 zram과 zswap에 압축된 페이지를 포함합니다. 디"
-"스크에 기록된 양이 아닙니다."
+"사용 중인 논리적 스왑 슬롯으로 zram과 zswap에 압축된 페이지를 포함합니다. 디스크에 기록된 양이 아닙니다."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2037,8 +2013,7 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2048,24 +2023,21 @@ msgstr ""
 "RAM 사용량: {}\n"
 "절약된 용량: {}\n"
 "\n"
-"압축 비율은 저장된 데이터 양을 RAM 사용량(mem_used_total)으로 나눈 값입니다. "
-"RAM 사용량에는 할당자 오버헤드와 메타데이터가 포함됩니다."
+"압축 비율은 저장된 데이터 양을 RAM 사용량(mem_used_total)으로 나눈 값입니다. RAM 사용량에는 할당자 오버헤드와 메타데이터가 포함됩니다."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"스왑으로 향하는 페이지의 압축된 RAM 캐시이며 스왑 앞의 계층이지 추가 스왑 장"
-"치가 아닙니다.\n"
+"스왑으로 향하는 페이지의 압축된 RAM 캐시이며 스왑 앞의 계층이지 추가 스왑 장치가 아닙니다.\n"
 "저장된 데이터: {}\n"
 "RAM 사용량: {}\n"
 "절약된 용량: {}"
@@ -2074,9 +2046,7 @@ msgstr ""
 msgid ""
 "zswap is disabled; the remaining pool drains as pages are read back or "
 "written to swap."
-msgstr ""
-"zswap이 비활성화되었습니다. 페이지를 다시 읽거나 스왑에 기록하면서 남은 풀이 "
-"점차 비워집니다."
+msgstr "zswap이 비활성화되었습니다. 페이지를 다시 읽거나 스왑에 기록하면서 남은 풀이 점차 비워집니다."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:177
 msgid "zswap · Compressed cache"
@@ -2323,9 +2293,7 @@ msgstr "SMART 데이터를 가져오는 데 실패했습니다"
 msgid ""
 "There was a problem fetching SMART data. Try running from the command line "
 "to get more information."
-msgstr ""
-"SMART 데이터를 페칭하는 중 문제가 발생했습니다. 자세한 정보를 보려면 명령어에"
-"서 실행하십시오."
+msgstr "SMART 데이터를 페칭하는 중 문제가 발생했습니다. 자세한 정보를 보려면 명령어에서 실행하십시오."
 
 #: crates/mc-ui/src/smart.rs:322
 msgid "Failed To Eject"
@@ -2442,8 +2410,8 @@ msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
 msgstr ""
-"프로세스별 값은 사용자 소유 프로세스의 TCP 트래픽을 집계합니다. UDP(QUIC 등) "
-"및 다른 사용자의 프로세스는 확인할 수 없습니다."
+"프로세스별 값은 사용자 소유 프로세스의 TCP 트래픽을 집계합니다. UDP(QUIC 등) 및 다른 사용자의 프로세스는 확인할 수 "
+"없습니다."
 
 #. / Network column while the kernel's socket statistics cannot be read
 #: crates/mc-ui/src/win10/processes.rs:46
@@ -2451,20 +2419,18 @@ msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
 msgstr ""
-"프로세스별 네트워크 사용량을 확인할 수 없습니다. 커널 소켓 통계를 읽을 수 없"
-"습니다. 열의 합계는 모든 네트워크 인터페이스를 표시합니다."
+"프로세스별 네트워크 사용량을 확인할 수 없습니다. 커널 소켓 통계를 읽을 수 없습니다. 열의 합계는 모든 네트워크 인터페이스를 "
+"표시합니다."
 
 #: crates/mc-ui/src/win10/processes.rs:49
 msgid ""
 "Utilization is relative to the reported local link speed, not your Internet "
 "plan's speed."
-msgstr ""
-"사용률은 인터넷 요금제의 속도가 아닌 보고된 로컬 링크 속도를 기준으로 합니다."
+msgstr "사용률은 인터넷 요금제의 속도가 아닌 보고된 로컬 링크 속도를 기준으로 합니다."
 
 #: crates/mc-ui/src/win10/processes.rs:51
 msgid "Link utilization is unavailable: no usable link speed data."
-msgstr ""
-"링크 사용률을 확인할 수 없습니다. 사용할 수 있는 링크 속도 데이터가 없습니다."
+msgstr "링크 사용률을 확인할 수 없습니다. 사용할 수 있는 링크 속도 데이터가 없습니다."
 
 #: crates/mc-ui/src/win10/processes.rs:83
 msgid "Disk"
@@ -2512,13 +2478,14 @@ msgstr "프로세스, 성능 및 서비스 모니터링"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
-"작업 관리자;리소스 모니터;시스템 모니터;프로세서;프로세스;성능 모니"
-"터;CPU;GPU;디스크;디스크;메모리;네트워크;이용률;이용률;서비스;서비스;서비스 "
-"관리자;서비스 목록;시스템 서비스;사용자 서비스;systemd;systemctl"
+"작업 관리자;리소스 모니터;시스템 모니터;프로세서;프로세스;성능 "
+"모니터;CPU;GPU;디스크;디스크;메모리;네트워크;이용률;이용률;서비스;서비스;서비스 관리자;서비스 목록;시스템 서비스;사용자 "
+"서비스;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
 msgid ""
@@ -2528,11 +2495,9 @@ msgid ""
 "network, GPU, fans and batteries, a flat process list with owners and "
 "states, and systemd services you can start, stop and restart."
 msgstr ""
-"작업 관리자는 익숙한 탭 인터페이스에서 시스템의 프로세스, 성능, 세부 정보 및 "
-"서비스를 표시합니다. 프로세스별 CPU, 메모리, 디스크 및 네트워크 사용량을 히트"
-"맵 색상으로 표시하며 CPU, 메모리, 디스크, 네트워크, GPU, 팬, 배터리의 실시간 "
-"그래프와 소유자 및 상태가 포함된 평면 프로세스 목록을 제공합니다. 또한 "
-"systemd 서비스를 시작, 중지 및 다시 시작할 수 있습니다."
+"작업 관리자는 익숙한 탭 인터페이스에서 시스템의 프로세스, 성능, 세부 정보 및 서비스를 표시합니다. 프로세스별 CPU, 메모리, 디스크"
+" 및 네트워크 사용량을 히트맵 색상으로 표시하며 CPU, 메모리, 디스크, 네트워크, GPU, 팬, 배터리의 실시간 그래프와 소유자 및 "
+"상태가 포함된 평면 프로세스 목록을 제공합니다. 또한 systemd 서비스를 시작, 중지 및 다시 시작할 수 있습니다."
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:20
 msgid ""
@@ -2541,9 +2506,9 @@ msgid ""
 "Mission Center Developers (GPL-3.0-or-later). Its interface is written from "
 "scratch with egui."
 msgstr ""
-"작업 관리자는 Mission Center를 기반으로 하며 Mission Center Developers의 "
-"Mission Center 프로젝트에서 통계 백엔드(magpie)와 코드(GPL-3.0-or-later)를 사"
-"용합니다. 인터페이스는 egui를 사용하여 처음부터 작성되었습니다."
+"작업 관리자는 Mission Center를 기반으로 하며 Mission Center Developers의 Mission Center "
+"프로젝트에서 통계 백엔드(magpie)와 코드(GPL-3.0-or-later)를 사용합니다. 인터페이스는 egui를 사용하여 처음부터 "
+"작성되었습니다."
 
 #~ msgid "Fan"
 #~ msgstr "팬"
@@ -2562,8 +2527,7 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "수정됨 ({})\n"
 #~ "\n"
@@ -2583,13 +2547,11 @@ msgstr ""
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "가용량 ({})\n"
 #~ "\n"
-#~ "현재 사용하지 않아 운영체제, 드라이버, 또는 앱에서 더 많은 메모리가 필요"
-#~ "할 때 1순위로 할당할 메모리"
+#~ "현재 사용하지 않아 운영체제, 드라이버, 또는 앱에서 더 많은 메모리가 필요할 때 1순위로 할당할 메모리"
 
 #~ msgid "Swap used"
 #~ msgstr "사용 스왑"
