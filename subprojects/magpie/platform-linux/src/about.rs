@@ -129,6 +129,38 @@ macro_rules! get_simple_vers_output {
     };
 }
 
+fn is_hyprland(desktop: &str) -> bool {
+    desktop
+        .split(':')
+        .any(|name| name.eq_ignore_ascii_case("Hyprland"))
+}
+
+fn parse_hyprland_version(output: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(output).ok()?;
+    // Current Hyprland reports "version"; older releases expose a tag.
+    v.get("version")
+        .and_then(serde_json::Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| {
+            v.get("tag")
+                .and_then(serde_json::Value::as_str)
+                .filter(|value| !value.trim().is_empty())
+        })
+        .map(|value| value.trim().trim_start_matches('v').to_owned())
+        .filter(|value| !value.is_empty())
+}
+
+fn successful_command_version(
+    command: &[&str],
+    parse: impl FnOnce(&str) -> Option<String>,
+) -> Option<String> {
+    let output = Command::new(command[0]).args(&command[1..]).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse(&String::from_utf8_lossy(&output.stdout))
+}
+
 fn extract_de_info(info: &mut AboutDeInfo) {
     info.windowing_system = get_var("XDG_SESSION_TYPE");
     info.desktop_environment = get_var("XDG_CURRENT_DESKTOP");
@@ -144,6 +176,10 @@ fn extract_de_info(info: &mut AboutDeInfo) {
                 get_simple_vers_output!("gnome-shell", "GNOME")
             }
             "sway" => get_simple_vers_output!("sway", "sway"),
+            desktop if is_hyprland(desktop) => (
+                successful_command_version(&["hyprctl", "-j", "version"], parse_hyprland_version),
+                Some("Hyprland".into()),
+            ),
             "X-Cinnamon" | "CINNAMON" => get_simple_vers_output!("cinnamon", "Cinnamon"),
             "MATE" => get_simple_vers_output!("mate-about", "MATE"),
             "KDE" => get_simple_vers_output!("plasmashell", "KDE"),
@@ -305,6 +341,9 @@ fn extract_os_info(info: &mut AboutOsInfo) {
             "opensuse" => {
                 get_simple_vers_output!("zypper", "Zypper")
             }
+            "nixos" => {
+                get_simple_vers_output!("nix", "Nix")
+            }
             _ => {
                 log::error!(
                     "Unknown Package manager for OS: {}, please file an issue",
@@ -347,5 +386,42 @@ impl magpie_platform::about::AboutCache for AboutCache {
 
     fn about(&self) -> &About {
         &self.about
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recognizes_hyprland_desktop_tokens_without_substring_false_positives() {
+        assert!(is_hyprland("Hyprland"));
+        assert!(is_hyprland("hyprland"));
+        assert!(is_hyprland("Hyprland:wlroots"));
+        assert!(!is_hyprland("NotHyprland"));
+        assert!(!is_hyprland("sway"));
+    }
+
+    #[test]
+    fn parses_hyprland_machine_readable_versions() {
+        // Shape observed from hyprctl -j version in the NixOS 0.57.2 VM.
+        assert_eq!(
+            parse_hyprland_version(
+                r#"{"version":"0.57.2","tag":"v0.57.2","dirty":false,"flags":["nix"]}"#
+            )
+            .as_deref(),
+            Some("0.57.2")
+        );
+        assert_eq!(
+            parse_hyprland_version(r#"{"tag":"v0.53.3"}"#).as_deref(),
+            Some("0.53.3")
+        );
+        assert_eq!(
+            parse_hyprland_version(r#"{"version":"","tag":"v0.54.0"}"#).as_deref(),
+            Some("0.54.0")
+        );
+        assert!(parse_hyprland_version(r#"{"tag":"","flags":[]}"#).is_none());
+        assert!(parse_hyprland_version("Hyprland IPC didn't respond in time").is_none());
+        assert!(parse_hyprland_version(r#"{"version":123}"#).is_none());
     }
 }
