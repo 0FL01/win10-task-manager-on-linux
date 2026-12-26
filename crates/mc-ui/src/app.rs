@@ -2021,7 +2021,9 @@ mod tests {
         language_fixture(&root.join("de/LC_MESSAGES/taskmanager.mo"));
         LoadedLanguage::load(&root, LocaleChoice::English).activate();
         let mut app = readings_app(&ctx, false);
-        let _ = ctx.run_ui(RawInput::default(), |_| {});
+        ctx.run_ui(RawInput::default(), |_| {})
+            .textures_delta
+            .clear();
         let initial_font =
             ctx.fonts(|fonts| fonts.definitions().font_data["open-sans-regular"].clone());
         app.ingest_readings(Some(mc_magpie::synthetic_readings(0, 4)), false);
@@ -2063,7 +2065,9 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         }
         assert_eq!(app.config.language, "de");
-        let _ = ctx.run_ui(RawInput::default(), |_| {});
+        ctx.run_ui(RawInput::default(), |_| {})
+            .textures_delta
+            .clear();
         let final_font =
             ctx.fonts(|fonts| fonts.definitions().font_data["open-sans-regular"].clone());
         assert!(
@@ -2109,7 +2113,9 @@ mod tests {
         language_fixture(&root.join("de/LC_MESSAGES/taskmanager.mo"));
         LoadedLanguage::load(&root, LocaleChoice::English).activate();
         let mut app = readings_app(&ctx, false);
-        let _ = ctx.run_ui(RawInput::default(), |_| {});
+        ctx.run_ui(RawInput::default(), |_| {})
+            .textures_delta
+            .clear();
         let selected = app.perf.selected.clone();
         assert!(!app.have_readings());
         assert!(app.perf.devices.is_empty());
@@ -2170,7 +2176,9 @@ mod tests {
         language_fixture(&root.join("de/LC_MESSAGES/taskmanager.mo"));
         LoadedLanguage::load(&root, LocaleChoice::English).activate();
         let mut app = readings_app(&ctx, true);
-        let _ = ctx.run_ui(RawInput::default(), |_| {});
+        ctx.run_ui(RawInput::default(), |_| {})
+            .textures_delta
+            .clear();
 
         // Simulate a changed-font worker result with the same known font but
         // a different tweak. This creates a real egui queued font change and
@@ -2198,7 +2206,9 @@ mod tests {
         assert_eq!(app.config.language, "system");
         assert_eq!(i18n("Processes"), "Processes");
 
-        let _ = ctx.run_ui(RawInput::default(), |ui| app.poll_language(ui.ctx()));
+        ctx.run_ui(RawInput::default(), |ui| app.poll_language(ui.ctx()))
+            .textures_delta
+            .clear();
         assert!(app.language_stage.is_none());
         assert!(app.language_pending.is_none());
         assert_eq!(app.config.language, "de");
