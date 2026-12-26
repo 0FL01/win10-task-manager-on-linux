@@ -107,8 +107,8 @@ impl LocaleChoice {
     }
 }
 
-/// UI expressions borrow a single immutable catalog on the GUI thread. There
-/// is no shared lock, reference count bump, or IO for a string lookup.
+// UI expressions borrow a single immutable catalog on the GUI thread. There
+// is no shared lock, reference count bump, or IO for a string lookup.
 thread_local! {
     static CATALOG: RefCell<Option<Catalog>> = const { RefCell::new(None) };
 }
