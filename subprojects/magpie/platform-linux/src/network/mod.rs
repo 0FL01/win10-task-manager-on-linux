@@ -32,6 +32,7 @@ use network_manager::NetworkManagerProxy;
 mod device_name;
 mod interface_iter;
 mod ip;
+mod kernel;
 mod network_manager;
 mod network_wrapper;
 mod stats;
@@ -52,101 +53,62 @@ pub struct NetworkCache {
     connection_wrappers: HashMap<String, NetworkWrapper>,
     connections: HashMap<String, Connection>,
 
-    stats_cache: HashMap<String, TransferStats>,
     device_name_cache: HashMap<String, String>,
 }
 
 impl magpie_platform::network::NetworkCache for NetworkCache {
+    type Sampler = kernel::Sampler;
+
     fn new() -> Self
     where
         Self: Sized,
     {
-        let dbus_connection = match system_bus() {
-            Some(c) => c,
-            None => {
-                log::warn!(
-                    "Failed to connect to system bus, network information will not be available"
-                );
-                return Self::default();
-            }
-        };
-
-        let rt = async_runtime();
-
-        let proxy = match sync!(rt, NetworkManagerProxy::new(dbus_connection)) {
-            Ok(p) => Some(p),
-            Err(e) => {
-                log::warn!("Failed to connect to NetworkManager, network information will not be available: {e}");
-                return Self::default();
-            }
-        };
-
-        Self {
-            proxy,
-
-            connection_wrappers: Default::default(),
-            connections: Default::default(),
-
-            stats_cache: HashMap::new(),
-            device_name_cache: HashMap::new(),
-        }
+        Self::default()
     }
 
     fn refresh(&mut self) {
-        let proxy = match &self.proxy {
-            Some(p) => p,
-            None => return,
-        };
-
-        let system_bus = match system_bus() {
-            Some(c) => c,
-            None => {
-                log::warn!(
-                    "Failed to connect to system bus, network information will not be available"
-                );
-                return;
-            }
-        };
-
-        let mut prev_nets = std::mem::take(&mut self.connection_wrappers);
-
+        let bus = system_bus();
         let rt = async_runtime();
-
+        // NetworkManager is optional (e.g. systemd-networkd on NixOS). Do not
+        // activate it merely to read kernel interface counters.
+        let nm_available = bus.is_some_and(|bus| {
+            sync!(rt, zbus::fdo::DBusProxy::new(bus))
+                .ok()
+                .and_then(|dbus| {
+                    let name =
+                        zbus::names::BusName::try_from("org.freedesktop.NetworkManager").ok()?;
+                    sync!(rt, dbus.name_has_owner(name)).ok()
+                })
+                .unwrap_or(false)
+        });
+        if nm_available && self.proxy.is_none() {
+            self.proxy = bus.and_then(|bus| sync!(rt, NetworkManagerProxy::new(bus)).ok());
+        } else if !nm_available {
+            self.proxy = None;
+        }
+        let mut prev_nets = std::mem::take(&mut self.connection_wrappers);
+        let mut connections = HashMap::new();
         for if_name in InterfaceIter::new() {
-            // TODO: skip based on type now that detection by name is (mostly) deprecated
             if if_name.starts_with("lo") {
                 continue;
             }
-
-            let mut prev_network = match prev_nets.remove(&*if_name) {
-                Some(n) => n,
-                None => {
-                    let Some(nw) = NetworkWrapper::new(
-                        rt,
-                        proxy,
-                        system_bus,
-                        &if_name,
-                        &mut self.device_name_cache,
-                    ) else {
-                        continue;
-                    };
-
-                    nw
-                }
+            let wrapper = if nm_available {
+                self.proxy.as_ref().zip(bus).and_then(|(proxy, bus)| {
+                    prev_nets.remove(&*if_name).or_else(|| {
+                        NetworkWrapper::new(rt, proxy, bus, &if_name, &mut self.device_name_cache)
+                    })
+                })
+            } else {
+                None
             };
-
-            prev_network.refresh(rt, &mut self.stats_cache, system_bus);
-
-            self.connections
-                .insert(if_name.to_string(), prev_network.connection.clone());
-            self.connection_wrappers
-                .insert(if_name.into_owned(), prev_network);
+            if let (Some(mut wrapper), Some(bus)) = (wrapper, bus) {
+                wrapper.refresh(rt, bus);
+                connections.insert(if_name.to_string(), wrapper.connection.clone());
+                self.connection_wrappers
+                    .insert(if_name.into_owned(), wrapper);
+            }
         }
-
-        self.connections
-            .retain(|if_name, _| self.connection_wrappers.contains_key(if_name));
-        self.stats_cache
-            .retain(|if_name, _| self.connection_wrappers.contains_key(if_name));
+        self.connections = connections;
     }
 
     fn cached_entries(&self) -> &HashMap<String, Connection> {

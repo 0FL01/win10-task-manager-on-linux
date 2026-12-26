@@ -81,7 +81,7 @@ jobs:
       - name: Magpie backend tests
         run: >-
           cargo test --manifest-path subprojects/magpie/Cargo.toml
-          -p magpie-platform-linux -p magpie-types --locked --release
+          -p magpie-platform -p magpie-platform-linux -p magpie-types --locked --release
       - name: Opt-in diagnostic profile tests
         run: |
           cargo test --locked -p mc-magpie --features diagnostic-profile

@@ -304,7 +304,7 @@ where
     }
 
     pub fn connections(&self) -> HashMap<String, Connection> {
-        self.network.local_cache.lock().clone()
+        self.network.snapshot()
     }
 
     pub fn processes(&self) -> HashMap<u32, Process> {

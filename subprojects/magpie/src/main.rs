@@ -610,13 +610,14 @@ fn main() -> magpie_platform::Result<()> {
                     data_cache.refresh_apps_async();
                 });
                 s.spawn(|| data_cache.refresh_batteries());
-                s.spawn(|| data_cache.refresh_network());
                 s.spawn(|| data_cache.refresh_fans());
             });
 
             // Publish the small core sample first, then discover slower domains on existing
             // workers. Starting driver/fdinfo probes earlier competes with the initial /proc
             // scan and delays both its data and the GUI's first frame.
+            // Optional network metadata cannot delay the initial kernel or device inventory.
+            data_cache.refresh_network_async();
             data_cache.refresh_gpus_async();
             data_cache.refresh_services_async();
             data_cache.refresh_disks_async();

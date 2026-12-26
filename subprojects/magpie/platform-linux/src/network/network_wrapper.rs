@@ -19,7 +19,7 @@
  */
 use crate::network::device_name::device_name;
 use crate::network::network_manager::NetworkManagerProxy;
-use crate::network::{ip, stats, util, wireless, TransferStats};
+use crate::network::{ip, util, wireless};
 use crate::sync;
 use magpie_platform::network::{Connection, ConnectionKind, ConnectionState};
 use std::collections::HashMap;
@@ -105,19 +105,14 @@ impl NetworkWrapper {
     }
 
     // TODO: are all fields from constructor (type, hw_addr) actually static or should they be refreshed here
-    pub fn refresh(
-        &mut self,
-        rt: &Handle,
-        stats_cache: &mut HashMap<String, TransferStats>,
-        bus: &zbus::Connection,
-    ) {
+    pub fn refresh(&mut self, rt: &Handle, bus: &zbus::Connection) {
         (
             self.connection.wireless_connection,
             self.connection.max_speed_bytes_ps,
         ) = if self.connection.kind == ConnectionKind::Wireless as i32 {
             wireless::wireless_connection(&self.connection.id, rt, &self.device_proxy)
         } else {
-            (None, stats::max_speed(&self.connection.id))
+            (None, None)
         };
 
         self.connection.state = match sync!(rt, self.device_proxy.get_property::<u32>("State")) {
@@ -142,22 +137,6 @@ impl NetworkWrapper {
                 ConnectionState::Unknown
             }
         } as i32;
-
-        let (tx_bytes, rx_bytes) = stats::bytes_transfered(&self.connection.id);
-        (
-            self.connection.tx_total_bytes,
-            self.connection.rx_total_bytes,
-        ) = (tx_bytes.unwrap_or(0), rx_bytes.unwrap_or(0));
-
-        (
-            self.connection.tx_rate_bytes_ps,
-            self.connection.rx_rate_bytes_ps,
-        ) = stats::transfer_rates(
-            &self.connection.id,
-            stats_cache,
-            self.connection.tx_total_bytes,
-            self.connection.rx_total_bytes,
-        );
 
         self.connection.ipv4_address =
             ip::ipv4_address(&self.connection.id, rt, bus, &self.device_proxy);
