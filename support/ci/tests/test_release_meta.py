@@ -132,6 +132,40 @@ class ReleaseEligibilityTests(unittest.TestCase):
         self.git("commit", "--quiet", "-m", "flatpak runtime upgrade")
         self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
 
+    def test_nix_source_inputs_trigger_release_on_add_change_or_removal(self):
+        for path in ("flake.nix", "flake.lock", "packaging/nix/package.nix"):
+            with self.subTest(path=path):
+                target = self.root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                base = self.git("rev-parse", "HEAD")
+                target.write_text("original Nix input\n")
+                self.git("add", path)
+                self.git("commit", "--quiet", "-m", "add Nix input")
+                self.assertTrue(release_meta.release_inputs_changed(self.root, base, "HEAD"))
+                published = self.git("rev-parse", "HEAD")
+                target.write_text("changed Nix input\n")
+                self.git("add", path)
+                self.git("commit", "--quiet", "-m", "change Nix input")
+                self.assertTrue(release_meta.release_inputs_changed(self.root, published, "HEAD"))
+                target.write_text("original Nix input\n")
+                self.git("add", path)
+                self.git("commit", "--quiet", "-m", "revert Nix input")
+                self.assertFalse(release_meta.release_inputs_changed(self.root, published, "HEAD"))
+                target.unlink()
+                self.git("add", "-A", path)
+                self.git("commit", "--quiet", "-m", "remove Nix input")
+                self.assertTrue(release_meta.release_inputs_changed(self.root, published, "HEAD"))
+
+    def test_nix_ci_and_vm_test_only_changes_do_not_trigger_release(self):
+        for path in (".github/workflows/nix.yml", "packaging/nix/nixos-smoke.nix",
+                     "support/ci/verify-nix.sh"):
+            target = self.root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("test-only change\n")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "Nix tests only")
+        self.assertFalse(release_meta.release_inputs_changed(self.root, "refs/tags/v1.2.0", "HEAD"))
+
     def test_native_target_update_is_a_release_input(self):
         target = self.root / "support/ci/build-native.sh"
         target.parent.mkdir(parents=True)

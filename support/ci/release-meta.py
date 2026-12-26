@@ -80,6 +80,10 @@ def release_inputs_changed(root, base, head):
         or path in (
             b"support/ci/flatpak-runtime.version", b"support/ci/build-native.sh",
             b"support/ci/collect-release.py",
+            # Nix is consumed from source tags; changing the flake, its lock
+            # or package expression must publish an installable new tag even
+            # when the native Rust sources are unchanged.
+            b"flake.nix", b"flake.lock", b"packaging/nix/package.nix",
         )
         for path in paths
     )

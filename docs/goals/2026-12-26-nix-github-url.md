@@ -76,3 +76,17 @@ explicit mkdir address it without excluding unrelated sibling crates.
 The hosted CI must still verify the actual remote `github:` and explicit Git
 URLs on the exact committed revision, with the Nix sandbox enabled, prior to
 publication. The local run is not a physical GPU/Hyprland focus-loss test.
+
+## Release eligibility follow-up
+
+The first main workflow for `669b783` completed 10/10 jobs but deliberately
+skipped publishing: its release-input predicate ignored Nix packaging changes,
+so the latest tag still referred to the broken archive fetch. Reproduced
+`release_inputs_changed(v1.2.81, 669b783)` returning false, even though
+`flake.nix`, `flake.lock` and `packaging/nix/package.nix` changed. These three
+source distribution inputs now count for release eligibility; Nix CI/VM test
+changes alone still do not. New tests cover add/change/revert/remove of each
+input, and test-only changes. Before the predicate fix, all three positive
+subtests failed; afterwards the complete suite passes and the real tag-to-fix
+diff reports release needed. No tag is overwritten and no asset checks are
+bypassed.
