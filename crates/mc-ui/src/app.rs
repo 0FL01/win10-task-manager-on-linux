@@ -301,7 +301,7 @@ impl App {
         if self.language_pending.is_none() {
             return;
         }
-        let Some((id, result)) = self
+        let Some((id, result, ())) = self
             .language_loader
             .as_ref()
             .and_then(LocaleLoader::try_result)
@@ -1329,7 +1329,6 @@ impl App {
         };
         let pending = self.language_pending.map(|(_, choice)| choice);
         let selected = pending.unwrap_or_else(|| LocaleChoice::from_id(&self.config.language));
-        let query = search.trim().to_lowercase();
         let mut chosen = None;
         let mut close = false;
         let dialog = egui::Modal::new(egui::Id::new("taskmanager-language")).show(ctx, |ui| {
@@ -1340,6 +1339,7 @@ impl App {
                     .id(egui::Id::new("language-search"))
                     .hint_text(i18n("Search languages")),
             );
+            let query = search.trim().to_lowercase();
             ui.add_space(4.);
             egui::ScrollArea::vertical()
                 .id_salt("language-list")
@@ -1354,8 +1354,13 @@ impl App {
                         {
                             return;
                         }
+                        let label = if title == english || choice == LocaleChoice::System {
+                            title.to_owned()
+                        } else {
+                            format!("{title} ({english})")
+                        };
                         if ui
-                            .push_id(id, |ui| ui.selectable_label(selected == choice, title))
+                            .push_id(id, |ui| ui.selectable_label(selected == choice, label))
                             .inner
                             .clicked()
                         {
@@ -1384,6 +1389,7 @@ impl App {
         if let Some(choice) = chosen {
             if choice != selected || self.language_unavailable {
                 self.request_language(choice);
+                ctx.request_repaint_after(Duration::from_millis(1));
             }
         }
         if close || dialog.should_close() {

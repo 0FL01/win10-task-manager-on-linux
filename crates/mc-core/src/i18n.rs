@@ -129,7 +129,7 @@ fn untranslated_locale(name: &str) -> bool {
 /// Candidate locale names for the current environment, most specific first.
 /// LC_ALL/LC_MESSAGES/LANG=C or POSIX must suppress LANGUAGE.
 fn candidates(locale: Option<&str>, language: Option<&str>) -> Vec<String> {
-    let Some(locale) = locale.filter(|v| !untranslated_locale(v)) else {
+    let Some(locale) = locale.filter(|v| !matches!(*v, "C" | "POSIX")) else {
         return Vec::new();
     };
     let mut result = Vec::new();
@@ -138,8 +138,13 @@ fn candidates(locale: Option<&str>, language: Option<&str>) -> Vec<String> {
         .flat_map(|v| v.split(':'))
         .chain([locale])
     {
-        if untranslated_locale(name) {
+        if matches!(name, "C" | "POSIX") {
             break;
+        }
+        // C.UTF-8 is an encoding locale, not a catalog. Like the previous
+        // behavior it still permits an explicit LANGUAGE override.
+        if untranslated_locale(name) {
+            continue;
         }
         let (base, modifier) = match name.split_once('@') {
             Some((b, m)) => (b, Some(m)),
@@ -178,6 +183,7 @@ pub fn requested_languages() -> Vec<String> {
 pub struct LoadedLanguage {
     pub choice: LocaleChoice,
     catalog: Option<Catalog>,
+    resolved_id: String,
 }
 
 impl LoadedLanguage {
@@ -190,6 +196,7 @@ impl LoadedLanguage {
             LocaleChoice::Language(id) => vec![id.to_owned()],
         };
         let mut catalog = None;
+        let mut resolved_id = String::from("en");
         for id in languages {
             if id == "en" || id.starts_with("en_") {
                 break;
@@ -208,6 +215,7 @@ impl LoadedLanguage {
                 Ok(c) => {
                     log::debug!(target: "TaskManager::I18n", "Loaded {}", path.display());
                     catalog = Some(c);
+                    resolved_id = id;
                     break;
                 }
                 Err(e) => {
@@ -215,7 +223,17 @@ impl LoadedLanguage {
                 }
             }
         }
-        Self { choice, catalog }
+        Self {
+            choice,
+            catalog,
+            resolved_id,
+        }
+    }
+
+    /// The actual loaded catalog, or "en" for source-language fallback.
+    /// Used to prepare the appropriate font family, even in System mode.
+    pub fn resolved_id(&self) -> &str {
+        &self.resolved_id
     }
 
     pub fn unavailable(&self) -> bool {
@@ -234,25 +252,55 @@ pub fn init(locale_dir: &Path) {
 
 /// The worker retains at most one waiting request and one result. A previous
 /// load may complete after a new selection, but cannot publish stale state.
-#[derive(Default)]
-struct LoadState {
+struct LoadState<T> {
     generation: u64,
     request: Option<(u64, LocaleChoice)>,
-    result: Option<(u64, LoadedLanguage)>,
+    result: Option<(u64, LoadedLanguage, T)>,
     stopped: bool,
 }
 
-pub struct LocaleLoader {
-    shared: Arc<(Mutex<LoadState>, Condvar)>,
+impl<T> Default for LoadState<T> {
+    fn default() -> Self {
+        Self {
+            generation: 0,
+            request: None,
+            result: None,
+            stopped: false,
+        }
+    }
+}
+
+pub struct LocaleLoader<T = ()> {
+    shared: Arc<(Mutex<LoadState<T>>, Condvar)>,
 }
 
 impl LocaleLoader {
     pub fn new(dir: PathBuf, wake: Arc<dyn Fn() + Send + Sync>) -> std::io::Result<Self> {
-        Self::spawn(move |choice| LoadedLanguage::load(&dir, choice), wake)
+        Self::new_with(dir, wake, |_| ())
+    }
+}
+
+impl<T: Send + 'static> LocaleLoader<T> {
+    /// Extra immutable presentation resources (such as locale-specific font
+    /// definitions) are prepared alongside the catalog, on the same worker.
+    /// They share the request generation and cannot be applied independently.
+    pub fn new_with(
+        dir: PathBuf,
+        wake: Arc<dyn Fn() + Send + Sync>,
+        prepare: impl Fn(&LoadedLanguage) -> T + Send + 'static,
+    ) -> std::io::Result<Self> {
+        Self::spawn(
+            move |choice| {
+                let language = LoadedLanguage::load(&dir, choice);
+                let extra = prepare(&language);
+                (language, extra)
+            },
+            wake,
+        )
     }
 
     fn spawn(
-        load: impl Fn(LocaleChoice) -> LoadedLanguage + Send + 'static,
+        load: impl Fn(LocaleChoice) -> (LoadedLanguage, T) + Send + 'static,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> std::io::Result<Self> {
         let shared = Arc::new((Mutex::new(LoadState::default()), Condvar::new()));
@@ -271,13 +319,13 @@ impl LocaleLoader {
                         }
                         state.request.take().unwrap()
                     };
-                    let result = load(choice);
+                    let (result, extra) = load(choice);
                     let mut state = worker.0.lock().unwrap();
                     if state.stopped {
                         return;
                     }
                     if state.generation == id {
-                        state.result = Some((id, result));
+                        state.result = Some((id, result, extra));
                         drop(state);
                         wake();
                     }
@@ -297,12 +345,12 @@ impl LocaleLoader {
         id
     }
 
-    pub fn try_result(&self) -> Option<(u64, LoadedLanguage)> {
+    pub fn try_result(&self) -> Option<(u64, LoadedLanguage, T)> {
         self.shared.0.try_lock().ok()?.result.take()
     }
 }
 
-impl Drop for LocaleLoader {
+impl<T> Drop for LocaleLoader<T> {
     fn drop(&mut self) {
         let mut state = self.shared.0.lock().unwrap();
         state.stopped = true;
@@ -416,7 +464,7 @@ mod tests {
     #[test]
     fn precedence_and_regional_fallbacks() {
         assert!(candidates(Some("C"), Some("ru:de")).is_empty());
-        assert!(candidates(Some("C.UTF-8"), Some("ru:de")).is_empty());
+        assert_eq!(candidates(Some("C.UTF-8"), Some("ru:de")), ["ru", "de"]);
         assert!(candidates(Some("POSIX"), Some("ru")).is_empty());
         assert!(candidates(None, Some("de")).is_empty());
         assert_eq!(
@@ -468,10 +516,14 @@ mod tests {
                     entered_tx.send(()).unwrap();
                     resume_rx.recv_timeout(Duration::from_secs(3)).unwrap();
                 }
-                LoadedLanguage {
-                    choice,
-                    catalog: None,
-                }
+                (
+                    LoadedLanguage {
+                        choice,
+                        catalog: None,
+                        resolved_id: "en".into(),
+                    },
+                    choice.id(),
+                )
             },
             Arc::new(move || {
                 let _ = wake_tx.try_send(());
@@ -485,7 +537,8 @@ mod tests {
         assert!(loader.try_result().is_none());
         resume_tx.send(()).unwrap();
         wake_rx.recv_timeout(Duration::from_secs(3)).unwrap();
-        let (id, result) = loader.try_result().expect("latest result");
+        let (id, result, extra) = loader.try_result().expect("latest result");
+        assert_eq!(extra, "en");
         assert_eq!((id, result.choice), (b, LocaleChoice::English));
         assert!(loader.try_result().is_none());
     }
