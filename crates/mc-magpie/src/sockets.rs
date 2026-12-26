@@ -29,7 +29,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use magpie_types::processes::Process;
 
@@ -293,8 +293,10 @@ impl FdCache {
 pub struct SocketTraffic {
     last: HashMap<u64, (u64, u64)>,
     owners: HashMap<u64, u32>,
-    /// Sockets whose owner was not found (other users' or exited processes); not searched again
-    unowned: HashSet<u64>,
+    /// Bound retries for sockets whose owner was not found. The process map can
+    /// be stale at startup (or a PID can appear between the two collectors), so
+    /// a failed attribution is not a permanent negative.
+    unowned: HashMap<u64, Instant>,
     fd_cache: FdCache,
     last_time: Option<Instant>,
     uid: Option<u32>,
@@ -355,7 +357,9 @@ impl SocketTraffic {
         self.last = current;
         self.owners
             .retain(|inode, pid| self.last.contains_key(inode) && processes.contains_key(pid));
-        self.unowned.retain(|inode| self.last.contains_key(inode));
+        self.unowned.retain(|inode, since| {
+            self.last.contains_key(inode) && now.duration_since(*since) < Duration::from_secs(2)
+        });
 
         let Some(elapsed) = elapsed.filter(|e| *e > 0.) else {
             return true;
@@ -364,7 +368,7 @@ impl SocketTraffic {
         let unknown: HashSet<u64> = deltas
             .iter()
             .map(|(inode, _)| *inode)
-            .filter(|inode| !self.owners.contains_key(inode) && !self.unowned.contains(inode))
+            .filter(|inode| !self.owners.contains_key(inode) && !self.unowned.contains_key(inode))
             .collect();
         if !unknown.is_empty() {
             let mut profile = crate::profile::Span::new(crate::profile::Phase::SocketOwners);
@@ -382,7 +386,8 @@ impl SocketTraffic {
             self.unowned.extend(
                 unknown
                     .into_iter()
-                    .filter(|inode| !self.owners.contains_key(inode)),
+                    .filter(|inode| !self.owners.contains_key(inode))
+                    .map(|inode| (inode, now)),
             );
         }
 
@@ -492,6 +497,43 @@ mod tests {
         assert!(traffic.sample(&mut processes));
         let rate = processes[&pid].usage_stats.network_usage;
         assert!(rate > 0., "loopback traffic not attributed: {rate}");
+    }
+
+    #[test]
+    fn retries_tcp_owner_after_process_inventory_arrives() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        let mut traffic = SocketTraffic::default();
+        let mut processes = HashMap::new();
+        if !traffic.sample(&mut processes) {
+            return;
+        }
+        client.write_all(&[1; 8192]).unwrap();
+        server.read_exact(&mut [0; 8192]).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(traffic.sample(&mut processes));
+        assert!(
+            !traffic.unowned.is_empty(),
+            "the absent process is the negative control"
+        );
+        let expired = Instant::now() - Duration::from_secs(3);
+        for since in traffic.unowned.values_mut() {
+            *since = expired;
+        }
+        let pid = std::process::id();
+        processes.insert(
+            pid,
+            Process {
+                pid,
+                ..Default::default()
+            },
+        );
+        client.write_all(&[1; 8192]).unwrap();
+        server.read_exact(&mut [0; 8192]).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(traffic.sample(&mut processes));
+        assert!(processes[&pid].usage_stats.network_usage > 0.);
     }
 
     #[test]

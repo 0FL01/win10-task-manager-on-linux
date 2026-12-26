@@ -73,10 +73,14 @@ where
 {
     pub fn new() -> Self {
         let _profile = Span::new(Phase::Init(Domain::Memory));
+        let memory = MC::new();
+        // Static DIMM inventory is already available in MC::new(). Publish it
+        // before any request can race the first asynchronous refresh.
+        let devices = memory.devices().to_vec();
         Self {
-            memory: Mutex::new(MC::new()),
+            memory: Mutex::new(memory),
             local_cache: Mutex::new(Memory::default()),
-            local_device_cache: Mutex::new(Vec::new()),
+            local_device_cache: Mutex::new(devices),
             refreshing: AtomicBool::new(false),
         }
     }
@@ -111,5 +115,39 @@ where
                 start.elapsed()
             );
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct StaticMemory {
+        info: Memory,
+        devices: Vec<MemoryDevice>,
+    }
+    impl MemoryCache for StaticMemory {
+        fn new() -> Self {
+            Self {
+                info: Memory::default(),
+                devices: vec![MemoryDevice {
+                    size: 2 << 30,
+                    ..Default::default()
+                }],
+            }
+        }
+        fn refresh(&mut self) {}
+        fn memory(&self) -> &Memory {
+            &self.info
+        }
+        fn devices(&self) -> &[MemoryDevice] {
+            &self.devices
+        }
+    }
+
+    #[test]
+    fn initial_dimm_inventory_does_not_wait_for_async_refresh() {
+        let handler = MemoryHandler::<StaticMemory>::new();
+        assert_eq!(handler.local_device_cache.lock()[0].size, 2 << 30);
     }
 }

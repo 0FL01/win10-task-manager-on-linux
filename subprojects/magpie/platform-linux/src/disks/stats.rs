@@ -152,6 +152,11 @@ impl Stats {
         }
     }
 
+    pub(super) fn initialize_totals(&self, disk: &mut Disk) {
+        disk.rx_bytes_total = self.sectors_read.saturating_mul(512);
+        disk.tx_bytes_total = self.sectors_written.saturating_mul(512);
+    }
+
     pub fn update(&mut self, other: &Stats, disk: &mut Disk) {
         let elapsed = other.read_time.elapsed().as_secs_f32();
 

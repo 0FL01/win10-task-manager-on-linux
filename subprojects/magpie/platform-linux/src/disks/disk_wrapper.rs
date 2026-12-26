@@ -39,7 +39,7 @@ use magpie_platform::disks::{Disk, PartitionInfo};
 
 use crate::disks::stats::Stats;
 use crate::disks::util;
-use crate::util::{read_i64, read_u64, stream_has_contents};
+use crate::util::{read_i64, stream_has_contents};
 
 #[macro_export]
 macro_rules! poll_wrapper {
@@ -822,24 +822,9 @@ impl DiskWrapper {
             return Some(cap);
         }
 
-        //backup method
-
-        let disk_id = &self.disk_id;
-        let mut size_file = ArrayString::<256>::new();
-        if let Err(e) = write!(&mut size_file, "/sys/block/{disk_id}/size") {
-            log::warn!("Failed to format disk size file: {e:?}");
-            return None;
-        }
-
-        read_u64(size_file.as_str(), "disk size").and_then(
-            |cap| {
-                if cap == 0 {
-                    None
-                } else {
-                    Some(cap)
-                }
-            },
-        )
+        // Linux reports /sys/block/*/size in 512-byte sectors even when the
+        // logical block size differs. UDisks size is already bytes.
+        super::kernel::size(&Path::new("/sys/block").join(&self.disk_id).join("size"))
     }
 
     async fn get_ejectable(&mut self) -> bool {

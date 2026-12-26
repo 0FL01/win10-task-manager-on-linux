@@ -31,6 +31,7 @@ use crate::{async_runtime, sync, system_bus};
 pub use manager::DisksManager;
 
 mod disk_wrapper;
+mod kernel;
 mod manager;
 mod smart_data;
 mod stats;
@@ -53,6 +54,7 @@ pub struct DisksCache {
 
     disks: Vec<Disk>,
     disk_wrappers: HashMap<String, DiskWrapper>,
+    kernel_stats: HashMap<String, stats::Stats>,
 }
 
 impl magpie_platform::disks::DisksCache for DisksCache {
@@ -69,6 +71,7 @@ impl magpie_platform::disks::DisksCache for DisksCache {
                     udisks2: None,
                     disks: Default::default(),
                     disk_wrappers: HashMap::new(),
+                    kernel_stats: HashMap::new(),
                 };
             }
         };
@@ -87,12 +90,37 @@ impl magpie_platform::disks::DisksCache for DisksCache {
             udisks2,
             disks: Default::default(),
             disk_wrappers: HashMap::new(),
+            kernel_stats: HashMap::new(),
         }
     }
 
     fn refresh(&mut self) {
-        let udisks2 = self.udisks2.as_ref();
         let rt = async_runtime();
+        // Constructing a D-Bus proxy alone does not establish that the service
+        // is installed. Preserve automatic activation on normal desktops but
+        // avoid phantom UDisks objects on minimal systems.
+        let provider_available = system_bus().is_some_and(|bus| {
+            sync!(rt, zbus::fdo::DBusProxy::new(bus))
+                .ok()
+                .is_some_and(|dbus| {
+                    let owned = zbus::names::BusName::try_from("org.freedesktop.UDisks2")
+                        .ok()
+                        .and_then(|name| sync!(rt, dbus.name_has_owner(name)).ok())
+                        .unwrap_or(false);
+                    owned
+                        || sync!(rt, dbus.list_activatable_names())
+                            .ok()
+                            .is_some_and(|names| {
+                                names
+                                    .iter()
+                                    .any(|name| name.as_str() == "org.freedesktop.UDisks2")
+                            })
+                })
+        });
+        if !provider_available {
+            self.disk_wrappers.clear();
+        }
+        let udisks2 = self.udisks2.as_ref().filter(|_| provider_available);
 
         let dir = match std::fs::read_dir("/sys/block") {
             Ok(dir) => dir,
@@ -120,6 +148,7 @@ impl magpie_platform::disks::DisksCache for DisksCache {
         });
 
         let mut new_wrappers: HashMap<_, _> = Default::default();
+        let mut fallback = Vec::new();
 
         'outer: for entry in dir.filter_map(Result::ok) {
             let file_name = entry.file_name();
@@ -145,6 +174,11 @@ impl magpie_platform::disks::DisksCache for DisksCache {
                     {
                         sync!(rt, DiskWrapper::new(disk_id, udisks2, object))
                     } else {
+                        if let Some(disk) =
+                            kernel::disk(disk_id, &mut self.kernel_stats, fs_list.as_ref())
+                        {
+                            fallback.push(disk);
+                        }
                         continue;
                     }
                 }
@@ -156,6 +190,17 @@ impl magpie_platform::disks::DisksCache for DisksCache {
 
             if let Some(fs_list) = fs_list.as_ref() {
                 disk_wrapper.update_partitions(fs_list);
+                // A filesystem can occupy a whole block device with no
+                // partition table. Keep its mount data even with UDisks2.
+                let root = std::path::Path::new("/sys/block").join(disk_id);
+                if disk_wrapper.partition_groups.is_empty()
+                    || fs_list.contains_key(&format!("/dev/{disk_id}"))
+                {
+                    if disk_wrapper.partition_groups.is_empty() {
+                        disk_wrapper.disk.formatted_bytes = None;
+                    }
+                    kernel::update_mounts(&mut disk_wrapper.disk, &root, fs_list);
+                }
             }
 
             new_wrappers.insert(disk_id.to_string(), disk_wrapper);
@@ -163,10 +208,13 @@ impl magpie_platform::disks::DisksCache for DisksCache {
 
         self.disk_wrappers = new_wrappers;
 
+        self.kernel_stats
+            .retain(|id, _| fallback.iter().any(|disk| &disk.id == id));
         self.disks = self
             .disk_wrappers
             .values()
             .map(|v| v.disk.clone())
+            .chain(fallback)
             .collect();
     }
 
