@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use egui::{Align, Context, Key, KeyboardShortcut, Layout, Modifiers, RichText, Ui};
 use mc_core::config::{Config, ConfigWriter};
 use mc_core::i18n::n_;
-use mc_core::i18n::{LANGUAGES, LocaleChoice, LocaleLoader, StatusText, i18n};
+use mc_core::i18n::{LANGUAGES, LoadedLanguage, LocaleChoice, LocaleLoader, StatusText, i18n};
 use mc_magpie::profile::{self, Counter, Phase, Span};
 use mc_magpie::{
     Event, HardwareOperation, HardwareStatus, INTERVAL_STEP, Icon, MagpieClient, Readings, Request,
@@ -106,6 +106,18 @@ impl PerfStats {
     }
 }
 
+/// Font definitions and immutable catalog are prepared for the same worker token.
+type LocaleResources = (crate::win10::fonts::Fonts, egui::FontDefinitions);
+
+struct StagedLanguage {
+    id: u64,
+    catalog: LoadedLanguage,
+    fonts: crate::win10::fonts::Fonts,
+    // FontDefinitions are installed at the start of the next actual egui pass.
+    // The Arc identity survives egui's clones of FontDefinitions.
+    witness: Arc<egui::FontData>,
+}
+
 pub struct App {
     config: Config,
     saved_config: Config,
@@ -150,7 +162,10 @@ pub struct App {
     saved_expanded_version: u64,
     /// Text of the open "Create new task" dialog
     run_task: Option<String>,
-    language_loader: Option<LocaleLoader>,
+    language_loader: Option<LocaleLoader<LocaleResources>>,
+    language_fonts: crate::win10::fonts::Fonts,
+    language_stage: Option<StagedLanguage>,
+    language_font_missing: bool,
     language_search: Option<String>,
     language_pending: Option<(u64, LocaleChoice)>,
     language_unavailable: bool,
@@ -170,6 +185,16 @@ pub struct App {
 
 impl App {
     pub fn new(ctx: &Context, options: AppOptions) -> Self {
+        let definitions = options.fonts.definitions();
+        Self::new_with_fonts(ctx, options, definitions)
+    }
+
+    /// The native entry point supplies definitions prepared before the GUI event loop.
+    pub fn new_with_fonts(
+        ctx: &Context,
+        options: AppOptions,
+        definitions: egui::FontDefinitions,
+    ) -> Self {
         let mut config = options
             .initial_config
             .or_else(|| options.config_path.as_deref().and_then(Config::load))
@@ -206,7 +231,7 @@ impl App {
             None
         };
 
-        ctx.set_fonts(options.fonts.definitions());
+        ctx.set_fonts(definitions);
         crate::win10::style::install(ctx);
 
         let perf = PerformancePage::new(&config);
@@ -267,6 +292,9 @@ impl App {
             startup_completion_pending,
             run_task: None,
             language_loader: None,
+            language_fonts: options.fonts,
+            language_stage: None,
+            language_font_missing: false,
             language_search: None,
             language_pending: None,
             language_unavailable: false,
@@ -280,28 +308,63 @@ impl App {
         }
     }
 
-    pub fn enable_language_selection(&mut self, ctx: &Context, dir: PathBuf, unavailable: bool) {
+    pub fn enable_language_selection(
+        &mut self,
+        ctx: &Context,
+        dir: PathBuf,
+        unavailable: bool,
+        resolved_locale: &str,
+    ) {
         let waker = ctx.clone();
         let wake = Arc::new(move || waker.request_repaint_after(Duration::from_millis(1)));
-        match LocaleLoader::new(dir, wake) {
+        let base_fonts = self.language_fonts.clone();
+        match LocaleLoader::new_with(dir, wake, move |catalog| {
+            let fonts = base_fonts.for_locale(catalog.resolved_id());
+            let definitions = fonts.definitions();
+            (fonts, definitions)
+        }) {
             Ok(loader) => self.language_loader = Some(loader),
             Err(error) => log::warn!("Could not start language loader: {error}"),
         }
         self.language_unavailable = unavailable;
+        self.language_font_missing = !self.language_fonts.has_locale_font(resolved_locale);
     }
 
     fn request_language(&mut self, choice: LocaleChoice) {
+        // An accepted catalog may be waiting one real visual pass for the
+        // new script fonts. Do not schedule a competing installation while
+        // that already-accepted pair is being installed.
+        if self.language_stage.is_some() {
+            return;
+        }
         if let Some(loader) = &self.language_loader {
             let id = loader.request(choice);
             self.language_pending = Some((id, choice));
         }
     }
 
-    fn poll_language(&mut self) {
+    fn poll_language(&mut self, ctx: &Context) {
+        if let Some(stage) = &self.language_stage {
+            // set_fonts queues definitions; they are not current until the
+            // next actual egui pass, and a hidden logic-only tick is not a
+            // pass. An Arc witness of the new font definitions distinguishes
+            // these cases without scanning font bytes or repaint polling.
+            let installed = ctx.fonts(|view| {
+                view.definitions()
+                    .font_data
+                    .get("open-sans-regular")
+                    .is_some_and(|font| Arc::ptr_eq(font, &stage.witness))
+            });
+            if installed {
+                let staged = self.language_stage.take().unwrap();
+                self.finish_language(staged.id, staged.catalog, staged.fonts);
+            }
+            return;
+        }
         if self.language_pending.is_none() {
             return;
         }
-        let Some((id, result, ())) = self
+        let Some((id, result, (fonts, definitions))) = self
             .language_loader
             .as_ref()
             .and_then(LocaleLoader::try_result)
@@ -311,9 +374,60 @@ impl App {
         if self.language_pending != Some((id, result.choice)) {
             return;
         }
+        // No font upload/reflow for EN -> FR/DE etc, or two languages sharing
+        // exactly the same discovered fallback face.
+        if self.language_fonts.same_script(&fonts) {
+            self.finish_language(id, result, fonts);
+            return;
+        }
+        // FontData equality may also hold for two distinct file paths with
+        // identical bytes. In that case egui would ignore set_fonts; accept
+        // the already-installed definitions instead of waiting forever.
+        let already_installed = ctx.fonts(|view| {
+            let previous = view.definitions().font_data.get("locale-sans");
+            let next = definitions.font_data.get("locale-sans");
+            match (previous, next) {
+                (Some(a), Some(b)) => {
+                    Arc::ptr_eq(a, b)
+                        || (a.index == b.index
+                            && a.tweak == b.tweak
+                            && a.font.as_ref() == b.font.as_ref())
+                }
+                (None, None) => true,
+                _ => false,
+            }
+        });
+        if already_installed {
+            self.finish_language(id, result, fonts);
+            return;
+        }
+        let witness = definitions.font_data["open-sans-regular"].clone();
+        ctx.set_fonts(definitions);
+        self.language_stage = Some(StagedLanguage {
+            id,
+            catalog: result,
+            fonts,
+            witness,
+        });
+        // Exactly one event-triggered wake, to allow egui to apply its queued
+        // definitions on a visual frame. No timer or loop while hidden.
+        ctx.request_repaint_after(Duration::from_millis(1));
+    }
+
+    fn finish_language(
+        &mut self,
+        id: u64,
+        result: LoadedLanguage,
+        fonts: crate::win10::fonts::Fonts,
+    ) {
+        if self.language_pending != Some((id, result.choice)) {
+            return;
+        }
         self.language_pending = None;
         self.config.language = result.choice.id().into();
         self.language_unavailable = result.unavailable();
+        self.language_font_missing = !fonts.has_locale_font(result.resolved_id());
+        self.language_fonts = fonts;
         result.activate();
         self.relocalize();
     }
@@ -584,7 +698,7 @@ impl App {
             mc_core::config::Theme::System => egui::ThemePreference::System,
         });
         let _profile = Span::new(Phase::Logic);
-        self.poll_language();
+        self.poll_language(ctx);
         let epoch = self.magpie.hardware_epoch();
         if epoch > self.hardware_state.epoch {
             self.clear_hardware();
@@ -912,7 +1026,10 @@ impl App {
                             .char_limit(256)
                             .desired_width(metrics::TABLE_FILTER_W),
                     );
-                    close = ui.button(i18n("Close")).clicked();
+                    if self.language_font_missing && pending.is_none() {
+                ui.label(i18n("A font for the selected language was not found. Some characters may be missing."));
+            }
+            close = ui.button(i18n("Close")).clicked();
                 });
             },
         );
@@ -1338,6 +1455,7 @@ impl App {
         let Some(search) = &mut self.language_search else {
             return;
         };
+        let installing_fonts = self.language_stage.is_some();
         let pending = self.language_pending.map(|(_, choice)| choice);
         let selected = pending.unwrap_or_else(|| LocaleChoice::from_id(&self.config.language));
         let mut chosen = None;
@@ -1371,7 +1489,12 @@ impl App {
                             format!("{title} ({english})")
                         };
                         if ui
-                            .push_id(id, |ui| ui.selectable_label(selected == choice, label))
+                            .push_id(id, |ui| {
+                                ui.add_enabled_ui(!installing_fonts, |ui| {
+                                    ui.selectable_label(selected == choice, label)
+                                })
+                                .inner
+                            })
                             .inner
                             .clicked()
                         {
@@ -1768,6 +1891,9 @@ mod tests {
         language_fixture(&root.join("de/LC_MESSAGES/taskmanager.mo"));
         LoadedLanguage::load(&root, LocaleChoice::English).activate();
         let mut app = readings_app(&ctx, false);
+        let _ = ctx.run_ui(RawInput::default(), |_| {});
+        let initial_font =
+            ctx.fonts(|fonts| fonts.definitions().font_data["open-sans-regular"].clone());
         app.ingest_readings(Some(mc_magpie::synthetic_readings(0, 4)), false);
         app.ingest_readings(Some(mc_magpie::synthetic_readings(1, 4)), false);
         app.config.app_update_paused = true;
@@ -1818,15 +1944,22 @@ mod tests {
         );
         assert_eq!(cached.smart_data.capacity(), 0);
 
-        app.enable_language_selection(&ctx, root.clone(), false);
+        app.enable_language_selection(&ctx, root.clone(), false, "en");
         app.request_language(LocaleChoice::Language("de"));
         assert_eq!(app.config.language, "system"); // not committed until the actual load
         let deadline = Instant::now() + Duration::from_secs(3);
         while app.language_pending.is_some() && Instant::now() < deadline {
-            app.poll_language();
+            app.poll_language(&ctx);
             std::thread::sleep(Duration::from_millis(1));
         }
         assert_eq!(app.config.language, "de");
+        let _ = ctx.run_ui(RawInput::default(), |_| {});
+        let final_font =
+            ctx.fonts(|fonts| fonts.definitions().font_data["open-sans-regular"].clone());
+        assert!(
+            Arc::ptr_eq(&initial_font, &final_font),
+            "same-script switch must not reload the atlas"
+        );
         let index = app.perf.device_index("memory").unwrap();
         assert_eq!(app.perf.devices[index].summary().heading, "Arbeitsspeicher");
         assert_eq!(app.apps.tree().nodes[0].name, "Anwendungen");
@@ -1847,12 +1980,59 @@ mod tests {
         app.request_language(LocaleChoice::English);
         let deadline = Instant::now() + Duration::from_secs(3);
         while app.language_pending.is_some() && Instant::now() < deadline {
-            app.poll_language();
+            app.poll_language(&ctx);
             std::thread::sleep(Duration::from_millis(1));
         }
         assert_eq!(app.config.language, "en");
         assert_eq!(app.apps.tree().nodes[0].name, "Apps");
         assert_eq!(graph_data(&app), history);
+        LoadedLanguage::load(&root, LocaleChoice::English).activate();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn staged_catalog_waits_for_real_font_pass_not_hidden_logic() {
+        let ctx = Context::default();
+        let root = std::env::temp_dir().join(format!("tm-i18n-staged-font-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        language_fixture(&root.join("de/LC_MESSAGES/taskmanager.mo"));
+        LoadedLanguage::load(&root, LocaleChoice::English).activate();
+        let mut app = readings_app(&ctx, true);
+        let _ = ctx.run_ui(RawInput::default(), |_| {});
+
+        // Simulate a changed-font worker result with the same known font but
+        // a different tweak. This creates a real egui queued font change and
+        // needs no host CJK fonts to test the presentation transaction.
+        let mut definitions = app.language_fonts.definitions();
+        Arc::make_mut(definitions.font_data.get_mut("open-sans-regular").unwrap())
+            .tweak
+            .scale = 1.1;
+        let witness = definitions.font_data["open-sans-regular"].clone();
+        assert!(!ctx.fonts(|fonts| Arc::ptr_eq(
+            &fonts.definitions().font_data["open-sans-regular"],
+            &witness
+        )));
+        ctx.set_fonts(definitions);
+        let choice = LocaleChoice::Language("de");
+        app.language_pending = Some((1, choice));
+        app.language_stage = Some(StagedLanguage {
+            id: 1,
+            catalog: LoadedLanguage::load(&root, choice),
+            fonts: app.language_fonts.clone(),
+            witness,
+        });
+        let _ = ctx.run_logic(&RawInput::default(), |ctx| app.poll_language(ctx));
+        assert!(app.language_stage.is_some());
+        assert_eq!(app.config.language, "system");
+        assert_eq!(i18n("Processes"), "Processes");
+
+        let _ = ctx.run_ui(RawInput::default(), |ui| app.poll_language(ui.ctx()));
+        assert!(app.language_stage.is_none());
+        assert!(app.language_pending.is_none());
+        assert_eq!(app.config.language, "de");
+        assert_eq!(i18n("Processes"), "Prozesse");
+        assert!(app.config.app_update_paused);
+        assert_eq!(app.stats.readings_applied, 0);
         LoadedLanguage::load(&root, LocaleChoice::English).activate();
         std::fs::remove_dir_all(root).unwrap();
     }

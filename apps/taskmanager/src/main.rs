@@ -375,6 +375,7 @@ fn main() -> eframe::Result {
         mc_core::i18n::LocaleChoice::from_id(&loaded.language),
     );
     let language_unavailable = language.unavailable();
+    let resolved_locale = language.resolved_id().to_owned();
     let mut initial = loaded.clone();
     // Same one-time migration as `App::new` (which also persists it): old 600×400 windows open
     // at the reference size
@@ -434,7 +435,8 @@ fn main() -> eframe::Result {
         None => {}
     }
 
-    let fonts = mc_ui::win10::fonts::Fonts::discover();
+    let fonts = mc_ui::win10::fonts::Fonts::discover().for_locale(&resolved_locale);
+    let font_definitions = fonts.definitions();
     let perf_overlay = args.perf_overlay;
     let stats_file = args.stats_file.clone();
     let quit_at = args
@@ -477,7 +479,7 @@ fn main() -> eframe::Result {
                 (always_on_top_mode, None)
             };
             language.activate();
-            let mut app = App::new(
+            let mut app = App::new_with_fonts(
                 &cc.egui_ctx,
                 AppOptions {
                     source,
@@ -487,8 +489,14 @@ fn main() -> eframe::Result {
                     initial_config: Some(loaded),
                     always_on_top_mode,
                 },
+                font_definitions,
             );
-            app.enable_language_selection(&cc.egui_ctx, language_dir, language_unavailable);
+            app.enable_language_selection(
+                &cc.egui_ctx,
+                language_dir,
+                language_unavailable,
+                &resolved_locale,
+            );
             #[cfg(target_os = "linux")]
             let shortcuts = instance.as_mut().map(|instance| {
                 instance.attach(cc.egui_ctx.clone());
