@@ -2,6 +2,7 @@
 , stdenv
 , rustPlatform
 , src
+, appRummageSrc
 , revision
 , fetchurl
 , pkg-config
@@ -69,6 +70,13 @@ let
     # Resolve udevadm from this package's dependencies on NixOS and other
     # hosts, without globally replacing the user's runtime PATH.
     postPatch = ''
+      # Cargo's path dependency must exist before its offline build starts.
+      # The root flake source intentionally excludes the Git submodule.
+      test -s "${appRummageSrc}/Cargo.toml"
+      test ! -e platform-linux/crates/app-rummage
+      mkdir -p platform-linux/crates
+      cp -R "${appRummageSrc}" platform-linux/crates/app-rummage
+      test -s platform-linux/crates/app-rummage/Cargo.toml
       substituteInPlace platform-linux/src/memory.rs \
         --replace-fail 'Command::new("udevadm")' 'Command::new("${lib.getExe' systemdMinimal "udevadm"}")'
     '';
@@ -155,7 +163,7 @@ rustPlatform.buildRustPackage (common // {
     test -s "$out/share/missioncenter/hw.db"
     runHook postInstallCheck
   '';
-  passthru = { inherit magpie nvtopArchive; };
+  passthru = { inherit magpie nvtopArchive appRummageSrc; };
   meta = {
     description = "Native Linux task manager with Windows-style tabs and Magpie telemetry";
     homepage = "https://github.com/0FL01/win10-task-manager-on-linux";

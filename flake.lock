@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "app-rummage": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1784610291,
+        "narHash": "sha256-q+8Ey76qL4QFHW9ivWQnq1bBKyJ8N94NPqflvdf/1EA=",
+        "ref": "HEAD",
+        "rev": "26b93b8c6f0de6912f0a17022f7ece76bad87612",
+        "revCount": 48,
+        "type": "git",
+        "url": "https://gitlab.com/mission-center-devs/app-detection.git"
+      },
+      "original": {
+        "rev": "26b93b8c6f0de6912f0a17022f7ece76bad87612",
+        "type": "git",
+        "url": "https://gitlab.com/mission-center-devs/app-detection.git"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1798133650,
@@ -18,6 +35,7 @@
     },
     "root": {
       "inputs": {
+        "app-rummage": "app-rummage",
         "nixpkgs": "nixpkgs"
       }
     }

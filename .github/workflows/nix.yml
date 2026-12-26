@@ -28,6 +28,20 @@ jobs:
             sandbox = true
             max-jobs = 1
             cores = 4
+      - name: Verify the flake input matches the native Git submodule
+        run: |
+          set -euo pipefail
+          submodule=subprojects/magpie/platform-linux/crates/app-rummage
+          pin=$(python3 -c 'import json; d=json.load(open("flake.lock")); print(d["nodes"][d["nodes"][d["root"]]["inputs"]["app-rummage"]]["locked"]["rev"])')
+          test "$pin" = "$(git rev-parse "HEAD:$submodule")"
+          test "$pin" = "$(git -C "$submodule" rev-parse HEAD)"
+          # Compare the exact NAR to a clean git archive rather than trusting
+          # the revision string alone (git archive excludes .git metadata).
+          archive=$(mktemp -d)
+          trap 'rm -rf "$archive"' EXIT
+          git -C "$submodule" archive HEAD | tar -xf - -C "$archive"
+          locked=$(nix eval --no-update-lock-file --raw .#taskmanager.appRummageSrc)
+          test "$(nix hash path "$archive")" = "$(nix hash path "$locked")"
       - name: Build and verify the locked flake
         run: |
           set -euo pipefail
@@ -45,15 +59,25 @@ jobs:
           package=$(cat "$RUNNER_TEMP/nix-package-path")
           test -d "$package"
           profile="$RUNNER_TEMP/taskmanager-nix-profile"
-          # A branch push must also pass through the same URL users install from,
-          # pinned to this exact commit with the required app-rummage submodule.
-          # The temporary merge ref of a fork PR is tested via its local checkout.
+          # A branch push must pass the same github: archive route used by
+          # users, at the exact commit, not a local recursive checkout.
+          # Keep the older explicit-submodules Git URL working too. All three
+          # entry points must evaluate to the same normalized derivation.
           flake=.
           if [[ $GITHUB_EVENT_NAME == push && $REF_NAME == refs/heads/* ]]; then
             ref=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$REF_NAME")
-            flake="git+https://github.com/$GITHUB_REPOSITORY?ref=$ref&rev=$GITHUB_SHA&submodules=1"
+            flake="github:$GITHUB_REPOSITORY/$GITHUB_SHA"
+            legacy="git+https://github.com/$GITHUB_REPOSITORY?ref=$ref&rev=$GITHUB_SHA&submodules=1"
+            expected=$(nix eval --no-update-lock-file --raw .#taskmanager.drvPath)
+            test "$(nix eval --no-update-lock-file --raw "$flake#taskmanager.drvPath")" = "$expected"
+            test "$(nix eval --no-update-lock-file --raw "$legacy#taskmanager.drvPath")" = "$expected"
+            archive=$(nix eval --raw --impure --expr "(builtins.getFlake \"$flake\").outPath")
+            test ! -e "$archive/subprojects/magpie/platform-linux/crates/app-rummage/Cargo.toml"
+            nix profile install --no-update-lock-file --print-build-logs --profile "$RUNNER_TEMP/taskmanager-nix-legacy-profile" "$legacy#taskmanager"
+            test "$(realpath "$RUNNER_TEMP/taskmanager-nix-legacy-profile/bin/taskmanager")" = "$(realpath "$package/bin/taskmanager")"
+            nix run --no-update-lock-file "$legacy#taskmanager" -- --help
           fi
-          nix profile install --no-update-lock-file --print-build-logs --profile "$profile" "$flake#taskmanager"
+          nix profile add --no-update-lock-file --print-build-logs --profile "$profile" "$flake"
           test "$(realpath "$profile/bin/taskmanager")" = "$(realpath "$package/bin/taskmanager")"
           test "$(realpath "$profile/bin/missioncenter-magpie")" = "$(realpath "$package/bin/missioncenter-magpie")"
           nix run --no-update-lock-file "$flake#taskmanager" -- --help

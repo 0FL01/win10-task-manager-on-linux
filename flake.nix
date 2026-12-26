@@ -3,15 +3,34 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    self.submodules = true;
+    # The github: fetcher exports an archive, not a recursive Git checkout.
+    # Pin this native Git submodule as a separate non-flake source input.
+    app-rummage = {
+      url = "git+https://gitlab.com/mission-center-devs/app-detection.git?rev=26b93b8c6f0de6912f0a17022f7ece76bad87612";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, app-rummage }:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      taskmanager = pkgs.callPackage ./packaging/nix/package.nix {
+      # Always build the same pinned source, independent of how the root
+      # flake was fetched (GitHub archive, Git checkout with/without submodules).
+      magpieCrates = "${self.outPath}/subprojects/magpie/platform-linux/crates";
+      source = pkgs.lib.cleanSourceWith {
         src = self.outPath;
+        name = "source";
+        # Git archives may omit the otherwise empty parent directory too.
+        # Preserve any unrelated sibling crates if added in the future.
+        filter = path: type:
+          path != "${magpieCrates}/app-rummage"
+          && !(path == magpieCrates && type == "directory"
+            && builtins.all (name: name == "app-rummage") (builtins.attrNames (builtins.readDir path)));
+      };
+      taskmanager = pkgs.callPackage ./packaging/nix/package.nix {
+        src = source;
+        appRummageSrc = app-rummage.outPath;
         revision = self.shortRev or self.dirtyShortRev or "source";
       };
     in

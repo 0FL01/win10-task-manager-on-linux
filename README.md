@@ -86,14 +86,18 @@ The repository provides a Nix flake for native Task Manager and its Magpie backe
 With Nix 2.27 or newer and the `nix-command` and `flakes` features enabled:
 
 ```bash
-nix run 'git+https://github.com/0FL01/win10-task-manager-on-linux?submodules=1#taskmanager'
-nix profile install 'git+https://github.com/0FL01/win10-task-manager-on-linux?submodules=1#taskmanager'
+nix run github:0FL01/win10-task-manager-on-linux
+nix profile install github:0FL01/win10-task-manager-on-linux
 ```
 
 The first command launches the application; the second installs it in your profile
-(`nix profile add` is the newer spelling). Add `&rev=<commit>` to the URL to pin a
-specific revision. `flake.lock` pins the Nix toolchain and native dependencies;
-the two Cargo.lock files and checked NVTOP archive pin the source dependencies.
+(`nix profile add` is the newer spelling). Append `/<tag-or-commit>` to pin a
+specific revision. The explicit `git+https` flake URL with `submodules=1` also
+works. `flake.lock` pins the Nix toolchain, native dependencies and the exact
+app-rummage source (the same revision as the Git submodule); the two Cargo.lock
+files and checked NVTOP archive pin the other source dependencies. The `github:`
+archive does not include Git submodules; the flake fetches the locked source
+independently, and CI checks that the pin matches the native Git submodule.
 The flake builds from source rather than downloading a GitHub Release binary.
 Its source version is the workspace version plus a Git revision, independent of
 the patch number assigned to the native release workflow. Normal Nix binary
