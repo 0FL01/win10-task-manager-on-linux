@@ -1070,7 +1070,7 @@ msgstr "Capteur le plus chaud"
 
 #: crates/mc-ui/src/perf/cooling.rs:513 crates/mc-ui/src/perf/fan.rs:164
 msgid "Fan speed over "
-msgstr "Utilisation mémoire "
+msgstr "Vitesse du ventilateur sur "
 
 #: crates/mc-ui/src/perf/cooling.rs:690
 #: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87

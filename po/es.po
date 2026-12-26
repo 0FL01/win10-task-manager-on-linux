@@ -1134,7 +1134,7 @@ msgstr "Temperatura"
 
 #: crates/mc-ui/src/perf/cpu.rs:544
 msgid "Power Draw"
-msgstr "Consumo de energía"
+msgstr "Potencia consumida"
 
 #: crates/mc-ui/src/perf/cpu.rs:549
 msgid "Speed"
@@ -1198,7 +1198,7 @@ msgstr "Uso durante "
 
 #: crates/mc-ui/src/perf/cpu.rs:603 crates/mc-ui/src/perf/gpu.rs:344
 msgid "Power draw over "
-msgstr "Consumo de energía durante "
+msgstr "Potencia consumida durante "
 
 #: crates/mc-ui/src/perf/cpu.rs:604 crates/mc-ui/src/perf/gpu.rs:345
 msgid "Clock speed over "
@@ -1207,7 +1207,7 @@ msgstr "Frecuencia de reloj durante "
 #: crates/mc-ui/src/perf/cpu.rs:605 crates/mc-ui/src/perf/gpu.rs:346
 #: crates/mc-ui/src/perf/temperature.rs:155
 msgid "Temperature over "
-msgstr "Temperatura máxima "
+msgstr "Temperatura durante "
 
 #: crates/mc-ui/src/perf/cpu.rs:629
 msgid "Change _Top Graph To"
@@ -1896,7 +1896,7 @@ msgstr "Consumo de memoria durante "
 
 #: crates/mc-ui/src/perf/memory.rs:574
 msgid "Swap usage over "
-msgstr "Cambiar el uso "
+msgstr "Uso de intercambio durante "
 
 #: crates/mc-ui/src/perf/memory.rs:597
 msgid "Show Swap Usage"

@@ -2216,7 +2216,7 @@ msgstr "Tempo di attività del controller"
 
 #: crates/mc-ui/src/smart.rs:84
 msgid "Warning Temperature"
-msgstr "Attenzione temperatura"
+msgstr "Temperatura di avviso"
 
 #: crates/mc-ui/src/smart.rs:90
 msgid "Critical Temperature"

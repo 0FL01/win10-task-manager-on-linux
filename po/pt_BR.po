@@ -1138,7 +1138,7 @@ msgstr "Temperatura"
 
 #: crates/mc-ui/src/perf/cpu.rs:544
 msgid "Power Draw"
-msgstr "Consumo de energia"
+msgstr "Potência consumida"
 
 #: crates/mc-ui/src/perf/cpu.rs:549
 msgid "Speed"
@@ -2192,7 +2192,7 @@ msgstr "Capacidade de reserva disponível"
 
 #: crates/mc-ui/src/smart.rs:52
 msgid "Spare Threshold"
-msgstr "Liminar restante"
+msgstr "Limite da reserva"
 
 #: crates/mc-ui/src/smart.rs:56
 msgid "Total Data Read"
@@ -2204,11 +2204,11 @@ msgstr "Data total escrita"
 
 #: crates/mc-ui/src/smart.rs:68
 msgid "Warning Temp Time"
-msgstr "Tempo para alerta de temperatura"
+msgstr "Tempo acima do limite de alerta"
 
 #: crates/mc-ui/src/smart.rs:74
 msgid "Critical Temp Time"
-msgstr "Tempo para temperatura crítica"
+msgstr "Tempo acima do limite crítico"
 
 #: crates/mc-ui/src/smart.rs:80
 msgid "Control Busy Time"
