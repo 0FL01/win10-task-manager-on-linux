@@ -493,11 +493,50 @@ mod tests {
 
         let base = Fonts::discover();
         let mut previous: Vec<(PathBuf, u32, *const u8)> = Vec::new();
+
+        fn assert_rendered(renderer: &mut PaintFonts, family: FontFamily, sample: &str) {
+            let font_id = egui::FontId::new(14.0, family);
+            let galley = renderer.with_pixels_per_point(1.0).layout_no_wrap(
+                sample.to_owned(),
+                font_id,
+                egui::Color32::WHITE,
+            );
+            assert_eq!(galley.rows.len(), 1);
+            let row = &galley.rows[0];
+            assert_eq!(row.glyphs.iter().map(|g| g.chr).collect::<String>(), sample);
+            for glyph in row.glyphs.iter().filter(|g| !g.chr.is_whitespace()) {
+                assert!(!glyph.uv_rect.is_nothing(), "{sample}: {:?}", glyph.chr);
+                assert!(glyph.advance_width > 0.0, "{sample}: {:?}", glyph.chr);
+            }
+            assert!(!row.visuals.glyph_vertex_range.is_empty(), "{sample}");
+            assert!(
+                renderer.font_image_delta().is_some(),
+                "{sample}: missing texture delta"
+            );
+        }
+
+        // Negative control: the bundled Latin face really lacks Han. Test cmap membership,
+        // not has_glyph(): epaint 0.36.2 compares the resolved *face* with the replacement
+        // face, producing false negatives for supported characters on a single-face family.
+        let mut latin_probe = FontDefinitions::empty();
+        latin_probe.font_data.insert(
+            "latin-only".into(),
+            Arc::new(FontData::from_static(OPEN_SANS)),
+        );
+        latin_probe
+            .families
+            .insert(FontFamily::Proportional, vec!["latin-only".into()]);
+        let mut latin = PaintFonts::new(TextOptions::default(), latin_probe);
+        let mut latin_font = latin.fonts.font(&FontFamily::Proportional);
+        assert!(latin_font.characters().contains_key(&'A'));
+        assert!(!latin_font.characters().contains_key(&'任'));
+
         for (locale, sample) in [
             ("zh", "任务管理器"),
             ("zh_TW", "工作管理員"),
             ("ja", "タスクマネージャー"),
             ("ko", "작업 관리자"),
+            ("zh", "任务管理器"),
         ] {
             let fonts = base.for_locale(locale);
             let source = fonts.locale_fallback.as_ref().expect(locale);
@@ -515,18 +554,54 @@ mod tests {
                 source.path.file_name(),
                 source.index
             );
-            // Construct a probe with only the selected locale face, so other fallback
-            // fonts cannot mask an invalid face or missing glyph.
+            // Single-face probe ensures other fonts cannot mask an invalid face or
+            // missing glyph. Check actual cmap coverage and textured geometry.
             let mut probe = FontDefinitions::empty();
             probe.font_data.insert("locale-sans".into(), data.clone());
             probe
                 .families
                 .insert(FontFamily::Proportional, vec!["locale-sans".into()]);
             let mut renderer = PaintFonts::new(TextOptions::default(), probe);
+            let mut face = renderer.fonts.font(&FontFamily::Proportional);
+            let chars = face.characters();
+            for c in sample.chars() {
+                assert_eq!(
+                    chars.get(&c),
+                    Some(&vec!["locale-sans".to_owned()]),
+                    "{locale}: unsupported {c:?}"
+                );
+            }
             assert!(
-                renderer.has_glyphs(&egui::FontId::proportional(14.0), sample),
-                "{locale}: {sample}"
+                !chars.contains_key(&'\u{10ffff}'),
+                "{locale}: invalid scalar in cmap"
             );
+            assert_rendered(&mut renderer, FontFamily::Proportional, sample);
+
+            // The same text must also render through the actual production fallback chain,
+            // not merely through an isolated face.
+            let mut renderer = PaintFonts::new(TextOptions::default(), definitions);
+            for family in [
+                FontFamily::Proportional,
+                family(LIGHT),
+                family(SEMILIGHT),
+                family(SEMIBOLD),
+                FontFamily::Monospace,
+            ] {
+                let mut font = renderer.fonts.font(&family);
+                let chars = font.characters();
+                for c in sample.chars().filter(|c| !c.is_ascii()) {
+                    assert!(
+                        chars
+                            .get(&c)
+                            .is_some_and(|faces| faces.iter().any(|name| name == "locale-sans")),
+                        "{locale}: {c:?} absent from {family:?}"
+                    );
+                }
+                // A glyph may have been cached by an earlier family. The fresh renderer
+                // for each family verifies the texture upload is generated, not reused.
+                let mut fresh = PaintFonts::new(TextOptions::default(), fonts.definitions());
+                assert_rendered(&mut fresh, family, sample);
+            }
         }
     }
 
