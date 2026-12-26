@@ -179,7 +179,11 @@ impl DevicePage for BatteriesPage {
         if batteries.is_empty() {
             return false;
         }
-        self.reconcile(&batteries, env.config);
+        if env.presentation_only {
+            self.summary.heading = i18n("Batteries");
+        } else {
+            self.reconcile(&batteries, env.config);
+        }
         self.cards.clear();
         for (entry, b) in self.entries.iter_mut().zip(batteries) {
             entry.page.update(readings, env);
@@ -211,12 +215,14 @@ impl DevicePage for BatteriesPage {
             );
             self.cards.push(card);
         }
-        self.summary.graph.add_data_point(
-            self.cards
-                .iter()
-                .map(|card| vec![card.percentage.unwrap_or(f32::NAN) * 100.])
-                .collect(),
-        );
+        if !env.presentation_only {
+            self.summary.graph.add_data_point(
+                self.cards
+                    .iter()
+                    .map(|card| vec![card.percentage.unwrap_or(f32::NAN) * 100.])
+                    .collect(),
+            );
+        }
         self.summary.info2 = ni18n_f(
             "{} device",
             "{} devices",

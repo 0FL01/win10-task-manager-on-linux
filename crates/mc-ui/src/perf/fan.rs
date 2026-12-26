@@ -104,7 +104,7 @@ impl FanEntry {
         &self.key
     }
 
-    pub fn update(&mut self, fan: &Fan, chip_title: &str) {
+    pub fn update(&mut self, fan: &Fan, chip_title: &str, sample: bool) {
         self.title = label(fan);
         self.chip = chip_title.to_owned();
         let rpm = rpm(fan);
@@ -115,7 +115,7 @@ impl FanEntry {
             None => "—".into(),
         };
         // The reported maximum may appear or change while the daemon rescans.
-        if fan.max_rpm != self.max_rpm {
+        if sample && fan.max_rpm != self.max_rpm {
             self.max_rpm = fan.max_rpm;
             let scaling = match self.max_rpm {
                 Some(_) => ScalingSettings::Fixed,
@@ -126,10 +126,12 @@ impl FanEntry {
                 self.speed_graph.set_dataset_max_scale(0, max as f32);
             }
         }
-        self.speed_graph.add_data_point(vec![
-            vec![rpm.map_or(f32::NAN, |rpm| rpm as f32)],
-            vec![fan.pwm_percent.unwrap_or(f32::NAN)],
-        ]);
+        if sample {
+            self.speed_graph.add_data_point(vec![
+                vec![rpm.map_or(f32::NAN, |rpm| rpm as f32)],
+                vec![fan.pwm_percent.unwrap_or(f32::NAN)],
+            ]);
+        }
         self.speed_max_y = i18n_f(
             "{} RPM",
             &[&self.speed_graph.dataset_max_scale(0).round().to_string()],

@@ -59,6 +59,9 @@ pub struct UpdateEnv<'a> {
     pub config: &'a Config,
     /// e.g. "60 seconds"
     pub max_duration: String,
+    /// Reformat the last displayed values without mutating graph history or
+    /// ingesting another telemetry observation.
+    pub presentation_only: bool,
 }
 
 impl UpdateEnv<'_> {
@@ -66,6 +69,7 @@ impl UpdateEnv<'_> {
         UpdateEnv {
             config,
             max_duration: max_duration(config),
+            presentation_only: false,
         }
     }
 }
@@ -87,6 +91,11 @@ pub trait DevicePage {
     fn update(&mut self, readings: &Readings, env: &UpdateEnv) -> bool;
     /// Normalized GPU telemetry, delivered before the ordinary device update.
     fn update_gpu(&mut self, _snapshot: &GpuSnapshot) {}
+    fn relocalize(&mut self, readings: &Readings, env: &UpdateEnv) {
+        // Device membership and selection remain untouched. Existing page
+        // update routines explicitly skip all sampling in presentation mode.
+        self.update(readings, env);
+    }
     fn update_about(&mut self, _about: &mc_magpie::About) {}
     fn update_spd(
         &mut self,
@@ -399,6 +408,16 @@ impl PerformancePage {
         let shown = self.shown_names(config);
         self.keep_selection_shown(&shown, config);
         self.loaded = true;
+    }
+
+    pub fn relocalize(&mut self, readings: &Readings, config: &Config) {
+        let env = UpdateEnv {
+            presentation_only: true,
+            ..UpdateEnv::new(config)
+        };
+        for device in &mut self.devices {
+            device.relocalize(readings, &env);
+        }
     }
 
     pub fn set_grid_offset(&mut self, offset: u32) -> bool {

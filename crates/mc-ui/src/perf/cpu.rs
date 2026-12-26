@@ -211,19 +211,27 @@ impl CpuPage {
 
     fn set_static_information(&mut self, readings: &Readings, config: &Config) {
         let cpu = &readings.cpu;
-        self.cpu_name = cpu.name.clone().unwrap_or_else(|| i18n("Unknown"));
         self.populate_usage_graphs(cpu.core_usage_percent.len(), config);
+        self.set_static_labels(readings, true);
+    }
 
+    fn set_static_labels(&mut self, readings: &Readings, sample: bool) {
+        let cpu = &readings.cpu;
+        self.cpu_name = cpu.name.clone().unwrap_or_else(|| i18n("Unknown"));
         self.is_bogomips = cpu.frequency_driver.as_deref() == Some("bogomips");
         self.base_speed = match cpu.base_freq_khz {
             Some(khz) => {
                 if self.is_bogomips {
                     let freq = khz as f32 / 1000.;
-                    self.bottom.set_dataset_max_scale(CLOCK_DATASET, freq);
+                    if sample {
+                        self.bottom.set_dataset_max_scale(CLOCK_DATASET, freq);
+                    }
                     format!("{freq:.2} BogoMIPS")
                 } else {
                     let hz = khz as f32 * 1000.;
-                    self.bottom.set_dataset_max_scale(CLOCK_DATASET, hz);
+                    if sample {
+                        self.bottom.set_dataset_max_scale(CLOCK_DATASET, hz);
+                    }
                     to_human_readable_nice(hz, &DataType::Hertz)
                 }
             }
@@ -251,8 +259,10 @@ impl CpuPage {
         self.l2_cache = cache(cpu.l2_cache_bytes);
         self.l3_cache = cache(cpu.l3_cache_bytes);
 
-        self.has_power = cpu.power_draw_w.is_some();
-        self.has_temperature = cpu.temperature_celsius.is_some();
+        if sample {
+            self.has_power = cpu.power_draw_w.is_some();
+            self.has_temperature = cpu.temperature_celsius.is_some();
+        }
     }
 
     /// The bottom graph selection, falling back when the data is unavailable.
@@ -316,24 +326,32 @@ impl DevicePage for CpuPage {
         self.max_duration = env.max_duration.clone();
 
         let topology_changed = self.topology != cpu.logical_cpus;
-        if self.per_core.len() != cpu.core_usage_percent.len() || topology_changed {
+        if env.presentation_only {
+            self.summary.heading = i18n("CPU");
+            self.set_static_labels(readings, false);
+            self.core_tooltips = (0..cpu.core_usage_percent.len())
+                .map(|index| i18n_f(n_("CPU {}"), &[&index.to_string()]))
+                .collect();
+        } else if self.per_core.len() != cpu.core_usage_percent.len() || topology_changed {
             self.set_static_information(readings, env.config);
         }
 
-        self.overall.add_data_point(vec![
-            vec![cpu.total_usage_percent],
-            vec![cpu.kernel_usage_percent],
-        ]);
-        self.thread_wise
-            .add_data_point(vec![cpu.core_usage_percent.clone()]);
-        for (i, g) in self.per_core.iter_mut().enumerate() {
-            let usage = cpu.core_usage_percent.get(i).copied().unwrap_or_default();
-            let kernel = cpu
-                .core_kernel_usage_percent
-                .get(i)
-                .copied()
-                .unwrap_or_default();
-            g.add_data_point(vec![vec![usage], vec![kernel]]);
+        if !env.presentation_only {
+            self.overall.add_data_point(vec![
+                vec![cpu.total_usage_percent],
+                vec![cpu.kernel_usage_percent],
+            ]);
+            self.thread_wise
+                .add_data_point(vec![cpu.core_usage_percent.clone()]);
+            for (i, g) in self.per_core.iter_mut().enumerate() {
+                let usage = cpu.core_usage_percent.get(i).copied().unwrap_or_default();
+                let kernel = cpu
+                    .core_kernel_usage_percent
+                    .get(i)
+                    .copied()
+                    .unwrap_or_default();
+                g.add_data_point(vec![vec![usage], vec![kernel]]);
+            }
         }
 
         let l = &mut self.labels;
@@ -411,7 +429,7 @@ impl DevicePage for CpuPage {
                 l.unprivileged_hardware.push(row.clone());
                 l.hardware.push(row);
             }
-            if topology_changed {
+            if topology_changed || env.presentation_only {
                 self.core_tooltips = cpu
                     .logical_cpus
                     .iter()
@@ -432,22 +450,28 @@ impl DevicePage for CpuPage {
                     .collect();
             }
         }
-        if topology_changed {
+        if topology_changed && !env.presentation_only {
             self.topology.clone_from(&cpu.logical_cpus);
         }
         l.utilization = format!("{}%", cpu.total_usage_percent.round());
         let freq_text = if self.is_bogomips {
-            self.bottom
-                .add_single_data_point(CLOCK_DATASET, vec![cpu.current_frequency_mhz as f32]);
+            if !env.presentation_only {
+                self.bottom
+                    .add_single_data_point(CLOCK_DATASET, vec![cpu.current_frequency_mhz as f32]);
+            }
             format!("{:.2} BogoMIPS", cpu.current_frequency_mhz as f32)
         } else {
             let hz = cpu.current_frequency_mhz as f32 * 1_000_000.;
-            self.bottom.add_single_data_point(CLOCK_DATASET, vec![hz]);
+            if !env.presentation_only {
+                self.bottom.add_single_data_point(CLOCK_DATASET, vec![hz]);
+            }
             to_human_readable_nice(hz, &DataType::Hertz)
         };
         l.speed = freq_text.clone();
         l.power_draw = cpu.power_draw_w.map(|w| {
-            self.bottom.add_single_data_point(POWER_DATASET, vec![w]);
+            if !env.presentation_only {
+                self.bottom.add_single_data_point(POWER_DATASET, vec![w]);
+            }
             to_human_readable_nice(w, &DataType::Watts)
         });
         l.processes = cpu.total_process_count.to_string();
@@ -458,17 +482,21 @@ impl DevicePage for CpuPage {
         l.cpufreq_governor = cpu.frequency_governor.clone();
         l.power_preference = cpu.power_preference.clone();
         l.temperature = cpu.temperature_celsius.map(|t| {
-            self.bottom
-                .add_single_data_point(TEMPERATURE_DATASET, vec![t]);
+            if !env.presentation_only {
+                self.bottom
+                    .add_single_data_point(TEMPERATURE_DATASET, vec![t]);
+            }
             format!("{t:.0} °C")
         });
         self.has_power |= cpu.power_draw_w.is_some();
         self.has_temperature |= cpu.temperature_celsius.is_some();
 
         // Sidebar
-        self.summary
-            .graph
-            .add_data_point(vec![vec![cpu.total_usage_percent]]);
+        if !env.presentation_only {
+            self.summary
+                .graph
+                .add_data_point(vec![vec![cpu.total_usage_percent]]);
+        }
         // Win10 list: "percent speed" on one line
         let mut info1 = format!("{}% {freq_text}", cpu.total_usage_percent.round());
         if let Some(t) = cpu.temperature_celsius {

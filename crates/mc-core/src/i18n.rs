@@ -21,50 +21,140 @@
 //! Translation helpers with the same names and xgettext keywords as the GTK application, backed
 //! by a pure Rust `.mo` reader instead of libintl.
 
-use std::path::Path;
-use std::sync::OnceLock;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex};
 
 use gettext::Catalog;
 
 pub const GETTEXT_PACKAGE: &str = "taskmanager";
 
-static CATALOG: OnceLock<Option<Catalog>> = OnceLock::new();
+/// Stable catalog IDs, with autonyms so users can find their language even in
+/// an interface they cannot read. Keep these in sync with po/LINGUAS.
+pub const LANGUAGES: &[(&str, &str, &str)] = &[
+    ("ar", "العربية", "Arabic"),
+    ("be", "Беларуская", "Belarusian"),
+    ("bg", "Български", "Bulgarian"),
+    ("ca", "Català", "Catalan"),
+    ("cs", "Čeština", "Czech"),
+    ("da", "Dansk", "Danish"),
+    ("de", "Deutsch", "German"),
+    ("el", "Ελληνικά", "Greek"),
+    ("es", "Español", "Spanish"),
+    ("et", "Eesti", "Estonian"),
+    ("eu", "Euskara", "Basque"),
+    ("fa", "فارسی", "Persian"),
+    ("fi", "Suomi", "Finnish"),
+    ("fr", "Français", "French"),
+    ("ga", "Gaeilge", "Irish"),
+    ("gl", "Galego", "Galician"),
+    ("he", "עברית", "Hebrew"),
+    ("hi", "हिन्दी", "Hindi"),
+    ("hu", "Magyar", "Hungarian"),
+    ("ia", "Interlingua", "Interlingua"),
+    ("id", "Bahasa Indonesia", "Indonesian"),
+    ("it", "Italiano", "Italian"),
+    ("ja", "日本語", "Japanese"),
+    ("ka", "ქართული", "Georgian"),
+    ("kab", "Taqbaylit", "Kabyle"),
+    ("ko", "한국어", "Korean"),
+    ("lt", "Lietuvių", "Lithuanian"),
+    ("nb_NO", "Norsk bokmål", "Norwegian Bokmål"),
+    ("nl", "Nederlands", "Dutch"),
+    ("oc", "Occitan", "Occitan"),
+    ("pl", "Polski", "Polish"),
+    ("pt", "Português", "Portuguese"),
+    ("pt_BR", "Português (Brasil)", "Brazilian Portuguese"),
+    ("ro", "Română", "Romanian"),
+    ("ru", "Русский", "Russian"),
+    ("sk", "Slovenčina", "Slovak"),
+    ("sr", "Српски", "Serbian"),
+    ("sv", "Svenska", "Swedish"),
+    ("ta", "தமிழ்", "Tamil"),
+    ("th", "ไทย", "Thai"),
+    ("tr", "Türkçe", "Turkish"),
+    ("uk", "Українська", "Ukrainian"),
+    ("vi", "Tiếng Việt", "Vietnamese"),
+    ("zh", "简体中文", "Chinese (Simplified)"),
+    ("zh_TW", "繁體中文", "Chinese (Traditional)"),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LocaleChoice {
+    #[default]
+    System,
+    English,
+    Language(&'static str),
+}
+
+impl LocaleChoice {
+    pub fn from_id(id: &str) -> Self {
+        match id {
+            "en" => Self::English,
+            _ => LANGUAGES
+                .iter()
+                .find(|(code, _, _)| *code == id)
+                .map_or(Self::System, |(code, _, _)| Self::Language(code)),
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::English => "en",
+            Self::Language(id) => id,
+        }
+    }
+}
+
+/// UI expressions borrow a single immutable catalog on the GUI thread. There
+/// is no shared lock, reference count bump, or IO for a string lookup.
+thread_local! {
+    static CATALOG: RefCell<Option<Catalog>> = const { RefCell::new(None) };
+}
+
+/// Only GNU gettext-compatible language IDs are file components. Never use an
+/// unvalidated environment value as a filesystem path.
+fn safe_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'@'))
+}
+
+fn untranslated_locale(name: &str) -> bool {
+    matches!(name, "C" | "POSIX") || name.starts_with("C.") || name.starts_with("POSIX.")
+}
 
 /// Candidate locale names for the current environment, most specific first.
-pub fn requested_languages() -> Vec<String> {
-    fn env(name: &str) -> Option<String> {
-        std::env::var(name).ok().filter(|v| !v.is_empty())
-    }
-
-    let mut raw = Vec::new();
-    // LANGUAGE is only honored when a locale is configured, like glibc does
-    let locale = env("LC_ALL")
-        .or_else(|| env("LC_MESSAGES"))
-        .or_else(|| env("LANG"));
-    if let Some(language) = env("LANGUAGE").filter(|_| locale.is_some()) {
-        raw.extend(language.split(':').map(str::to_owned));
-    }
-    raw.extend(locale);
-
+/// LC_ALL/LC_MESSAGES/LANG=C or POSIX must suppress LANGUAGE.
+fn candidates(locale: Option<&str>, language: Option<&str>) -> Vec<String> {
+    let Some(locale) = locale.filter(|v| !untranslated_locale(v)) else {
+        return Vec::new();
+    };
     let mut result = Vec::new();
-    for name in raw {
-        if name == "C" || name == "POSIX" || name.starts_with("C.") {
-            continue;
+    for name in language
+        .into_iter()
+        .flat_map(|v| v.split(':'))
+        .chain([locale])
+    {
+        if untranslated_locale(name) {
+            break;
         }
-
         let (base, modifier) = match name.split_once('@') {
             Some((b, m)) => (b, Some(m)),
-            None => (name.as_str(), None),
+            None => (name, None),
         };
         let base = base.split('.').next().unwrap_or_default();
         let lang = base.split('_').next().unwrap_or_default();
-
+        if !safe_id(base) || modifier.is_some_and(|m| !safe_id(m)) {
+            continue;
+        }
         let mut push = |candidate: String| {
-            if !candidate.is_empty() && !result.contains(&candidate) {
+            if safe_id(&candidate) && !result.contains(&candidate) {
                 result.push(candidate);
             }
         };
-
         if let Some(modifier) = modifier {
             push(format!("{base}@{modifier}"));
             push(format!("{lang}@{modifier}"));
@@ -72,64 +162,173 @@ pub fn requested_languages() -> Vec<String> {
         push(base.to_owned());
         push(lang.to_owned());
     }
-
     result
 }
 
-fn load_catalog(locale_dir: &Path, domain: &str) -> Option<Catalog> {
-    for language in requested_languages() {
-        let path = locale_dir
-            .join(&language)
-            .join("LC_MESSAGES")
-            .join(format!("{domain}.mo"));
+pub fn requested_languages() -> Vec<String> {
+    fn env(name: &str) -> Option<String> {
+        std::env::var(name).ok().filter(|v| !v.is_empty())
+    }
+    let locale = env("LC_ALL")
+        .or_else(|| env("LC_MESSAGES"))
+        .or_else(|| env("LANG"));
+    candidates(locale.as_deref(), env("LANGUAGE").as_deref())
+}
 
-        let Ok(file) = std::fs::File::open(&path) else {
-            continue;
+pub struct LoadedLanguage {
+    pub choice: LocaleChoice,
+    catalog: Option<Catalog>,
+}
+
+impl LoadedLanguage {
+    /// Explicit locale errors fall back to source English, not a different
+    /// locale. System mode tries the environment's fallback chain.
+    pub fn load(locale_dir: &Path, choice: LocaleChoice) -> Self {
+        let languages = match choice {
+            LocaleChoice::System => requested_languages(),
+            LocaleChoice::English => Vec::new(),
+            LocaleChoice::Language(id) => vec![id.to_owned()],
         };
-
-        match Catalog::parse(std::io::BufReader::new(file)) {
-            Ok(catalog) => {
-                log::debug!(target: "TaskManager::I18n", "Loaded {}", path.display());
-                return Some(catalog);
+        let mut catalog = None;
+        for id in languages {
+            if id == "en" || id.starts_with("en_") {
+                break;
             }
-            Err(e) => {
-                log::warn!(target: "TaskManager::I18n", "Failed to parse {}: {e}", path.display());
+            if !safe_id(&id) {
+                continue;
+            }
+            let path = locale_dir
+                .join(&id)
+                .join("LC_MESSAGES")
+                .join(format!("{GETTEXT_PACKAGE}.mo"));
+            let Ok(file) = std::fs::File::open(&path) else {
+                continue;
+            };
+            match Catalog::parse(std::io::BufReader::new(file)) {
+                Ok(c) => {
+                    log::debug!(target: "TaskManager::I18n", "Loaded {}", path.display());
+                    catalog = Some(c);
+                    break;
+                }
+                Err(e) => {
+                    log::warn!(target: "TaskManager::I18n", "Failed to parse {}: {e}", path.display())
+                }
             }
         }
+        Self { choice, catalog }
     }
 
-    None
+    pub fn unavailable(&self) -> bool {
+        matches!(self.choice, LocaleChoice::Language(_)) && self.catalog.is_none()
+    }
+
+    /// Called only on the GUI thread before building or reformatting views.
+    pub fn activate(self) {
+        CATALOG.with(|slot| *slot.borrow_mut() = self.catalog);
+    }
 }
 
-/// Loads the translation catalog. Must be called once before any UI text is produced; later
-/// calls are ignored. Without a catalog all strings are returned untranslated.
 pub fn init(locale_dir: &Path) {
-    CATALOG.get_or_init(|| load_catalog(locale_dir, GETTEXT_PACKAGE));
+    LoadedLanguage::load(locale_dir, LocaleChoice::System).activate()
 }
 
-fn catalog() -> Option<&'static Catalog> {
-    CATALOG.get().and_then(Option::as_ref)
+/// The worker retains at most one waiting request and one result. A previous
+/// load may complete after a new selection, but cannot publish stale state.
+#[derive(Default)]
+struct LoadState {
+    generation: u64,
+    request: Option<(u64, LocaleChoice)>,
+    result: Option<(u64, LoadedLanguage)>,
+    stopped: bool,
+}
+
+pub struct LocaleLoader {
+    shared: Arc<(Mutex<LoadState>, Condvar)>,
+}
+
+impl LocaleLoader {
+    pub fn new(dir: PathBuf, wake: Arc<dyn Fn() + Send + Sync>) -> std::io::Result<Self> {
+        Self::spawn(move |choice| LoadedLanguage::load(&dir, choice), wake)
+    }
+
+    fn spawn(
+        load: impl Fn(LocaleChoice) -> LoadedLanguage + Send + 'static,
+        wake: Arc<dyn Fn() + Send + Sync>,
+    ) -> std::io::Result<Self> {
+        let shared = Arc::new((Mutex::new(LoadState::default()), Condvar::new()));
+        let worker = Arc::clone(&shared);
+        std::thread::Builder::new()
+            .name("language-loader".into())
+            .spawn(move || {
+                loop {
+                    let (id, choice) = {
+                        let mut state = worker.0.lock().unwrap();
+                        while !state.stopped && state.request.is_none() {
+                            state = worker.1.wait(state).unwrap();
+                        }
+                        if state.stopped {
+                            return;
+                        }
+                        state.request.take().unwrap()
+                    };
+                    let result = load(choice);
+                    let mut state = worker.0.lock().unwrap();
+                    if state.stopped {
+                        return;
+                    }
+                    if state.generation == id {
+                        state.result = Some((id, result));
+                        drop(state);
+                        wake();
+                    }
+                }
+            })?;
+        Ok(Self { shared })
+    }
+
+    pub fn request(&self, choice: LocaleChoice) -> u64 {
+        // This lock protects mailbox pointers only; the worker never holds it during IO.
+        let mut state = self.shared.0.lock().unwrap();
+        state.generation = state.generation.wrapping_add(1);
+        let id = state.generation;
+        state.request = Some((id, choice));
+        state.result = None;
+        self.shared.1.notify_one();
+        id
+    }
+
+    pub fn try_result(&self) -> Option<(u64, LoadedLanguage)> {
+        self.shared.0.try_lock().ok()?.result.take()
+    }
+}
+
+impl Drop for LocaleLoader {
+    fn drop(&mut self) {
+        let mut state = self.shared.0.lock().unwrap();
+        state.stopped = true;
+        self.shared.1.notify_one();
+    }
 }
 
 fn gettext(msg: &str) -> String {
-    match catalog() {
+    CATALOG.with(|slot| match slot.borrow().as_ref() {
         Some(c) => c.gettext(msg).to_owned(),
         None => msg.to_owned(),
-    }
+    })
 }
 
 fn ngettext(single: &str, multiple: &str, n: u32) -> String {
-    match catalog() {
+    CATALOG.with(|slot| match slot.borrow().as_ref() {
         Some(c) => c.ngettext(single, multiple, n as u64).to_owned(),
         None => if n == 1 { single } else { multiple }.to_owned(),
-    }
+    })
 }
 
 fn pgettext(ctx: &str, msg: &str) -> String {
-    match catalog() {
+    CATALOG.with(|slot| match slot.borrow().as_ref() {
         Some(c) => c.pgettext(ctx, msg).to_owned(),
         None => msg.to_owned(),
-    }
+    })
 }
 
 fn freplace(input: String, args: &[&str]) -> String {
@@ -139,6 +338,30 @@ fn freplace(input: String, args: &[&str]) -> String {
         output += &((*a).to_string() + p);
     }
     output
+}
+
+/// Keep UI-authored status text as a message ID, but never translate an
+/// arbitrary backend diagnostic or user-supplied value.
+#[derive(Default)]
+pub enum StatusText {
+    #[default]
+    Empty,
+    Message(&'static str),
+    Raw(String),
+}
+
+impl StatusText {
+    pub fn text(&self) -> String {
+        match self {
+            Self::Empty => String::new(),
+            Self::Message(id) => i18n(id),
+            Self::Raw(text) => text.clone(),
+        }
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self::Empty;
+    }
 }
 
 /// Marks a literal for extraction by xgettext (keyword `n_`) without translating it; the
@@ -189,6 +412,102 @@ pub fn strip_mnemonic(label: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn precedence_and_regional_fallbacks() {
+        assert!(candidates(Some("C"), Some("ru:de")).is_empty());
+        assert!(candidates(Some("C.UTF-8"), Some("ru:de")).is_empty());
+        assert!(candidates(Some("POSIX"), Some("ru")).is_empty());
+        assert!(candidates(None, Some("de")).is_empty());
+        assert_eq!(
+            candidates(Some("zh_TW.UTF-8"), Some("pt_BR:de")),
+            ["pt_BR", "pt", "de", "zh_TW", "zh"]
+        );
+        assert_eq!(
+            candidates(Some("sr_RS.UTF-8@latin"), None),
+            ["sr_RS@latin", "sr@latin", "sr_RS", "sr"]
+        );
+        assert_eq!(
+            candidates(Some("de_DE.UTF-8"), Some("../secret:/etc/passwd:de")),
+            ["de", "de_DE"]
+        );
+        assert_eq!(
+            LocaleChoice::from_id("zh_TW"),
+            LocaleChoice::Language("zh_TW")
+        );
+        assert_eq!(
+            LocaleChoice::from_id("pt_BR"),
+            LocaleChoice::Language("pt_BR")
+        );
+        assert_eq!(LocaleChoice::from_id("../../bad"), LocaleChoice::System);
+        assert_eq!(LocaleChoice::from_id("en"), LocaleChoice::English);
+    }
+
+    #[test]
+    fn language_table_matches_shipped_catalogs() {
+        let mut listed = include_str!("../../../po/LINGUAS")
+            .lines()
+            .map(|line| line.split('#').next().unwrap_or(""))
+            .flat_map(str::split_whitespace)
+            .collect::<Vec<_>>();
+        let mut metadata = LANGUAGES.iter().map(|(id, _, _)| *id).collect::<Vec<_>>();
+        listed.sort_unstable();
+        metadata.sort_unstable();
+        assert_eq!(listed, metadata);
+    }
+
+    #[test]
+    fn latest_request_wins_during_a_slow_load() {
+        use std::{sync::mpsc, time::Duration};
+        let (entered_tx, entered_rx) = mpsc::sync_channel(1);
+        let (resume_tx, resume_rx) = mpsc::sync_channel(1);
+        let (wake_tx, wake_rx) = mpsc::sync_channel(1);
+        let loader = LocaleLoader::spawn(
+            move |choice| {
+                if choice == LocaleChoice::Language("de") {
+                    entered_tx.send(()).unwrap();
+                    resume_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+                }
+                LoadedLanguage {
+                    choice,
+                    catalog: None,
+                }
+            },
+            Arc::new(move || {
+                let _ = wake_tx.try_send(());
+            }),
+        )
+        .unwrap();
+        let a = loader.request(LocaleChoice::Language("de"));
+        entered_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+        let b = loader.request(LocaleChoice::English);
+        assert_ne!(a, b);
+        assert!(loader.try_result().is_none());
+        resume_tx.send(()).unwrap();
+        wake_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+        let (id, result) = loader.try_result().expect("latest result");
+        assert_eq!((id, result.choice), (b, LocaleChoice::English));
+        assert!(loader.try_result().is_none());
+    }
+
+    #[test]
+    fn missing_and_malformed_catalog_are_not_silent_success() {
+        let root = std::env::temp_dir().join(format!("tm-i18n-bad-catalog-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let path = root.join("zh_TW/LC_MESSAGES");
+        std::fs::create_dir_all(&path).unwrap();
+        std::fs::write(path.join("taskmanager.mo"), b"not a catalog").unwrap();
+        let malformed = LoadedLanguage::load(&root, LocaleChoice::Language("zh_TW"));
+        assert!(malformed.unavailable());
+        malformed.activate();
+        assert_eq!(i18n("Processes"), "Processes");
+        assert!(LoadedLanguage::load(&root, LocaleChoice::Language("pt_BR")).unavailable());
+        let english = LoadedLanguage::load(&root, LocaleChoice::English);
+        assert!(!english.unavailable());
+        english.activate();
+        assert_eq!(i18n("Processes"), "Processes");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn positional_replacement() {

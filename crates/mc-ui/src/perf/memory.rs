@@ -114,44 +114,7 @@ impl MemoryPage {
         swap.add_dataset(DatasetGroup::new());
         swap.set_all_datasets_max_scale(mem.swap_total as f32);
 
-        let occupied: Vec<_> = readings
-            .mem_devices
-            .iter()
-            .filter(|d| {
-                !super::mem_slots::slot_is_empty(d) && (d.size > 0 || d.present == Some(true))
-            })
-            .collect();
-        let devices = &occupied;
-        let unknown = i18n("Unknown");
-        let (speed, slots_used, form_factor, ram_type) = if let Some(first) = devices.first() {
-            let speed = if first.speed != 0 {
-                format!("{} MT/s", first.speed)
-            } else {
-                unknown.clone()
-            };
-            let module_count = devices.len();
-            let slots = if mem.max_devices > 0 {
-                i18n_f(
-                    n_("{} of {}"),
-                    &[&module_count.to_string(), &mem.max_devices.to_string()],
-                )
-            } else {
-                module_count.to_string()
-            };
-            let ff = if first.form_factor.is_empty() {
-                unknown.clone()
-            } else {
-                first.form_factor.clone()
-            };
-            let rt = if first.ram_type.is_empty() {
-                unknown.clone()
-            } else {
-                first.ram_type.clone()
-            };
-            (speed, slots, ff, rt)
-        } else {
-            (unknown.clone(), unknown.clone(), unknown.clone(), unknown)
-        };
+        let (speed, slots_used, form_factor, ram_type, devices_failed) = inventory_labels(readings);
 
         Self {
             summary,
@@ -167,12 +130,54 @@ impl MemoryPage {
             slots_used,
             form_factor,
             ram_type,
-            devices_failed: devices.is_empty(),
+            devices_failed,
             labels: Labels::default(),
             max_duration: super::max_duration(config),
             slots: super::mem_slots::MemorySlots::new(readings),
         }
     }
+}
+
+fn inventory_labels(readings: &Readings) -> (String, String, String, String, bool) {
+    let mem = &readings.mem_info;
+    let occupied: Vec<_> = readings
+        .mem_devices
+        .iter()
+        .filter(|d| !super::mem_slots::slot_is_empty(d) && (d.size > 0 || d.present == Some(true)))
+        .collect();
+    let devices = &occupied;
+    let unknown = i18n("Unknown");
+    let (speed, slots_used, form_factor, ram_type) = if let Some(first) = devices.first() {
+        let speed = if first.speed != 0 {
+            format!("{} MT/s", first.speed)
+        } else {
+            unknown.clone()
+        };
+        let module_count = devices.len();
+        let slots = if mem.max_devices > 0 {
+            i18n_f(
+                n_("{} of {}"),
+                &[&module_count.to_string(), &mem.max_devices.to_string()],
+            )
+        } else {
+            module_count.to_string()
+        };
+        let ff = if first.form_factor.is_empty() {
+            unknown.clone()
+        } else {
+            first.form_factor.clone()
+        };
+        let rt = if first.ram_type.is_empty() {
+            unknown.clone()
+        } else {
+            first.ram_type.clone()
+        };
+        (speed, slots, ff, rt)
+    } else {
+        (unknown.clone(), unknown.clone(), unknown.clone(), unknown)
+    };
+
+    (speed, slots_used, form_factor, ram_type, devices.is_empty())
 }
 
 fn memory_divider(uclk: f32, mclk: f32) -> Option<u32> {
@@ -283,7 +288,17 @@ impl DevicePage for MemoryPage {
     }
 
     fn update(&mut self, readings: &Readings, env: &UpdateEnv) -> bool {
-        self.slots.update(readings);
+        if env.presentation_only {
+            self.summary.heading = i18n("Memory");
+            let (speed, slots_used, form_factor, ram_type, failed) = inventory_labels(readings);
+            self.speed = speed;
+            self.slots_used = slots_used;
+            self.form_factor = form_factor;
+            self.ram_type = ram_type;
+            self.devices_failed = failed;
+        } else {
+            self.slots.update(readings);
+        }
         let mem = &readings.mem_info;
         self.max_duration = env.max_duration.clone();
         let h = |v: u64| to_human_readable_nice(v as f32, &DataType::MemoryBytes);
@@ -291,19 +306,23 @@ impl DevicePage for MemoryPage {
         let accounting = mc_core::memory::MemoryUsage::from_memory(mem);
         let used = accounting.in_use;
 
-        self.usage.set_all_datasets_max_scale(mem.mem_total as f32);
-        self.usage.add_data_point(vec![
-            vec![mem.committed as f32],
-            vec![mem.dirty as f32],
-            vec![used as f32],
-        ]);
+        if !env.presentation_only {
+            self.usage.set_all_datasets_max_scale(mem.mem_total as f32);
+            self.usage.add_data_point(vec![
+                vec![mem.committed as f32],
+                vec![mem.dirty as f32],
+                vec![used as f32],
+            ]);
+        }
         self.total_ram = h(mem.mem_total);
         self.max_graph_ram =
             to_human_readable_nice(self.usage.dataset_max_scale(0), &DataType::MemoryBytes);
 
         let swap_used = mem.swap_total.saturating_sub(mem.swap_free);
-        self.swap.set_all_datasets_max_scale(mem.swap_total as f32);
-        self.swap.add_data_point(vec![vec![swap_used as f32]]);
+        if !env.presentation_only {
+            self.swap.set_all_datasets_max_scale(mem.swap_total as f32);
+            self.swap.add_data_point(vec![vec![swap_used as f32]]);
+        }
         self.composition.update(mem);
         self.swap_compression.update(mem);
 
@@ -468,12 +487,14 @@ impl DevicePage for MemoryPage {
 
         // Sidebar
         let total = mem.mem_total.max(1);
-        self.summary
-            .graph
-            .set_all_datasets_max_scale(mem.mem_total as f32);
-        self.summary
-            .graph
-            .add_data_point(vec![vec![mem.committed as f32], vec![used as f32]]);
+        if !env.presentation_only {
+            self.summary
+                .graph
+                .set_all_datasets_max_scale(mem.mem_total as f32);
+            self.summary
+                .graph
+                .add_data_point(vec![vec![mem.committed as f32], vec![used as f32]]);
+        }
         // Win10 list: "used/total (percent)" on one line
         self.summary.info2 = format!(
             "{}/{} ({}%)",

@@ -225,7 +225,7 @@ impl GpuPage {
                 EngineKind::VideoEnhance => 6,
                 EngineKind::Other => 7,
             };
-            (priority, engine_name(engine), engine.id.clone())
+            (priority, engine.name.clone(), engine.id.clone())
         });
         let mut choices: Vec<_> = engines
             .into_iter()
@@ -452,37 +452,45 @@ impl DevicePage for GpuPage {
         };
         self.max_duration = env.max_duration.clone();
         self.device_name = gpu.device_name.clone().unwrap_or_else(|| i18n("Unknown"));
-        let sample = (device.epoch, device.sequence);
-        // Legacy fixture fields have no hardware sample identity. Their intake is
-        // still a new (partial) replay observation, not a repeated daemon sample.
-        self.repeated = sample != (0, 0) && self.last_sample == Some(sample);
-        if self
-            .last_sample
-            .is_some_and(|(epoch, _)| epoch != device.epoch)
-        {
-            self.histories.clear();
-            for graph in [
-                &mut self.dedicated,
-                &mut self.shared,
-                &mut self.middle,
-                &mut self.bottom,
-                &mut self.summary.graph,
-            ] {
-                for group in graph.groups_mut() {
-                    let settings = group.dataset_settings.clone();
-                    *group = DatasetGroup::new_with_fill(f32::NAN);
-                    group.dataset_settings = settings;
-                    group.update_data_points(DEFAULT_DATA_POINTS as usize);
+        if env.presentation_only {
+            self.summary.heading = self.title();
+            self.choices = self.build_engine_choices();
+            self.tile_cache = self.build_tiles();
+        } else {
+            let sample = (device.epoch, device.sequence);
+            // Legacy fixture fields have no hardware sample identity. Their intake is
+            // still a new (partial) replay observation, not a repeated daemon sample.
+            self.repeated = sample != (0, 0) && self.last_sample == Some(sample);
+            if self
+                .last_sample
+                .is_some_and(|(epoch, _)| epoch != device.epoch)
+            {
+                self.histories.clear();
+                for graph in [
+                    &mut self.dedicated,
+                    &mut self.shared,
+                    &mut self.middle,
+                    &mut self.bottom,
+                    &mut self.summary.graph,
+                ] {
+                    for group in graph.groups_mut() {
+                        let settings = group.dataset_settings.clone();
+                        *group = DatasetGroup::new_with_fill(f32::NAN);
+                        group.dataset_settings = settings;
+                        group.update_data_points(DEFAULT_DATA_POINTS as usize);
+                    }
                 }
             }
+            self.last_sample = Some(sample);
+            self.append_histories();
+            self.refresh_selection(env.config);
         }
-        self.last_sample = Some(sample);
-        self.append_histories();
-        self.refresh_selection(env.config);
         let (utilization, state) = self.engine_value(OVERALL);
-        self.summary
-            .graph
-            .add_single_data_point(0, vec![utilization.unwrap_or(f32::NAN)]);
+        if !env.presentation_only {
+            self.summary
+                .graph
+                .add_single_data_point(0, vec![utilization.unwrap_or(f32::NAN)]);
+        }
         self.summary.info1 = self.device_name.clone();
         let fresh = !self.repeated && state != TelemetryState::Stale;
         let sensor = |value: Option<f32>| value.filter(|value| fresh && value.is_finite());
@@ -511,29 +519,31 @@ impl DevicePage for GpuPage {
         };
         let dedicated_used = memory_used(memory.dedicated_used_bytes, dedicated_state);
         let shared_used = memory_used(memory.shared_used_bytes, shared_state);
-        for (graph, used, total) in [
-            (
-                &mut self.dedicated,
-                dedicated_used,
-                memory.dedicated_total_bytes,
-            ),
-            (&mut self.shared, shared_used, memory.shared_total_bytes),
-        ] {
-            let scaling = if total.is_some() {
-                ScalingSettings::Fixed
-            } else {
-                ScalingSettings::StickyUp
-            };
-            if graph.groups()[0].dataset_settings.scaling_settings != scaling {
-                graph.set_dataset_scaling(0, scaling);
-            }
-            if let Some(total) = total {
-                let scale = (total as f32).max(1.);
-                if graph.dataset_max_scale(0) != scale {
-                    graph.set_dataset_max_scale(0, scale);
+        if !env.presentation_only {
+            for (graph, used, total) in [
+                (
+                    &mut self.dedicated,
+                    dedicated_used,
+                    memory.dedicated_total_bytes,
+                ),
+                (&mut self.shared, shared_used, memory.shared_total_bytes),
+            ] {
+                let scaling = if total.is_some() {
+                    ScalingSettings::Fixed
+                } else {
+                    ScalingSettings::StickyUp
+                };
+                if graph.groups()[0].dataset_settings.scaling_settings != scaling {
+                    graph.set_dataset_scaling(0, scaling);
                 }
+                if let Some(total) = total {
+                    let scale = (total as f32).max(1.);
+                    if graph.dataset_max_scale(0) != scale {
+                        graph.set_dataset_max_scale(0, scale);
+                    }
+                }
+                graph.add_single_data_point(0, vec![used.map_or(f32::NAN, |value| value as f32)]);
             }
-            graph.add_single_data_point(0, vec![used.map_or(f32::NAN, |value| value as f32)]);
         }
 
         self.support = Support {
@@ -544,13 +554,15 @@ impl DevicePage for GpuPage {
         let power = sensor(gpu.power_draw_watts);
         let clock = sensor(gpu.clock_speed_mhz.map(|value| value as f32 * 1e6));
         let memory_clock = sensor(gpu.memory_speed_mhz.map(|value| value as f32 * 1e6));
-        for graph in [&mut self.middle, &mut self.bottom] {
-            graph.add_data_point(vec![
-                vec![power.unwrap_or(f32::NAN)],
-                vec![clock.unwrap_or(f32::NAN)],
-                vec![memory_clock.unwrap_or(f32::NAN)],
-                vec![temperature.unwrap_or(f32::NAN)],
-            ]);
+        if !env.presentation_only {
+            for graph in [&mut self.middle, &mut self.bottom] {
+                graph.add_data_point(vec![
+                    vec![power.unwrap_or(f32::NAN)],
+                    vec![clock.unwrap_or(f32::NAN)],
+                    vec![memory_clock.unwrap_or(f32::NAN)],
+                    vec![temperature.unwrap_or(f32::NAN)],
+                ]);
+            }
         }
         let total_used = dedicated_used
             .zip(shared_used)
@@ -619,7 +631,7 @@ impl DevicePage for GpuPage {
         }
         if let Some(engine) = &device.usage.engine {
             self.info
-                .push((i18n("Busiest engine:"), engine.name.clone()));
+                .push((i18n("Busiest engine:"), engine.display_name()));
         }
         for (label, value) in [
             ("Kernel driver:", &device.driver.kernel_driver),

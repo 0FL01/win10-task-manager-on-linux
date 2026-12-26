@@ -27,8 +27,8 @@ use std::time::{Duration, Instant};
 
 use egui::{Align, Context, Key, KeyboardShortcut, Layout, Modifiers, RichText, Ui};
 use mc_core::config::{Config, ConfigWriter};
-use mc_core::i18n::i18n;
 use mc_core::i18n::n_;
+use mc_core::i18n::{LANGUAGES, LocaleChoice, LocaleLoader, StatusText, i18n};
 use mc_magpie::profile::{self, Counter, Phase, Span};
 use mc_magpie::{
     Event, HardwareOperation, HardwareStatus, INTERVAL_STEP, Icon, MagpieClient, Readings, Request,
@@ -113,12 +113,12 @@ pub struct App {
     always_on_top: AlwaysOnTopState,
     launch_request: Option<[bool; 2]>,
     launch_pending: bool,
-    launch_status: String,
+    launch_status: StatusText,
     hardware_pending: Option<(u64, HardwareOperation)>,
     hardware_state: HardwareStatus,
     next_hardware_id: u64,
     disable_requested: bool,
-    hardware_status: String,
+    hardware_status: StatusText,
     hardware_notice: bool,
     magpie: MagpieClient,
     icons: IconCache,
@@ -150,6 +150,14 @@ pub struct App {
     saved_expanded_version: u64,
     /// Text of the open "Create new task" dialog
     run_task: Option<String>,
+    language_loader: Option<LocaleLoader>,
+    language_search: Option<String>,
+    language_pending: Option<(u64, LocaleChoice)>,
+    language_unavailable: bool,
+    // Move the latest device snapshot into this cache without cloning its data.
+    // Drop the bulky application/process maps: existing table rows own their
+    // raw identities and can reformat without reconstructing the process tree.
+    last_displayed: Option<Readings>,
     reduced: bool,
     /// Page shown before a switch made in this pass, and when (debug latency log)
     page_switch: Option<(MainPage, Instant)>,
@@ -163,10 +171,8 @@ pub struct App {
 impl App {
     pub fn new(ctx: &Context, options: AppOptions) -> Self {
         let mut config = options
-            .config_path
-            .as_deref()
-            .and_then(Config::load)
-            .or(options.initial_config)
+            .initial_config
+            .or_else(|| options.config_path.as_deref().and_then(Config::load))
             .unwrap_or_default();
         config.sanitize();
         // Settings from older versions get the Win10 layout defaults once; keeping the
@@ -229,12 +235,12 @@ impl App {
             always_on_top,
             launch_request: None,
             launch_pending: false,
-            launch_status: String::new(),
+            launch_status: StatusText::default(),
             hardware_pending,
             hardware_state: HardwareStatus::default(),
             next_hardware_id: 2,
             disable_requested: false,
-            hardware_status: String::new(),
+            hardware_status: StatusText::default(),
             hardware_notice: false,
             config,
             magpie,
@@ -260,6 +266,11 @@ impl App {
             apply_next,
             startup_completion_pending,
             run_task: None,
+            language_loader: None,
+            language_search: None,
+            language_pending: None,
+            language_unavailable: false,
+            last_displayed: None,
             reduced: false,
             page_switch: None,
             stats: PerfStats::default(),
@@ -267,6 +278,56 @@ impl App {
             fatal: None,
             quit: false,
         }
+    }
+
+    pub fn enable_language_selection(&mut self, ctx: &Context, dir: PathBuf, unavailable: bool) {
+        let waker = ctx.clone();
+        let wake = Arc::new(move || waker.request_repaint_after(Duration::from_millis(1)));
+        match LocaleLoader::new(dir, wake) {
+            Ok(loader) => self.language_loader = Some(loader),
+            Err(error) => log::warn!("Could not start language loader: {error}"),
+        }
+        self.language_unavailable = unavailable;
+    }
+
+    fn request_language(&mut self, choice: LocaleChoice) {
+        if let Some(loader) = &self.language_loader {
+            let id = loader.request(choice);
+            self.language_pending = Some((id, choice));
+        }
+    }
+
+    fn poll_language(&mut self) {
+        if self.language_pending.is_none() {
+            return;
+        }
+        let Some((id, result)) = self
+            .language_loader
+            .as_ref()
+            .and_then(LocaleLoader::try_result)
+        else {
+            return;
+        };
+        if self.language_pending != Some((id, result.choice)) {
+            return;
+        }
+        self.language_pending = None;
+        self.config.language = result.choice.id().into();
+        self.language_unavailable = result.unavailable();
+        result.activate();
+        self.relocalize();
+    }
+
+    /// The language result is an event, never a new sensor sample: do not
+    /// advance grid offsets, counters or graph history, and do not unpause.
+    fn relocalize(&mut self) {
+        if let Some(readings) = &self.last_displayed {
+            self.perf.relocalize(readings, &self.config);
+        }
+        self.apps.relocalize();
+        self.services.relocalize();
+        self.details.relocalize();
+        self.services_view.update(&self.services);
     }
 
     pub fn config(&self) -> &Config {
@@ -283,10 +344,11 @@ impl App {
             Ok(settings) => {
                 self.config.launch_ctrl_shift_escape = settings[0];
                 self.config.launch_ctrl_alt_delete = settings[1];
-                self.launch_status = i18n("Launch shortcuts saved in the desktop settings.");
+                self.launch_status =
+                    StatusText::Message(n_("Launch shortcuts saved in the desktop settings."));
                 self.persist_config();
             }
-            Err(error) => self.launch_status = error,
+            Err(error) => self.launch_status = StatusText::Raw(error),
         }
     }
 
@@ -347,7 +409,10 @@ impl App {
     fn clear_hardware(&mut self) {
         self.hardware_state.sampling = false;
         self.perf.clear_privileged_hardware();
-        if let Some(readings) = &mut self.stashed {
+        for readings in [&mut self.stashed, &mut self.last_displayed]
+            .into_iter()
+            .flatten()
+        {
             readings.hardware = None;
         }
     }
@@ -407,6 +472,12 @@ impl App {
         }
         self.stats.readings_applied += 1;
         profile::count(Counter::Applied);
+        readings.running_apps = HashMap::new();
+        readings.running_processes = HashMap::new();
+        readings.process_users = HashMap::new();
+        readings.user_services = HashMap::new();
+        readings.system_services = HashMap::new();
+        self.last_displayed = Some(readings);
     }
 
     fn handle_event(&mut self, event: Event) {
@@ -451,11 +522,15 @@ impl App {
                     }
                     self.hardware_state = status;
                     self.hardware_status = match &result {
-                        Ok(()) if status.sampling => i18n("Hardware access enabled."),
-                        Ok(()) => i18n("Local monitoring stopped; permanent access revoked."),
+                        Ok(()) if status.sampling => {
+                            StatusText::Message(n_("Hardware access enabled."))
+                        }
+                        Ok(()) => StatusText::Message(n_(
+                            "Local monitoring stopped; permanent access revoked.",
+                        )),
                         Err(error) => {
                             self.hardware_notice = true;
-                            error.clone()
+                            StatusText::Raw(error.clone())
                         }
                     };
                 }
@@ -498,6 +573,7 @@ impl App {
             mc_core::config::Theme::System => egui::ThemePreference::System,
         });
         let _profile = Span::new(Phase::Logic);
+        self.poll_language();
         let epoch = self.magpie.hardware_epoch();
         if epoch > self.hardware_state.epoch {
             self.clear_hardware();
@@ -643,8 +719,9 @@ impl App {
                     if let Some((id, _)) = self.hardware_pending {
                         self.disable_requested = true;
                         self.magpie.send(Request::CancelHardware { id });
-                        self.hardware_status =
-                            i18n("Cancelling the pending operation before revoking access…");
+                        self.hardware_status = StatusText::Message(n_(
+                            "Cancelling the pending operation before revoking access…",
+                        ));
                         return;
                     }
                 }
@@ -664,9 +741,9 @@ impl App {
             Command::CancelHardware => {
                 if let Some((id, _)) = self.hardware_pending {
                     self.magpie.send(Request::CancelHardware { id });
-                    self.hardware_status = i18n(
+                    self.hardware_status = StatusText::Message(n_(
                         "Cancellation requested; waiting for the authorized operation to finish.",
-                    );
+                    ));
                 }
             }
             Command::ToggleSummaryMode => {
@@ -724,15 +801,15 @@ impl App {
             HardwareOperation::Spd => Request::ReadSpd { id },
         };
         if self.hardware_pending.is_some() || !self.magpie.send(request) {
-            let error = i18n("The hardware request could not be queued. Try again.");
+            let id = n_("The hardware request could not be queued. Try again.");
             if operation == HardwareOperation::Spd {
-                self.perf.update_spd(false, &Err(error));
+                self.perf.update_spd(false, &Err(i18n(id)));
                 self.perf.set_spd_pending(
                     self.hardware_pending
                         .is_some_and(|(_, pending)| pending == HardwareOperation::Spd),
                 );
             } else {
-                self.hardware_status = error;
+                self.hardware_status = StatusText::Message(id);
             }
             return;
         }
@@ -740,10 +817,14 @@ impl App {
         self.perf
             .set_spd_pending(operation == HardwareOperation::Spd);
         self.hardware_status = match operation {
-            HardwareOperation::Enable { .. } => i18n("Waiting for hardware authorization…"),
-            HardwareOperation::Disable => i18n("Disabling hardware access…"),
-            HardwareOperation::Install => i18n("Waiting for service installation authorization…"),
-            HardwareOperation::Spd => i18n("Reading SPD…"),
+            HardwareOperation::Enable { .. } => {
+                StatusText::Message(n_("Waiting for hardware authorization…"))
+            }
+            HardwareOperation::Disable => StatusText::Message(n_("Disabling hardware access…")),
+            HardwareOperation::Install => {
+                StatusText::Message(n_("Waiting for service installation authorization…"))
+            }
+            HardwareOperation::Spd => StatusText::Message(n_("Reading SPD…")),
         };
     }
 
@@ -835,6 +916,11 @@ impl App {
     }
 
     fn shortcuts(&mut self, ctx: &Context, commands: &mut Vec<Command>) {
+        // The language search owns keyboard input. Global process actions and
+        // navigation should not fire while the user types into this modal.
+        if self.language_search.is_some() {
+            return;
+        }
         let ctrl = |k| KeyboardShortcut::new(Modifiers::COMMAND, k);
         let alt = |k| KeyboardShortcut::new(Modifiers::ALT, k);
         let pressed = |s: KeyboardShortcut| ctx.input_mut(|i| i.consume_shortcut(&s));
@@ -1027,6 +1113,9 @@ impl App {
                     commands.push(Command::SetAlwaysOnTop(!checked));
                 }
                 menu::separator(ui);
+                if menu::item(ui, &i18n("Language…"), "", self.language_loader.is_some()) {
+                    self.language_search = Some(String::new());
+                }
                 menu::submenu(ui, &i18n("Keyboard Shortcuts"), |ui| {
                     let current = [
                         self.config.launch_ctrl_shift_escape,
@@ -1038,7 +1127,7 @@ impl App {
                             label,
                             current[index],
                             !self.launch_pending,
-                            Some(&self.launch_status),
+                            Some(&self.launch_status.text()),
                         ) {
                             let mut next = current;
                             next[index] = !next[index];
@@ -1055,7 +1144,7 @@ impl App {
                     &i18n("Extended hardware monitoring"),
                     self.config.extended_hardware_monitoring,
                     self.hardware_pending.is_none(),
-                    Some(&self.hardware_status),
+                    Some(&self.hardware_status.text()),
                 ) {
                     commands.push(Command::SetHardwareAccess(
                         !self.config.extended_hardware_monitoring,
@@ -1234,6 +1323,74 @@ impl App {
         }
     }
 
+    fn language_dialog(&mut self, ctx: &Context) {
+        let Some(search) = &mut self.language_search else {
+            return;
+        };
+        let pending = self.language_pending.map(|(_, choice)| choice);
+        let selected = pending.unwrap_or_else(|| LocaleChoice::from_id(&self.config.language));
+        let query = search.trim().to_lowercase();
+        let mut chosen = None;
+        let mut close = false;
+        let dialog = egui::Modal::new(egui::Id::new("taskmanager-language")).show(ctx, |ui| {
+            ui.set_width(420.);
+            ui.heading(i18n("Language"));
+            ui.add(
+                egui::TextEdit::singleline(search)
+                    .id(egui::Id::new("language-search"))
+                    .hint_text(i18n("Search languages")),
+            );
+            ui.add_space(4.);
+            egui::ScrollArea::vertical()
+                .id_salt("language-list")
+                .max_height(280.)
+                .show(ui, |ui| {
+                    let mut row = |choice, title: &str, english: &str| {
+                        let id = LocaleChoice::id(choice);
+                        if !query.is_empty()
+                            && !title.to_lowercase().contains(&query)
+                            && !english.to_lowercase().contains(&query)
+                            && !id.to_lowercase().contains(&query)
+                        {
+                            return;
+                        }
+                        if ui
+                            .push_id(id, |ui| ui.selectable_label(selected == choice, title))
+                            .inner
+                            .clicked()
+                        {
+                            chosen = Some(choice);
+                        }
+                    };
+                    row(
+                        LocaleChoice::System,
+                        &i18n("System default"),
+                        "System default",
+                    );
+                    row(LocaleChoice::English, "English", "English");
+                    for &(id, native, english) in LANGUAGES {
+                        row(LocaleChoice::Language(id), native, english);
+                    }
+                });
+            if pending.is_some() {
+                ui.label(i18n("Applying language…"));
+            } else if self.language_unavailable {
+                ui.label(i18n(
+                    "The selected translation is unavailable; English is shown.",
+                ));
+            }
+            close = ui.button(i18n("Close")).clicked();
+        });
+        if let Some(choice) = chosen {
+            if choice != selected || self.language_unavailable {
+                self.request_language(choice);
+            }
+        }
+        if close || dialog.should_close() {
+            self.language_search = None;
+        }
+    }
+
     /// Draws the whole window.
     pub fn ui(&mut self, ui: &mut Ui) {
         let _profile = Span::new(Phase::Ui);
@@ -1381,12 +1538,13 @@ impl App {
         }
 
         self.run_task_dialog(&ctx, &mut commands);
+        self.language_dialog(&ctx);
         if self.hardware_notice {
             let response = egui::Modal::new(egui::Id::new("hardware-monitoring-status")).show(&ctx, |ui| {
                 ui.set_width(430.);
                 ui.heading(i18n("Extended hardware monitoring"));
                 if self.hardware_pending.is_some() { ui.spinner(); }
-                ui.label(&self.hardware_status);
+                ui.label(self.hardware_status.text());
                 ui.label(i18n("Without an installed service, the helper runs only until Task Manager closes. Install the service for persistent access across restarts."));
                 let mode = match self.hardware_state.mode {
                     mc_magpie::HardwareMode::Off => i18n("Off"),
@@ -1549,6 +1707,129 @@ mod tests {
         readings.disks_info.clear();
         readings.gpus.clear();
         readings
+    }
+
+    fn language_fixture(path: &std::path::Path) {
+        // Tiny version-zero little-endian MO with sorted keys; the genuine
+        // gettext::Catalog parser, not a mock translation lookup.
+        let messages = [
+            (
+                "",
+                "Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=2; plural=n != 1;\n",
+            ),
+            ("Apps", "Anwendungen"),
+            ("CPU", "Prozessor"),
+            ("Memory", "Arbeitsspeicher"),
+            ("Processes", "Prozesse"),
+        ];
+        let count = messages.len() as u32;
+        let mut bytes = vec![];
+        for value in [0x950412deu32, 0, count, 28, 28 + count * 8, 0, 0] {
+            bytes.extend(value.to_le_bytes());
+        }
+        let mut strings = vec![];
+        for translated in [false, true] {
+            for (source, target) in messages {
+                let text = if translated { target } else { source };
+                bytes.extend((text.len() as u32).to_le_bytes());
+                bytes.extend((28 + count * 16 + strings.len() as u32).to_le_bytes());
+                strings.extend_from_slice(text.as_bytes());
+                strings.push(0);
+            }
+        }
+        bytes.extend(strings);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn paused_language_switch_reformats_without_new_samples_or_selection_loss() {
+        use mc_core::i18n::LoadedLanguage;
+        let ctx = Context::default();
+        let root = std::env::temp_dir().join(format!("tm-i18n-ui-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        language_fixture(&root.join("de/LC_MESSAGES/taskmanager.mo"));
+        LoadedLanguage::load(&root, LocaleChoice::English).activate();
+        let mut app = readings_app(&ctx, false);
+        app.ingest_readings(Some(mc_magpie::synthetic_readings(0, 4)), false);
+        app.ingest_readings(Some(mc_magpie::synthetic_readings(1, 4)), false);
+        app.config.app_update_paused = true;
+        app.table_filter = Some("query".into());
+        let node = app
+            .apps
+            .tree()
+            .nodes
+            .iter()
+            .find(|node| node.kind == mc_core::table::RowKind::Process)
+            .unwrap();
+        let identity = (node.pid, node.process_start_time_ticks);
+        app.apps.selected = Some(node.key.clone());
+        let selection = app.apps.selected.clone();
+        let device = app.perf.selected.clone();
+        let count = app.stats.readings_applied;
+        let offset = app.grid_offset;
+        let graph_data = |app: &App| {
+            app.perf
+                .devices
+                .iter()
+                .map(|d| {
+                    d.summary()
+                        .graph
+                        .groups()
+                        .iter()
+                        .flat_map(|g| g.datas.iter())
+                        .map(|data| {
+                            data.get_data()
+                                .iter()
+                                .map(|n| n.to_bits())
+                                .collect::<Vec<_>>()
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        let history = graph_data(&app);
+        let cached = app.last_displayed.as_ref().unwrap();
+        assert!(cached.running_processes.is_empty());
+        assert_eq!(cached.running_processes.capacity(), 0);
+
+        app.enable_language_selection(&ctx, root.clone(), false);
+        app.request_language(LocaleChoice::Language("de"));
+        assert_eq!(app.config.language, "system"); // not committed until the actual load
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while app.language_pending.is_some() && Instant::now() < deadline {
+            app.poll_language();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(app.config.language, "de");
+        let index = app.perf.device_index("memory").unwrap();
+        assert_eq!(app.perf.devices[index].summary().heading, "Arbeitsspeicher");
+        assert_eq!(app.apps.tree().nodes[0].name, "Anwendungen");
+        assert_eq!(MainPage::Processes.label(), "Prozesse");
+        assert_eq!(app.apps.selected, selection);
+        assert_eq!(
+            app.apps
+                .selected_node()
+                .map(|n| (n.pid, n.process_start_time_ticks)),
+            Some(identity)
+        );
+        assert_eq!(app.perf.selected, device);
+        assert_eq!(app.stats.readings_applied, count);
+        assert_eq!(app.grid_offset, offset);
+        assert_eq!(graph_data(&app), history);
+        assert!(app.config.app_update_paused);
+        assert_eq!(app.table_filter.as_deref(), Some("query"));
+        app.request_language(LocaleChoice::English);
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while app.language_pending.is_some() && Instant::now() < deadline {
+            app.poll_language();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(app.config.language, "en");
+        assert_eq!(app.apps.tree().nodes[0].name, "Apps");
+        assert_eq!(graph_data(&app), history);
+        LoadedLanguage::load(&root, LocaleChoice::English).activate();
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
@@ -1892,7 +2173,7 @@ mod tests {
         app.execute(&ctx, Command::SetHardwareAccess(true));
         assert!(app.hardware_notice);
         assert!(app.hardware_pending.is_some());
-        assert!(app.hardware_status.contains("Waiting"));
+        assert!(app.hardware_status.text().contains("Waiting"));
         let deadline = Instant::now() + Duration::from_secs(2);
         while app.hardware_pending.is_some() {
             if let Some(event) = app.magpie.try_event() {
@@ -1924,7 +2205,7 @@ mod tests {
         assert!(output.shapes.iter().any(|shape| matches!(&shape.shape, egui::Shape::Text(text) if text.galley.job.text.contains("Install service"))));
         app.execute(&ctx, Command::InstallHardwareService);
         assert!(app.hardware_pending.is_some());
-        assert!(app.hardware_status.contains("service installation"));
+        assert!(app.hardware_status.text().contains("service installation"));
     }
 
     #[test]

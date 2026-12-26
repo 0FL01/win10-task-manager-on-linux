@@ -14,7 +14,11 @@ use mc_magpie::magpie_types::gpus::{
 use crate::i18n::{i18n, i18n_f, n_, pi18n};
 
 pub fn engine_name(engine: &EngineTelemetry) -> String {
-    match engine.name.as_str() {
+    engine_label(&engine.name)
+}
+
+fn engine_label(name: &str) -> String {
+    match name {
         "3D" => i18n("3D"),
         "Copy" => pi18n("GPU engine", "Copy"),
         "Compute" => i18n("Compute"),
@@ -23,7 +27,7 @@ pub fn engine_name(engine: &EngineTelemetry) -> String {
         "Video Encode/Decode" => i18n("Video Encode/Decode"),
         "Video" => i18n("Video"),
         "Video Enhance" => i18n("Video Enhance"),
-        _ => engine.name.clone(),
+        _ => name.to_owned(),
     }
 }
 
@@ -68,6 +72,12 @@ pub struct GpuEngine {
     pub name: String,
 }
 
+impl GpuEngine {
+    pub fn display_name(&self) -> String {
+        engine_label(&self.name)
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct GpuUsage {
     pub percent: Option<f32>,
@@ -93,7 +103,7 @@ impl GpuUsage {
             |engine| {
                 i18n_f(
                     "GPU {} - {}",
-                    &[&engine.gpu_index.to_string(), &engine.name],
+                    &[&engine.gpu_index.to_string(), &engine.display_name()],
                 )
             },
         )
@@ -405,7 +415,7 @@ impl GpuSnapshot {
                         Some(GpuEngine {
                             gpu_index: client.gpu_index,
                             id: engine.id.clone(),
-                            name: engine_name(engine),
+                            name: engine.name.clone(),
                         }),
                         false,
                     ));
@@ -597,7 +607,7 @@ fn device_usage(
             usage.engine = Some(GpuEngine {
                 gpu_index: index,
                 id: engine.id.clone(),
-                name: engine_name(engine),
+                name: engine.name.clone(),
             });
             usage.state = engine.state();
         }

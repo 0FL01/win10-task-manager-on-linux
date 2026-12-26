@@ -282,7 +282,7 @@ impl CoolingPage {
         self.fans[index].color = Some(color);
     }
 
-    fn update_fans(&mut self, fans: &[&Fan], readings: &Readings) {
+    fn update_fans(&mut self, fans: &[&Fan], readings: &Readings, sample: bool) {
         self.fan_groups.clear();
         self.stopped_groups.clear();
         let mut stopped_names = vec![];
@@ -290,16 +290,18 @@ impl CoolingPage {
         let mut samples = Vec::with_capacity(fans.len());
         for (index, f) in fans.iter().enumerate() {
             let info = chip_info(f.chip.as_ref(), fan_hwmon(f), readings);
-            self.fans[index].entry.update(f, &info.title);
+            self.fans[index].entry.update(f, &info.title, sample);
             let rpm = fan::rpm(f);
             let spinning = rpm.is_some_and(|rpm| rpm > 0);
-            if spinning {
-                self.assign_color(index);
+            if sample {
+                if spinning {
+                    self.assign_color(index);
+                }
+                samples.push(vec![match rpm {
+                    Some(rpm) if spinning => rpm as f32,
+                    _ => f32::NAN,
+                }]);
             }
-            samples.push(vec![match rpm {
-                Some(rpm) if spinning => rpm as f32,
-                _ => f32::NAN,
-            }]);
             let (bar, bar_tooltip) = match (f.pwm_percent, f.max_rpm, rpm) {
                 (Some(pwm), _, _) => (Some(pwm.clamp(0., 1.)), i18n("PWM duty cycle")),
                 (None, Some(max), Some(rpm)) if max > 0 => (
@@ -343,31 +345,38 @@ impl CoolingPage {
         self.stopped_label = i18n_f("Stopped ({})", &[&self.stopped_count.to_string()]);
         self.stopped_names = stopped_names.join(", ");
 
-        self.summary.graph.add_data_point(samples);
-        // One shared axis: RPM of different fans stays comparable
-        let peak = fans.iter().filter_map(|f| fan::rpm(f)).max().unwrap_or(0) as f32;
-        let wanted = ((peak / RPM_SCALE_STEP).ceil() * RPM_SCALE_STEP).max(RPM_SCALE_MIN);
-        if wanted > self.rpm_scale {
-            self.rpm_scale = wanted;
+        if sample {
+            self.summary.graph.add_data_point(samples);
+            // One shared axis: RPM of different fans stays comparable
+            let peak = fans.iter().filter_map(|f| fan::rpm(f)).max().unwrap_or(0) as f32;
+            let wanted = ((peak / RPM_SCALE_STEP).ceil() * RPM_SCALE_STEP).max(RPM_SCALE_MIN);
+            if wanted > self.rpm_scale {
+                self.rpm_scale = wanted;
+            }
+            self.summary
+                .graph
+                .set_all_datasets_max_scale(self.rpm_scale);
+            self.summary.graph.set_group_colors(
+                self.fans
+                    .iter()
+                    .map(|slot| COOLING_SERIES[slot.color.unwrap_or(0) % COOLING_SERIES.len()])
+                    .collect(),
+            );
         }
-        self.summary
-            .graph
-            .set_all_datasets_max_scale(self.rpm_scale);
-        self.summary.graph.set_group_colors(
-            self.fans
-                .iter()
-                .map(|slot| COOLING_SERIES[slot.color.unwrap_or(0) % COOLING_SERIES.len()])
-                .collect(),
-        );
         self.scale_label = i18n_f("{} RPM", &[&self.rpm_scale.to_string()]);
     }
 
-    fn update_sensors(&mut self, sensors: &[&TemperatureSensor], readings: &Readings) {
+    fn update_sensors(
+        &mut self,
+        sensors: &[&TemperatureSensor],
+        readings: &Readings,
+        sample: bool,
+    ) {
         self.sensor_groups.clear();
         let mut last = None;
         for (entry, s) in self.sensors.iter_mut().zip(sensors) {
             let info = chip_info(s.chip.as_ref(), sensor_hwmon(s), readings);
-            entry.update(s, &info.title);
+            entry.update(s, &info.title, sample);
             let current = temperature::celsius(s.input_millicelsius);
             let max = temperature::limit(s.max_millicelsius);
             let crit = temperature::limit(s.crit_millicelsius);
@@ -457,11 +466,15 @@ impl DevicePage for CoolingPage {
             return false;
         }
         self.max_duration = env.max_duration.clone();
-        self.generation += 1;
-        self.reconcile_fans(&fans);
-        self.reconcile_sensors(&sensors);
-        self.update_fans(&fans, readings);
-        self.update_sensors(&sensors, readings);
+        if env.presentation_only {
+            self.summary.heading = i18n("Cooling");
+        } else {
+            self.generation += 1;
+            self.reconcile_fans(&fans);
+            self.reconcile_sensors(&sensors);
+        }
+        self.update_fans(&fans, readings, !env.presentation_only);
+        self.update_sensors(&sensors, readings, !env.presentation_only);
 
         self.summary.info1 = self.counts();
         let hottest = readings

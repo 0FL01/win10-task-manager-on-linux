@@ -345,8 +345,6 @@ fn main() -> eframe::Result {
         None
     };
 
-    mc_core::i18n::init(&locale_dir());
-
     let source = if let Some(processes) = args.synthetic {
         DataSource::Synthetic(processes)
     } else {
@@ -366,10 +364,18 @@ fn main() -> eframe::Result {
     if let Some(path) = &config_path {
         Config::migrate_legacy_location(path);
     }
-    let mut initial = config_path
+    let mut loaded = config_path
         .as_deref()
         .and_then(Config::load)
         .unwrap_or_default();
+    loaded.sanitize();
+    let language_dir = locale_dir();
+    let language = mc_core::i18n::LoadedLanguage::load(
+        &language_dir,
+        mc_core::i18n::LocaleChoice::from_id(&loaded.language),
+    );
+    let language_unavailable = language.unavailable();
+    let mut initial = loaded.clone();
     // Same one-time migration as `App::new` (which also persists it): old 600×400 windows open
     // at the reference size
     let min = mc_ui::win10::metrics::MIN_WINDOW_SIZE;
@@ -377,6 +383,7 @@ fn main() -> eframe::Result {
     if args.memory_preview {
         initial.window_selected_page = "performance-page".into();
         initial.performance_selected_page = "memory".into();
+        loaded = initial.clone();
     }
 
     // The compact "Fewer details" view is restored with its own size
@@ -469,17 +476,19 @@ fn main() -> eframe::Result {
             } else {
                 (always_on_top_mode, None)
             };
-            let app = App::new(
+            language.activate();
+            let mut app = App::new(
                 &cc.egui_ctx,
                 AppOptions {
                     source,
                     config_path,
                     perf_overlay,
                     fonts,
-                    initial_config: args.memory_preview.then_some(initial),
+                    initial_config: Some(loaded),
                     always_on_top_mode,
                 },
             );
+            app.enable_language_selection(&cc.egui_ctx, language_dir, language_unavailable);
             #[cfg(target_os = "linux")]
             let shortcuts = instance.as_mut().map(|instance| {
                 instance.attach(cc.egui_ctx.clone());

@@ -274,11 +274,26 @@ impl DevicePage for DiskPage {
         let h = |v: f32, t: DataType| to_human_readable_nice(v, &t);
 
         self.update_titles(disk);
-        self.usage.add_data_point(vec![vec![disk.busy_percent]]);
-        self.transfer.add_data_point(vec![
-            vec![disk.rx_speed_bytes_ps as f32],
-            vec![disk.tx_speed_bytes_ps as f32],
-        ]);
+        if env.presentation_only {
+            self.model = disk.model.clone().unwrap_or_else(|| i18n("Unknown"));
+            self.capacity = h(disk.capacity_bytes as f32, DataType::MemoryBytes);
+            self.system_disk = if disk.is_system {
+                i18n("Yes")
+            } else {
+                i18n("No")
+            };
+            self.disk_type = kind_name(disk_kind(disk)).unwrap_or_else(|| i18n("Unknown"));
+            self.graph_tooltips = [
+                i18n("Percentage of time the drive is processing read or write requests"),
+                i18n("Read and write activity on this drive"),
+            ];
+        } else {
+            self.usage.add_data_point(vec![vec![disk.busy_percent]]);
+            self.transfer.add_data_point(vec![
+                vec![disk.rx_speed_bytes_ps as f32],
+                vec![disk.tx_speed_bytes_ps as f32],
+            ]);
+        }
 
         let l = &mut self.labels;
         l.max_y = h(
@@ -301,9 +316,11 @@ impl DevicePage for DiskPage {
         self.ejectable = disk.ejectable;
         self.update_partitions(&disk.partitions);
 
-        self.summary
-            .graph
-            .add_data_point(vec![vec![disk.busy_percent]]);
+        if !env.presentation_only {
+            self.summary
+                .graph
+                .add_data_point(vec![vec![disk.busy_percent]]);
+        }
         self.summary.info2 = match disk.temperature_milli_k {
             Some(mk) => format!(
                 "{:.0}% ({:.0} °C)",

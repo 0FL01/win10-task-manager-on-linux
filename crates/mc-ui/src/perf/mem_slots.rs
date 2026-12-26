@@ -73,7 +73,7 @@ pub struct MemorySlots {
     total: u64,
     modules: Vec<SpdModule>,
     rejected: Vec<(String, String)>,
-    status: String,
+    status: mc_core::i18n::StatusText,
     pending: bool,
     selected: Option<usize>,
     privileged: bool,
@@ -86,7 +86,7 @@ impl MemorySlots {
             total: readings.mem_info.max_devices,
             modules: vec![],
             rejected: vec![],
-            status: String::new(),
+            status: mc_core::i18n::StatusText::default(),
             pending: false,
             selected: None,
             privileged: false,
@@ -124,14 +124,14 @@ impl MemorySlots {
                     }
                 }
                 self.status = if eeproms.is_empty() {
-                    i18n(
+                    mc_core::i18n::StatusText::Message(mc_core::i18n::n_(
                         "No readable SPD EEPROMs. Enable extended hardware monitoring or check the kernel SPD driver.",
-                    )
+                    ))
                 } else {
-                    i18n("SPD read completed.")
+                    mc_core::i18n::StatusText::Message(mc_core::i18n::n_("SPD read completed."))
                 };
             }
-            Err(error) => self.status.clone_from(error),
+            Err(error) => self.status = mc_core::i18n::StatusText::Raw(error.clone()),
         }
     }
     pub fn ui(&mut self, ui: &mut Ui, rect: Rect, module_height: f32, cx: &mut Cx) {
@@ -337,7 +337,7 @@ impl MemorySlots {
                 ui.separator();
                 ui.label(i18n("JEDEC capabilities stored on the module; these are not the currently applied timings."));
                 if self.pending {ui.label(i18n("Reading SPD…"));} else {
-                    ui.label(&self.status);
+                    ui.label(self.status.text());
                     if let Some(module) = match_slot(slot,&self.modules,&self.slots) {spd_ui(ui,module);} else {
                         if !self.modules.is_empty() { ui.label(i18n("No unique SPD serial match. Choose an EEPROM below; bus addresses do not identify physical slots.")); }
                         for module in &self.modules {

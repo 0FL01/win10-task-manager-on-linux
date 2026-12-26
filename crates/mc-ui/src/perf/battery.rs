@@ -321,6 +321,27 @@ impl DevicePage for BatteryPage {
         };
         self.max_duration = env.max_duration.clone();
 
+        if env.presentation_only {
+            self.set_index(self.index);
+            self.model = model_label(b);
+            self.kind = b.kind.map(kind_to_str);
+            self.power_supply_label = b
+                .power_supply
+                .filter(|_| matches!(b.kind(), BatteryType::Bat | BatteryType::Ups))
+                .map(|p| if p { i18n("Yes") } else { i18n("No") });
+            self.technology = b.technology.map(technology_to_str);
+            self.capacity = b
+                .capacity
+                .map(|c| i18n_f("{}%", &[&format!("{:.0}", c * 100.)]));
+            let wh = |v: u32| to_human_readable_nice(v as f32 / 1000., &DataType::WattHours);
+            let volts = |v: f32| to_human_readable_nice(v, &DataType::Volts);
+            self.energy_empty = b.energy_empty.map(wh);
+            self.energy_full = b.energy_full.map(wh);
+            self.energy_full_design = b.energy_full_design.map(wh);
+            self.voltage_min_design = b.voltage_min_design.map(volts);
+            self.voltage_max_design = b.voltage_max_design.map(volts);
+        }
+
         self.title = match (&self.kind, self.index) {
             (Some(k), Some(i)) if !k.is_empty() => format!("{k} {i}"),
             (Some(k), None) if !k.is_empty() => k.clone(),
@@ -371,8 +392,10 @@ impl DevicePage for BatteryPage {
         }
 
         if self.power_mode {
-            self.rate_graph
-                .add_data_point(vec![vec![power.unwrap_or(0.)]]);
+            if !env.presentation_only {
+                self.rate_graph
+                    .add_data_point(vec![vec![power.unwrap_or(0.)]]);
+            }
             l.rate_max_y =
                 to_human_readable_nice(self.rate_graph.dataset_max_scale(0), &DataType::Watts);
             l.rate_min_y = Some(to_human_readable_nice(
@@ -380,19 +403,27 @@ impl DevicePage for BatteryPage {
                 &DataType::Watts,
             ));
         } else {
-            self.rate_graph
-                .add_data_point(vec![vec![percentage(b.percentage).unwrap_or(f32::NAN)]]);
+            if !env.presentation_only {
+                self.rate_graph
+                    .add_data_point(vec![vec![percentage(b.percentage).unwrap_or(f32::NAN)]]);
+            }
             l.rate_max_y = i18n("100%");
             l.rate_min_y = None;
         }
 
-        if b.history_changed && b.history.len() >= 2 && b.power_supply == Some(true) {
+        if !env.presentation_only
+            && b.history_changed
+            && b.history.len() >= 2
+            && b.power_supply == Some(true)
+        {
             self.update_history(b);
         }
 
-        self.summary.graph.add_data_point(vec![vec![
-            percentage(b.percentage).unwrap_or(f32::NAN) * 100.,
-        ]]);
+        if !env.presentation_only {
+            self.summary.graph.add_data_point(vec![vec![
+                percentage(b.percentage).unwrap_or(f32::NAN) * 100.,
+            ]]);
+        }
         self.summary.info1 = self.plain_model.clone();
         let temp = b.temp.map(|t| format!(" ({t} °C)")).unwrap_or_default();
         self.summary.info2 = format!("{}{temp}", percentage_label(b.percentage));

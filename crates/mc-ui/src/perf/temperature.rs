@@ -116,18 +116,20 @@ impl SensorEntry {
         &self.key
     }
 
-    pub fn update(&mut self, sensor: &TemperatureSensor, chip_title: &str) {
+    pub fn update(&mut self, sensor: &TemperatureSensor, chip_title: &str, sample: bool) {
         self.title = label(sensor);
         self.chip = chip_title.to_owned();
         let current = celsius(sensor.input_millicelsius);
         self.current = temperature_label(current);
-        if let Some(t) = current {
+        if sample && let Some(t) = current {
             self.highest = Some(self.highest.map_or(t, |h| h.max(t)));
         }
         self.max = limit(sensor.max_millicelsius);
         self.crit = limit(sensor.crit_millicelsius);
-        self.graph
-            .add_data_point(vec![vec![current.unwrap_or(f32::NAN)]]);
+        if sample {
+            self.graph
+                .add_data_point(vec![vec![current.unwrap_or(f32::NAN)]]);
+        }
         self.max_y = format!("{} °C", self.graph.dataset_max_scale(0).round());
     }
 

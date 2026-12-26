@@ -85,6 +85,8 @@ pub struct GpuGraphSettings {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct Config {
+    /// Stable gettext catalog identifier ("system", "en", or a po/LINGUAS entry).
+    pub language: String,
     pub theme: Theme,
     pub extended_hardware_monitoring: bool,
     pub window_width: i32,
@@ -161,6 +163,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            language: crate::i18n::LocaleChoice::System.id().into(),
             theme: Theme::Light,
             extended_hardware_monitoring: false,
             window_width: 1030,
@@ -212,6 +215,10 @@ impl Default for Config {
 impl Config {
     /// Clamps numeric settings to the ranges declared by the former GSettings schema.
     pub fn sanitize(&mut self) {
+        let language = crate::i18n::LocaleChoice::from_id(&self.language).id();
+        if self.language != language {
+            self.language = language.into();
+        }
         self.app_update_interval = self.app_update_interval.clamp(10, 200);
         self.performance_page_cpu_graph = self.performance_page_cpu_graph.clamp(1, 4);
         self.performance_page_cpu_graph_bottom = self.performance_page_cpu_graph_bottom.clamp(0, 3);

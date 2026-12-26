@@ -181,8 +181,10 @@ impl DevicePage for NetworkPage {
         self.max_speed = c.max_speed_bytes_ps;
         let h = |v: f32, t: DataType| to_human_readable_nice(v, &t);
 
-        self.graph
-            .add_data_point(vec![vec![c.tx_rate_bytes_ps], vec![c.rx_rate_bytes_ps]]);
+        if !env.presentation_only {
+            self.graph
+                .add_data_point(vec![vec![c.tx_rate_bytes_ps], vec![c.rx_rate_bytes_ps]]);
+        }
         let unknown = i18n("Unknown");
         let na = i18n("N/A");
         let wireless = c.wireless_connection.as_ref();
@@ -213,9 +215,11 @@ impl DevicePage for NetworkPage {
         l.ipv6 = c.ipv6_address.clone().unwrap_or(na);
         l.status = state_label(c.state());
 
-        self.summary
-            .graph
-            .add_data_point(vec![vec![c.tx_rate_bytes_ps], vec![c.rx_rate_bytes_ps]]);
+        if !env.presentation_only {
+            self.summary
+                .graph
+                .add_data_point(vec![vec![c.tx_rate_bytes_ps], vec![c.rx_rate_bytes_ps]]);
+        }
         self.summary.opacity = if c.state() == ConnectionState::Unavailable {
             0.6
         } else {

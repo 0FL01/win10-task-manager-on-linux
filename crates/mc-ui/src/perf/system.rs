@@ -136,7 +136,10 @@ impl DevicePage for SystemPage {
         self.about = Some(about.clone());
         self.rows = self.build_rows();
     }
-    fn update(&mut self, readings: &Readings, _: &UpdateEnv) -> bool {
+    fn update(&mut self, readings: &Readings, env: &UpdateEnv) -> bool {
+        if env.presentation_only {
+            self.summary.heading = i18n("System");
+        }
         let mut rows = vec![];
         let h = |bytes| to_human_readable_nice(bytes as f32, &DataType::MemoryBytes);
         rows.push((i18n("Processor"), String::new()));
@@ -239,7 +242,7 @@ impl DevicePage for SystemPage {
                 ),
             ));
         }
-        if self.hardware != rows || self.identity != identity {
+        if env.presentation_only || self.hardware != rows || self.identity != identity {
             self.hardware = rows;
             self.identity = identity;
             self.rows = self.build_rows();

@@ -177,6 +177,27 @@ impl TableView {
         self.rows_dirty = true;
     }
 
+    /// Reformat section captions and clear localized GPU cells in place.
+    /// No snapshot replacement: expansion, rows' process identity and selection survive.
+    pub fn relocalize(&mut self) {
+        use mc_core::i18n::i18n;
+        for node in &mut self.tree.nodes {
+            if node.kind == RowKind::SectionHeader {
+                node.name = match node.key.as_str() {
+                    "apps" => i18n("Apps"),
+                    "processes" => i18n("Processes"),
+                    "user" => i18n("User Services"),
+                    "system" => i18n("System Services"),
+                    _ => continue,
+                };
+            }
+        }
+        for cells in &mut self.gpu_cells {
+            cells.take();
+        }
+        self.rows_dirty = true;
+    }
+
     pub fn tree(&self) -> &Tree {
         &self.tree
     }

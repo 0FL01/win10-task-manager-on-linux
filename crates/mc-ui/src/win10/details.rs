@@ -66,7 +66,9 @@ struct Entry {
     pid: u32,
     name: String,
     status: String,
+    raw_state: i32,
     user: String,
+    user_unknown: bool,
     cpu: f32,
     memory: u64,
     gpu: mc_core::gpu::GpuStats,
@@ -175,6 +177,8 @@ impl DetailsPage {
                 row: OnceCell::new(),
                 name: p.name.clone(),
                 status: status_text(p.state),
+                raw_state: p.state,
+                user_unknown: !readings.process_users.contains_key(&p.pid),
                 user: readings
                     .process_users
                     .get(&p.pid)
@@ -188,6 +192,17 @@ impl DetailsPage {
                     .map_or(RowIcon::Default, |id| RowIcon::App((*id).to_owned())),
             })
             .collect();
+        self.sort_entries();
+    }
+
+    pub fn relocalize(&mut self) {
+        for entry in &mut self.entries {
+            entry.status = status_text(entry.raw_state);
+            if entry.user_unknown {
+                entry.user = i18n("N/A");
+            }
+            entry.row.take();
+        }
         self.sort_entries();
     }
 
