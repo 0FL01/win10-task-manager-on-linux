@@ -41,6 +41,8 @@ Choose your theme in **View → Theme → Light / Dark / System**.
 * Pure-Rust user interface ([egui](https://github.com/emilk/egui)/eframe); repaints only when new data arrives
 * Written in Rust
 * Light, Dark and System themes in View → Theme, preserving the Win10 layout
+* Live language switching in Options → Language, with System default and English fallback; the current
+  view and metric history are preserved and the choice is saved without restarting.
 * Performance → System groups software, motherboard, BIOS and hardware information
 * Click metadata values to copy the full value, with a brief highlight
 * Hardware-reported core types, supported voltage sensors, EDAC memory counters and SSD remaining endurance
@@ -59,6 +61,9 @@ Please note there is ongoing work to overcome all of these.
 
 Task Manager draws its own widgets and window decorations. View → Theme chooses Light, Dark or
 System (follows desktop light/dark changes); desktop stylesheets do not change its Win10 geometry.
+Translations use installed fonts; some scripts may require additional fonts. Existing partial catalogs
+fall back to English; full right-to-left and complex-script shaping are not qualified.
+
 Hardware telemetry availability depends on the processor, board, driver and permissions, rather
 than just the device's release year. See [hardware monitoring](docs/hardware-monitoring.md).
 
@@ -352,6 +357,10 @@ The interface (`crates/mc-ui/src/win10/`) is new and was implemented clean-room 
 [Weblate](https://hosted.weblate.org/engage/mission-center/) for upstream Mission Center translations.
 
 **Task Manager translations:** direct pull requests to `po/*.po` are welcome.
+English is the source language; 17 catalogs have been completed for this interface: German, French,
+Spanish, Italian, Dutch, Polish, Russian, Ukrainian, Turkish, Simplified and Traditional Chinese,
+Japanese, Korean, Portuguese (Portugal and Brazil), Indonesian and Vietnamese. Other existing
+catalogs are retained (45 shipped in total).
 The project owns its own catalogs, including UI strings not found in the
 upstream Weblate. See [Contributing translations](CONTRIBUTING.md) for the
 workflow and validation commands.
