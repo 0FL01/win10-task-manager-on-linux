@@ -1026,10 +1026,7 @@ impl App {
                             .char_limit(256)
                             .desired_width(metrics::TABLE_FILTER_W),
                     );
-                    if self.language_font_missing && pending.is_none() {
-                ui.label(i18n("A font for the selected language was not found. Some characters may be missing."));
-            }
-            close = ui.button(i18n("Close")).clicked();
+                    close = ui.button(i18n("Close")).clicked();
                 });
             },
         );
@@ -1517,6 +1514,9 @@ impl App {
                 ui.label(i18n(
                     "The selected translation is unavailable; English is shown.",
                 ));
+            }
+            if self.language_font_missing && pending.is_none() {
+                ui.label(i18n("A font for the selected language was not found. Some characters may be missing."));
             }
             close = ui.button(i18n("Close")).clicked();
         });
