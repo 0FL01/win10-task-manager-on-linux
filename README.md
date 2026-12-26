@@ -349,7 +349,12 @@ See [provenance](docs/PROVENANCE.md) for original authors, source revisions and 
 The interface (`crates/mc-ui/src/win10/`) is new and was implemented clean-room from measurements
 (`docs/win10-spec/`). Bugs of Task Manager are not Mission Center's; to support the backend, see the
 [Mission Center project](https://gitlab.com/mission-center-devs/mission-center) and
-[Weblate](https://hosted.weblate.org/engage/mission-center/) for translations.
+[Weblate](https://hosted.weblate.org/engage/mission-center/) for upstream Mission Center translations.
+
+**Task Manager translations:** direct pull requests to `po/*.po` are welcome.
+The project owns its own catalogs, including UI strings not found in the
+upstream Weblate. See [Contributing translations](CONTRIBUTING.md) for the
+workflow and validation commands.
 
 ## License
 

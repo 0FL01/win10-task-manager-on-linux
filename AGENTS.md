@@ -19,7 +19,7 @@ Task Manager: system monitor (processes, CPU, memory, disk, network, GPU, servic
 - `docs/win10-spec/` — clean-room visual spec (`spec.md`) and pixel probes (`probes.json`); `tools/measure_refs.py` reproduces the measurements from local screenshots in `references/` (git-ignored, never committed).
 - `subprojects/magpie` — tracked backend sources, separate Cargo workspace; GPU collectors are in `platform-linux/src/gpus/`; hwmon fans and temperature sensors in `platform-linux/src/fan/`. Only its nested `platform-linux/crates/app-rummage` is a required submodule.
 - `support/bundle-gpu-libs.py` — private GPU ABI staging/verification; daemon-only relative RUNPATH, no redistributed NVIDIA driver or global loader override.
-- `po/` — gettext translations (Weblate); `data/` — icons, desktop/metainfo.
+- `po/` — gettext translations (project-owned, Mission Center attribution preserved); `data/` — icons, desktop/metainfo.
 
 ## Rules (Win10 look, clean room)
 - Implement only from `docs/win10-spec/spec.md`: no Microsoft pixels, icons, fonts or code in the repository; draw icons ourselves; never commit `references/`.
@@ -35,7 +35,8 @@ Task Manager: system monitor (processes, CPU, memory, disk, network, GPU, servic
 - GPU percentages use the busiest engine; groups deduplicate PIDs/DRM clients before summing each engine. Unknown is not zero; device memory never comes from process sums. Collect counters on the host-side backend, not the Flatpak GUI.
 - Repaint only on events (new readings, input, icon decoded). Never call `request_repaint()` unconditionally. Hidden windows run `logic` only. The one continuous animation is the Cooling fan glyphs (`win10/fan_spin.rs`): it requests frames (≥ 1/240 s apart, vsync-paced) only while a visible rotor moves, View → "Animate fans" is on and updates are not paused.
 - Rebuild table rows / format strings / graph geometry only when data, sort, filter, size or expansion change.
-- Translatable strings use `mc_core::i18n::{i18n, i18n_f, ni18n_f, ...}` with msgids identical to the GTK app (see `docs/port-spec/`); mnemonic underscores are part of the msgid, strip them for display with `strip_mnemonic`.
+- Translatable strings use `mc_core::i18n::{i18n, i18n_f, ni18n_f, ...}` with shared msgids preserved from the GTK app (see `docs/port-spec/`); mnemonic underscores are part of the msgid, strip them for display with `strip_mnemonic`.
+- New Task Manager strings and direct translation PRs are maintained in `po/` (see `CONTRIBUTING.md`). Use the pinned `i18n` Nix dev shell and `python3 support/i18n.py sync` after source-key changes; run `python3 support/i18n.py check` without mutating catalogs before commit. Preserve translator credits, plural rules, and fuzzy/obsolete history.
 - No `Arc<Mutex<AppState>>`; views mutate state through `Cx` and typed `Command`s.
 - Recorded fixtures (`--dump-readings`) contain private process data: keep them under `testkit/fixtures/live/` (git-ignored). Tests use `mc_magpie::synthetic_series`.
 - Start nested compositors only after establishing an owned private session bus and private HOME/XDG/runtime boundary, including in ad-hoc ignored scripts; `--virtual`, a separate socket or a process session is not isolation. Use supported `cargo xtask bench-idle` (`perf/README.md`).

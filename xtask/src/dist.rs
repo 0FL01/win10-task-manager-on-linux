@@ -224,17 +224,45 @@ pub fn hwdb(root: &Path, out_dir: &Path) -> Result<PathBuf, String> {
     Ok(out_dir.join("hw.db"))
 }
 
-fn languages(root: &Path) -> Vec<String> {
-    fs::read_to_string(root.join("po/LINGUAS"))
-        .unwrap_or_default()
-        .split_whitespace()
-        .filter(|l| !l.starts_with('#'))
-        .map(str::to_owned)
-        .collect()
+fn languages(root: &Path) -> Result<Vec<String>, String> {
+    let path = root.join("po/LINGUAS");
+    let source = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    parse_languages(&source)
+}
+
+fn parse_languages(source: &str) -> Result<Vec<String>, String> {
+    let mut result = Vec::new();
+    for line in source.lines() {
+        for lang in line
+            .split('#')
+            .next()
+            .unwrap_or_default()
+            .split_whitespace()
+        {
+            let (base, region) = match lang.split_once('_') {
+                Some((base, region)) => (base, Some(region)),
+                None => (lang, None),
+            };
+            let valid = matches!(base.len(), 2 | 3)
+                && base.bytes().all(|b| b.is_ascii_lowercase())
+                && region.is_none_or(|r| r.len() == 2 && r.bytes().all(|b| b.is_ascii_uppercase()));
+            if !valid || lang == "en" {
+                return Err(format!("invalid locale identifier in LINGUAS: {lang}"));
+            }
+            if result.iter().any(|value| value == lang) {
+                return Err(format!("duplicate locale identifier in LINGUAS: {lang}"));
+            }
+            result.push(lang.to_owned());
+        }
+    }
+    if result.is_empty() {
+        return Err("LINGUAS is empty".into());
+    }
+    Ok(result)
 }
 
 pub fn compile_mo(root: &Path, out: &Path) -> Result<(), String> {
-    for lang in languages(root) {
+    for lang in languages(root)? {
         let dir = out.join(&lang).join("LC_MESSAGES");
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         run(Command::new("msgfmt")
@@ -245,61 +273,13 @@ pub fn compile_mo(root: &Path, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn rust_sources(root: &Path) -> Vec<PathBuf> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-        let Ok(entries) = fs::read_dir(dir) else {
-            return;
-        };
-        let mut entries: Vec<_> = entries.flatten().map(|e| e.path()).collect();
-        entries.sort();
-        for p in entries {
-            if p.is_dir() {
-                walk(&p, out);
-            } else if p.extension().is_some_and(|e| e == "rs") {
-                out.push(p);
-            }
-        }
-    }
-    let mut files = vec![];
-    for d in [
-        "crates/mc-core/src",
-        "crates/mc-ui/src",
-        "apps/taskmanager/src",
-    ] {
-        walk(&root.join(d), &mut files);
-    }
-    files
-}
-
-/// Extracts msgids from the Rust sources (same keywords as the GTK build) plus the
-/// desktop/metainfo files into `po/taskmanager.pot`.
+/// Keep the existing cargo xtask pot entry point, but share the extractor
+/// and its pinned gettext contract with contributors and the CI check.
 pub fn update_pot(root: &Path) -> Result<(), String> {
-    let mut cmd = Command::new("xgettext");
-    cmd.current_dir(root)
-        .args([
-            "--from-code=UTF-8",
-            "--add-comments",
-            "--package-name=taskmanager",
-        ])
-        .args(["-o", "po/taskmanager.pot", "--language=Rust"]);
-    for kw in ["n_", "i18n", "i18n_f", "ni18n_f:1,2", "pi18n:1c,2"] {
-        cmd.arg(format!("--keyword={kw}"));
-    }
-    for f in rust_sources(root) {
-        cmd.arg(f.strip_prefix(root).unwrap_or(&f));
-    }
-    run(&mut cmd)?;
-    run(Command::new("xgettext")
+    run(Command::new("python3")
         .current_dir(root)
-        .args([
-            "--join-existing",
-            "--package-name=taskmanager",
-            "-o",
-            "po/taskmanager.pot",
-        ])
-        .arg(format!("data/{APP_ID}.desktop.in"))
-        .arg(format!("data/{APP_ID}.metainfo.xml.in")))?;
-    Ok(())
+        .arg(root.join("support/i18n.py"))
+        .arg("pot"))
 }
 
 pub fn install(args: &[String]) -> Result<(), String> {
@@ -669,5 +649,34 @@ mod tests {
     #[test]
     fn printed_command_quotes_spaces_and_apostrophes() {
         assert_eq!(shell_quote(Path::new("/a b/c'd")), "'/a b/c'\\''d'");
+    }
+}
+
+#[cfg(test)]
+mod linguas_tests {
+    use super::parse_languages;
+
+    #[test]
+    fn comments_and_canonical_locale_tokens() {
+        assert_eq!(
+            parse_languages("# languages\ncs ru # comments\npt_BR\nzh_TW\n").unwrap(),
+            ["cs", "ru", "pt_BR", "zh_TW"]
+        );
+    }
+
+    #[test]
+    fn invalid_or_duplicate_locales_are_rejected() {
+        for invalid in [
+            "",
+            "# only comment",
+            "ru ru",
+            "../ru",
+            "ru.UTF-8",
+            "pt_br",
+            "en",
+            "/tmp",
+        ] {
+            assert!(parse_languages(invalid).is_err(), "{invalid}");
+        }
     }
 }

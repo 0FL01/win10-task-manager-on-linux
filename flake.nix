@@ -54,6 +54,12 @@
           program = "${taskmanager}/bin/taskmanager";
         };
       };
+      # Maintenance-only tools. The existing lock pins GNU gettext 1.0,
+      # which supports Rust extraction and validates rust-format entries.
+      devShells.${system}.i18n = pkgs.mkShell {
+        packages = [ pkgs.gettext (pkgs.python3.withPackages (ps: [ ps.polib ])) ];
+        GETTEXTDATADIRS = "${pkgs.gettext}/share/gettext-${pkgs.gettext.version}";
+      };
       devShells.${system}.smoke = pkgs.mkShell {
         packages = with pkgs; [ bash coreutils binutils python3 dbus xvfb-run desktop-file-utils mesa libglvnd vulkan-loader ];
         # Test-only software-rendering settings. Never force these on end users.

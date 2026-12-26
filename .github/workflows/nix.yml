@@ -28,6 +28,15 @@ jobs:
             sandbox = true
             max-jobs = 1
             cores = 4
+      - name: Check translation catalogs without modifying them
+        run: |
+          set -euo pipefail
+          nix develop --no-update-lock-file .#i18n --command bash -euo pipefail -c '
+            python3 support/i18n.py check
+            python3 -m unittest discover -s support/i18n-tests -v
+          '
+          git diff --exit-code -- po flake.lock
+          test -z "$(git status --porcelain -- po)"
       - name: Verify the flake input matches the native Git submodule
         run: |
           set -euo pipefail

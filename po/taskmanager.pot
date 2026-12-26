@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: taskmanager\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-08 14:29+0300\n"
+"POT-Creation-Date: 2026-12-26 17:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -184,306 +184,321 @@ msgstr ""
 msgid "JEDEC CL-tRCD-tRP-tRAS"
 msgstr ""
 
-#: crates/mc-core/src/table.rs:470
+#: crates/mc-core/src/table.rs:473
 msgid "Apps"
 msgstr ""
 
-#: crates/mc-core/src/table.rs:476 crates/mc-ui/src/cx.rs:66
+#: crates/mc-core/src/table.rs:479 crates/mc-ui/src/cx.rs:66
 #: crates/mc-ui/src/perf/cpu.rs:524
 msgid "Processes"
 msgstr ""
 
-#: crates/mc-core/src/table.rs:561
+#: crates/mc-core/src/table.rs:564
 msgid "User Services"
 msgstr ""
 
-#: crates/mc-core/src/table.rs:567
+#: crates/mc-core/src/table.rs:570
 msgid "System Services"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:268
+#: crates/mc-ui/src/app.rs:286
 msgid "Launch shortcuts saved in the desktop settings."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:436
+#: crates/mc-ui/src/app.rs:454
 msgid "Hardware access enabled."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:437
+#: crates/mc-ui/src/app.rs:455
 msgid "Local monitoring stopped; permanent access revoked."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:587
+#: crates/mc-ui/src/app.rs:647
 msgid "Cancelling the pending operation before revoking access…"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:608
+#: crates/mc-ui/src/app.rs:668
 msgid "Cancellation requested; waiting for the authorized operation to finish."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:667
+#: crates/mc-ui/src/app.rs:727
 msgid "The hardware request could not be queued. Try again."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:683
+#: crates/mc-ui/src/app.rs:743
 msgid "Waiting for hardware authorization…"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:684
+#: crates/mc-ui/src/app.rs:744
 msgid "Disabling hardware access…"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:685
+#: crates/mc-ui/src/app.rs:745
 msgid "Waiting for service installation authorization…"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:686 crates/mc-ui/src/perf/mem_slots.rs:339
+#: crates/mc-ui/src/app.rs:746 crates/mc-ui/src/perf/mem_slots.rs:339
 msgid "Reading SPD…"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:816
+#: crates/mc-ui/src/app.rs:816 crates/mc-ui/src/app.rs:1084
+#: crates/mc-ui/src/app.rs:2203 crates/mc-ui/src/app.rs:2212
+#: crates/mc-ui/src/app.rs:2241 crates/mc-ui/src/app.rs:2265
+#: crates/mc-ui/src/dialogs.rs:497 crates/mc-ui/src/dialogs.rs:507
+msgid "Search"
+msgstr ""
+
+#: crates/mc-ui/src/app.rs:823 crates/mc-ui/src/app.rs:1414
+#: crates/mc-ui/src/perf/mem_slots.rs:350 crates/mc-ui/src/smart.rs:278
+#: crates/mc-ui/src/smart.rs:352
+msgid "Close"
+msgstr ""
+
+#: crates/mc-ui/src/app.rs:974
 msgid "Run new task"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:820
+#: crates/mc-ui/src/app.rs:978
 msgid "Exit"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:835
+#: crates/mc-ui/src/app.rs:993
 msgid "Waiting for the window manager to confirm always on top."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:840
+#: crates/mc-ui/src/app.rs:998
 msgid "Always on top is unavailable on this desktop."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:843
+#: crates/mc-ui/src/app.rs:1001
 msgid "The window manager could not find the Task Manager window."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:846
+#: crates/mc-ui/src/app.rs:1004
 msgid "The window manager could not identify a unique Task Manager window."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:849
+#: crates/mc-ui/src/app.rs:1007
 msgid "The window manager did not apply the requested always-on-top state."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:852
+#: crates/mc-ui/src/app.rs:1010
 msgid "The window manager did not confirm always on top in time."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:855
+#: crates/mc-ui/src/app.rs:1013
 msgid "Could not communicate with the window manager to set always on top."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:858
+#: crates/mc-ui/src/app.rs:1016
 msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:864
+#: crates/mc-ui/src/app.rs:1022
 msgid "Always on top"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:872 crates/mc-ui/src/dialogs.rs:514
+#: crates/mc-ui/src/app.rs:1030 crates/mc-ui/src/dialogs.rs:518
 msgid "Keyboard Shortcuts"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:891 crates/mc-ui/src/dialogs.rs:473
+#: crates/mc-ui/src/app.rs:1049 crates/mc-ui/src/dialogs.rs:477
 msgid "Show Keyboard Shortcuts"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:897 crates/mc-ui/src/app.rs:1199
+#: crates/mc-ui/src/app.rs:1055 crates/mc-ui/src/app.rs:1387
 msgid "Extended hardware monitoring"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:908
+#: crates/mc-ui/src/app.rs:1066
 msgid "Install hardware monitoring service…"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:917
+#: crates/mc-ui/src/app.rs:1075
 #, rust-format
 msgid "About {}"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:925
+#: crates/mc-ui/src/app.rs:1090
 msgid "Theme"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:928
+#: crates/mc-ui/src/app.rs:1093
 msgid "Light"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:929
+#: crates/mc-ui/src/app.rs:1094
 msgid "Dark"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:930 crates/mc-ui/src/perf/system.rs:54
+#: crates/mc-ui/src/app.rs:1095 crates/mc-ui/src/perf/system.rs:54
 #: crates/mc-ui/src/perf/system.rs:71 crates/mc-ui/src/perf/system.rs:268
 msgid "System"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:938
+#: crates/mc-ui/src/app.rs:1103
 msgid "Refresh now"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:944
+#: crates/mc-ui/src/app.rs:1109
 msgid "Group by type"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:949
+#: crates/mc-ui/src/app.rs:1115
 msgid "Expand all"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:952
+#: crates/mc-ui/src/app.rs:1118
 msgid "Collapse all"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:959
+#: crates/mc-ui/src/app.rs:1125
 msgid "Show virtual network adapters"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:968
+#: crates/mc-ui/src/app.rs:1134
 msgid "Animate fans"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:974
+#: crates/mc-ui/src/app.rs:1140
 msgid "Update speed"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:975 crates/mc-ui/src/perf/cooling.rs:386
+#: crates/mc-ui/src/app.rs:1141 crates/mc-ui/src/perf/cooling.rs:386
 msgid "High"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:975
+#: crates/mc-ui/src/app.rs:1141
 msgid "Normal"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:975
+#: crates/mc-ui/src/app.rs:1141
 msgid "Low"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:984
+#: crates/mc-ui/src/app.rs:1150
 msgid "Paused"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1026
+#: crates/mc-ui/src/app.rs:1193
 msgid "Create new task"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1034
+#: crates/mc-ui/src/app.rs:1201
 msgid "Type the name of a program and Task Manager will start it."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1038
+#: crates/mc-ui/src/app.rs:1205
 msgid "Open:"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1051
+#: crates/mc-ui/src/app.rs:1218
 msgid "Cancel"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1056
+#: crates/mc-ui/src/app.rs:1223
 msgid "OK"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1096
+#: crates/mc-ui/src/app.rs:1268
 msgid "File"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1096
+#: crates/mc-ui/src/app.rs:1268
 msgid "Options"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1096 crates/mc-ui/src/app.rs:1998
-#: crates/mc-ui/src/win10/performance.rs:408
+#: crates/mc-ui/src/app.rs:1268 crates/mc-ui/src/app.rs:2260
+#: crates/mc-ui/src/app.rs:2441 crates/mc-ui/src/win10/performance.rs:408
 msgid "View"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1119
+#: crates/mc-ui/src/app.rs:1291
 msgid "Fewer details"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1121
+#: crates/mc-ui/src/app.rs:1293
 msgid "More details"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1129 crates/mc-ui/src/app.rs:1136
-#: crates/mc-ui/src/win10/details.rs:307
-#: crates/mc-ui/src/win10/processes.rs:617
+#: crates/mc-ui/src/app.rs:1301 crates/mc-ui/src/app.rs:1364
+#: crates/mc-ui/src/win10/details.rs:309
+#: crates/mc-ui/src/win10/processes.rs:718
 msgid "End task"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1202
+#: crates/mc-ui/src/app.rs:1390
 msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1204
+#: crates/mc-ui/src/app.rs:1392
 msgid "Off"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1205
+#: crates/mc-ui/src/app.rs:1393
 msgid "Temporary"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1206
+#: crates/mc-ui/src/app.rs:1394
 msgid "Persistent"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1209
+#: crates/mc-ui/src/app.rs:1397
 msgid "Revoked"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1210
+#: crates/mc-ui/src/app.rs:1398
 msgid "Granted"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1211
+#: crates/mc-ui/src/app.rs:1399
 msgid "Unconfirmed"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1213
+#: crates/mc-ui/src/app.rs:1401
 msgid "Access"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1213
+#: crates/mc-ui/src/app.rs:1401
 msgid "Permanent grant"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1215
+#: crates/mc-ui/src/app.rs:1403
 msgid ""
 "Without an installed helper, authorization runs administrator code embedded "
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1216
+#: crates/mc-ui/src/app.rs:1404
 msgid "Retry hardware access…"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1219
+#: crates/mc-ui/src/app.rs:1407
 msgid "Revoke permanent access"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1222
+#: crates/mc-ui/src/app.rs:1410
 msgid "Cancel operation"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1223
+#: crates/mc-ui/src/app.rs:1411
 msgid "Install service…"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1226 crates/mc-ui/src/perf/mem_slots.rs:350
-#: crates/mc-ui/src/smart.rs:278 crates/mc-ui/src/smart.rs:352
-msgid "Close"
+#: crates/mc-ui/src/app.rs:2245 crates/mc-ui/src/dialogs.rs:215
+#: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
+#: crates/mc-ui/src/win10/details.rs:250 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/services.rs:202
+msgid "Name"
 msgstr ""
 
-#: crates/mc-ui/src/app.rs:1955 crates/mc-ui/src/app.rs:1960
-#: crates/mc-ui/src/app.rs:1969 crates/mc-ui/src/app.rs:1990
+#: crates/mc-ui/src/app.rs:2398 crates/mc-ui/src/app.rs:2403
+#: crates/mc-ui/src/app.rs:2412 crates/mc-ui/src/app.rs:2433
 #: crates/mc-ui/src/perf/cpu.rs:520 crates/mc-ui/src/perf/gpu.rs:563
 #: crates/mc-ui/src/perf/gpu.rs:997
 msgid "Utilization"
@@ -493,7 +508,7 @@ msgstr ""
 msgid "Performance"
 msgstr ""
 
-#: crates/mc-ui/src/cx.rs:68 crates/mc-ui/src/win10/services.rs:205
+#: crates/mc-ui/src/cx.rs:68 crates/mc-ui/src/win10/services.rs:252
 msgid "Details"
 msgstr ""
 
@@ -501,89 +516,82 @@ msgstr ""
 msgid "Services"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:167
+#: crates/mc-ui/src/dialogs.rs:171
 msgid "Service Details"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:171 crates/mc-ui/src/perf/battery.rs:419
+#: crates/mc-ui/src/dialogs.rs:175 crates/mc-ui/src/perf/battery.rs:419
 #: crates/mc-ui/src/perf/mod.rs:817
 msgid "State"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:172
+#: crates/mc-ui/src/dialogs.rs:176
 msgid "The current state of the service"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:178
+#: crates/mc-ui/src/dialogs.rs:182
 msgid "Restart service"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:185
+#: crates/mc-ui/src/dialogs.rs:189
 msgid "Stop service"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:192
+#: crates/mc-ui/src/dialogs.rs:196
 msgid "Start service"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:201 crates/mc-ui/src/win10/details.rs:78
-#: crates/mc-ui/src/win10/services.rs:89
+#: crates/mc-ui/src/dialogs.rs:205 crates/mc-ui/src/win10/details.rs:122
+#: crates/mc-ui/src/win10/services.rs:91
 msgid "Running"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:203 crates/mc-ui/src/perf/network.rs:44
-#: crates/mc-ui/src/win10/services.rs:91
+#: crates/mc-ui/src/dialogs.rs:207 crates/mc-ui/src/perf/network.rs:44
+#: crates/mc-ui/src/win10/services.rs:93
 msgid "Failed"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:205 crates/mc-ui/src/win10/services.rs:93
+#: crates/mc-ui/src/dialogs.rs:209 crates/mc-ui/src/win10/services.rs:95
 msgid "Stopped"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:211 crates/mc-ui/src/smart.rs:387
-#: crates/mc-ui/src/smart.rs:409 crates/mc-ui/src/win10/details.rs:248
-#: crates/mc-ui/src/win10/processes.rs:76
-#: crates/mc-ui/src/win10/services.rs:155
-msgid "Name"
-msgstr ""
-
-#: crates/mc-ui/src/dialogs.rs:221 crates/mc-ui/src/win10/services.rs:157
+#: crates/mc-ui/src/dialogs.rs:225 crates/mc-ui/src/win10/services.rs:204
 msgid "Description"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:231 crates/mc-ui/src/win10/details.rs:250
-#: crates/mc-ui/src/win10/services.rs:158
+#: crates/mc-ui/src/dialogs.rs:235 crates/mc-ui/src/win10/details.rs:252
+#: crates/mc-ui/src/win10/services.rs:205
 msgid "Status"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:236
+#: crates/mc-ui/src/dialogs.rs:240
 msgid "Enabled"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:250 crates/mc-ui/src/perf/cpu.rs:248
+#: crates/mc-ui/src/dialogs.rs:254 crates/mc-ui/src/perf/cpu.rs:248
 #: crates/mc-ui/src/perf/memory.rs:587 crates/mc-ui/src/perf/network.rs:187
 #: crates/mc-ui/src/perf/network.rs:260 crates/mc-ui/src/smart.rs:40
-#: crates/mc-ui/src/smart.rs:117 crates/mc-ui/src/win10/details.rs:139
+#: crates/mc-ui/src/smart.rs:117 crates/mc-ui/src/win10/details.rs:182
 msgid "N/A"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:253
+#: crates/mc-ui/src/dialogs.rs:257
 msgid "Process ID"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:261
+#: crates/mc-ui/src/dialogs.rs:265
 msgid "User"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:269 crates/mc-ui/src/win10/services.rs:159
+#: crates/mc-ui/src/dialogs.rs:273 crates/mc-ui/src/win10/services.rs:206
 msgid "Group"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:277
+#: crates/mc-ui/src/dialogs.rs:281
 msgid "File Location"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:279 crates/mc-ui/src/perf/batteries.rs:204
+#: crates/mc-ui/src/dialogs.rs:283 crates/mc-ui/src/perf/batteries.rs:204
 #: crates/mc-ui/src/perf/battery.rs:59 crates/mc-ui/src/perf/battery.rs:349
 #: crates/mc-ui/src/perf/cpu.rs:214 crates/mc-ui/src/perf/cpu.rs:230
 #: crates/mc-ui/src/perf/cpu.rs:240 crates/mc-ui/src/perf/cpu.rs:245
@@ -597,219 +605,215 @@ msgstr ""
 #: crates/mc-ui/src/perf/network.rs:43 crates/mc-ui/src/perf/network.rs:121
 #: crates/mc-ui/src/perf/network.rs:186 crates/mc-ui/src/perf/network.rs:306
 #: crates/mc-ui/src/perf/network.rs:307 crates/mc-ui/src/smart.rs:140
-#: crates/mc-ui/src/smart.rs:380 crates/mc-ui/src/win10/details.rs:83
+#: crates/mc-ui/src/smart.rs:380 crates/mc-ui/src/win10/details.rs:127
 msgid "Unknown"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:291 crates/mc-ui/src/dialogs.rs:387
+#: crates/mc-ui/src/dialogs.rs:295 crates/mc-ui/src/dialogs.rs:391
 msgid "Process"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:292
+#: crates/mc-ui/src/dialogs.rs:296
 msgid "Process and user information"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:317
+#: crates/mc-ui/src/dialogs.rs:321
 msgid "Logs"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:324
+#: crates/mc-ui/src/dialogs.rs:328
 msgid "Copy logs to clipboard"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:356
+#: crates/mc-ui/src/dialogs.rs:360
 msgid "_Quit"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:384
+#: crates/mc-ui/src/dialogs.rs:388
 msgid "Section Header"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:385
+#: crates/mc-ui/src/dialogs.rs:389
 msgid "Service"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:386
+#: crates/mc-ui/src/dialogs.rs:390
 msgid "App"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:390
+#: crates/mc-ui/src/dialogs.rs:394
 msgid "App ID"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:392 crates/mc-ui/src/win10/details.rs:249
-#: crates/mc-ui/src/win10/processes.rs:77
-#: crates/mc-ui/src/win10/services.rs:156
+#: crates/mc-ui/src/dialogs.rs:396 crates/mc-ui/src/win10/details.rs:251
+#: crates/mc-ui/src/win10/processes.rs:79
+#: crates/mc-ui/src/win10/services.rs:203
 msgid "PID"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:408 crates/mc-ui/src/perf/mem_slots.rs:331
+#: crates/mc-ui/src/dialogs.rs:412 crates/mc-ui/src/perf/mem_slots.rs:331
 #: crates/mc-ui/src/smart.rs:200
 msgid "Type"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:412
+#: crates/mc-ui/src/dialogs.rs:416
 msgid "Command Line"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:425
+#: crates/mc-ui/src/dialogs.rs:429
 msgid "Resource Usage"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:431 crates/mc-ui/src/perf/cooling.rs:114
+#: crates/mc-ui/src/dialogs.rs:435 crates/mc-ui/src/perf/cooling.rs:114
 #: crates/mc-ui/src/perf/cpu.rs:107 crates/mc-ui/src/perf/cpu.rs:587
-#: crates/mc-ui/src/win10/details.rs:252 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:254 crates/mc-ui/src/win10/processes.rs:80
 msgid "CPU"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:433 crates/mc-ui/src/perf/memory.rs:81
+#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/perf/memory.rs:81
 #: crates/mc-ui/src/perf/memory.rs:559 crates/mc-ui/src/perf/system.rs:164
-#: crates/mc-ui/src/win10/details.rs:253 crates/mc-ui/src/win10/processes.rs:79
+#: crates/mc-ui/src/win10/details.rs:255 crates/mc-ui/src/win10/processes.rs:81
 msgid "Memory"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:436 crates/mc-ui/src/win10/processes.rs:80
+#: crates/mc-ui/src/dialogs.rs:440 crates/mc-ui/src/win10/processes.rs:82
 msgid "Swap"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:438
+#: crates/mc-ui/src/dialogs.rs:442
 msgid "Drives"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:442 crates/mc-ui/src/perf/battery.rs:80
-#: crates/mc-ui/src/win10/processes.rs:82
+#: crates/mc-ui/src/dialogs.rs:446 crates/mc-ui/src/perf/battery.rs:80
+#: crates/mc-ui/src/win10/processes.rs:84
 msgid "Network"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:445 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:254 crates/mc-ui/src/win10/processes.rs:83
+#: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
+#: crates/mc-ui/src/win10/details.rs:256 crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:446 crates/mc-ui/src/win10/details.rs:255
-#: crates/mc-ui/src/win10/processes.rs:84
+#: crates/mc-ui/src/dialogs.rs:450 crates/mc-ui/src/win10/details.rs:257
+#: crates/mc-ui/src/win10/processes.rs:86
 msgid "GPU engine"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:448 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/dialogs.rs:452 crates/mc-ui/src/win10/processes.rs:87
 msgid "GPU Memory"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:469
+#: crates/mc-ui/src/dialogs.rs:473
 msgid "Global"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:471
+#: crates/mc-ui/src/dialogs.rs:475
 msgid "Open Menu"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:472
+#: crates/mc-ui/src/dialogs.rs:476
 msgid "Close Window"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:474
+#: crates/mc-ui/src/dialogs.rs:478
 msgid "Show Performance Page"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:475
+#: crates/mc-ui/src/dialogs.rs:479
 msgid "Show Apps Page"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:476
+#: crates/mc-ui/src/dialogs.rs:480
 msgid "Show Services Page"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:478
+#: crates/mc-ui/src/dialogs.rs:482
 msgid "Toggle Sidebar"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:483
+#: crates/mc-ui/src/dialogs.rs:487
 msgid "Performance Page"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:485
+#: crates/mc-ui/src/dialogs.rs:489
 msgid "Copy Device Information"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:486
+#: crates/mc-ui/src/dialogs.rs:490
 msgid "Toggle Summary Mode"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:487
+#: crates/mc-ui/src/dialogs.rs:491
 msgid "Select a Device"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:491
+#: crates/mc-ui/src/dialogs.rs:495
 msgid "Apps Page"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:493 crates/mc-ui/src/dialogs.rs:503
-msgid "Search"
-msgstr ""
-
-#: crates/mc-ui/src/dialogs.rs:494 crates/mc-ui/src/dialogs.rs:504
+#: crates/mc-ui/src/dialogs.rs:498 crates/mc-ui/src/dialogs.rs:508
 msgid "Collapse All"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:495
+#: crates/mc-ui/src/dialogs.rs:499
 msgid "Stop App or Process"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:496
+#: crates/mc-ui/src/dialogs.rs:500
 msgid "Force Stop App or Process"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:497 crates/mc-ui/src/dialogs.rs:508
+#: crates/mc-ui/src/dialogs.rs:501 crates/mc-ui/src/dialogs.rs:512
 msgid "Show Details Dialog"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:501
+#: crates/mc-ui/src/dialogs.rs:505
 msgid "Services Page"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:505
+#: crates/mc-ui/src/dialogs.rs:509
 msgid "Start Service"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:506
+#: crates/mc-ui/src/dialogs.rs:510
 msgid "Stop Service"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:507
+#: crates/mc-ui/src/dialogs.rs:511
 msgid "Restart Service"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:529
+#: crates/mc-ui/src/dialogs.rs:533
 msgid "Hold to pause"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:552 crates/mc-ui/src/dialogs.rs:553
+#: crates/mc-ui/src/dialogs.rs:556 crates/mc-ui/src/dialogs.rs:557
 msgid "translator-credits"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:559
+#: crates/mc-ui/src/dialogs.rs:563
 msgid "Based on Mission Center"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:562
+#: crates/mc-ui/src/dialogs.rs:566
 msgid ""
 "Uses the Mission Center statistics backend (magpie) and code from the "
 "Mission Center project."
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:571
+#: crates/mc-ui/src/dialogs.rs:575
 msgid "Standing on the shoulders of giants"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:576
+#: crates/mc-ui/src/dialogs.rs:580
 msgid "And many more... Thank you all!"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:594
+#: crates/mc-ui/src/dialogs.rs:598
 msgid "System Information"
 msgstr ""
 
-#: crates/mc-ui/src/dialogs.rs:596
+#: crates/mc-ui/src/dialogs.rs:600
 msgid "Copy All"
 msgstr ""
 
@@ -1380,13 +1384,13 @@ msgstr ""
 msgid "VRAM temperature"
 msgstr ""
 
-#: crates/mc-ui/src/perf/gpu.rs:580 crates/mc-ui/src/win10/details.rs:256
-#: crates/mc-ui/src/win10/processes.rs:86
+#: crates/mc-ui/src/perf/gpu.rs:580 crates/mc-ui/src/win10/details.rs:258
+#: crates/mc-ui/src/win10/processes.rs:88
 msgid "Dedicated GPU memory"
 msgstr ""
 
-#: crates/mc-ui/src/perf/gpu.rs:585 crates/mc-ui/src/win10/details.rs:257
-#: crates/mc-ui/src/win10/processes.rs:87
+#: crates/mc-ui/src/perf/gpu.rs:585 crates/mc-ui/src/win10/details.rs:259
+#: crates/mc-ui/src/win10/processes.rs:89
 msgid "Shared GPU memory"
 msgstr ""
 
@@ -2205,8 +2209,8 @@ msgstr ""
 msgid "Failed To Eject"
 msgstr ""
 
-#: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:310
-#: crates/mc-ui/src/win10/processes.rs:621
+#: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:312
+#: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
 msgstr ""
 
@@ -2250,27 +2254,27 @@ msgstr ""
 msgid "Virtual Terminal"
 msgstr ""
 
-#: crates/mc-ui/src/win10/details.rs:79
+#: crates/mc-ui/src/win10/details.rs:123
 msgid "Sleeping"
 msgstr ""
 
-#: crates/mc-ui/src/win10/details.rs:80
+#: crates/mc-ui/src/win10/details.rs:124
 msgid "Waiting"
 msgstr ""
 
-#: crates/mc-ui/src/win10/details.rs:81
+#: crates/mc-ui/src/win10/details.rs:125
 msgid "Suspended"
 msgstr ""
 
-#: crates/mc-ui/src/win10/details.rs:82
+#: crates/mc-ui/src/win10/details.rs:126
 msgid "Zombie"
 msgstr ""
 
-#: crates/mc-ui/src/win10/details.rs:251
+#: crates/mc-ui/src/win10/details.rs:253
 msgid "User name"
 msgstr ""
 
-#: crates/mc-ui/src/win10/details.rs:314
+#: crates/mc-ui/src/win10/details.rs:316
 msgid "Copy"
 msgstr ""
 
@@ -2334,36 +2338,36 @@ msgstr ""
 msgid "Link utilization is unavailable: no usable link speed data."
 msgstr ""
 
-#: crates/mc-ui/src/win10/processes.rs:81
+#: crates/mc-ui/src/win10/processes.rs:83
 msgid "Disk"
 msgstr ""
 
-#: crates/mc-ui/src/win10/processes.rs:369
+#: crates/mc-ui/src/win10/processes.rs:453
 #, rust-format
 msgid "All network interfaces: {}"
 msgstr ""
 
-#: crates/mc-ui/src/win10/processes.rs:626
+#: crates/mc-ui/src/win10/processes.rs:727
 msgid "Properties"
 msgstr ""
 
-#: crates/mc-ui/src/win10/processes.rs:675
+#: crates/mc-ui/src/win10/processes.rs:776
 msgid "Background processes"
 msgstr ""
 
-#: crates/mc-ui/src/win10/services.rs:95
+#: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"
 msgstr ""
 
-#: crates/mc-ui/src/win10/services.rs:195
+#: crates/mc-ui/src/win10/services.rs:242
 msgid "Start"
 msgstr ""
 
-#: crates/mc-ui/src/win10/services.rs:198
+#: crates/mc-ui/src/win10/services.rs:245
 msgid "Stop"
 msgstr ""
 
-#: crates/mc-ui/src/win10/services.rs:201
+#: crates/mc-ui/src/win10/services.rs:248
 msgid "Restart"
 msgstr ""
 
@@ -2385,10 +2389,6 @@ msgid ""
 "Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
 
-#: data/io.github.taskmanager.TaskManager.metainfo.xml.in:6
-msgid "Task Manager Developers"
-msgstr ""
-
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
 msgid ""
 "Task Manager shows the processes, performance, details and services of your "
@@ -2404,11 +2404,4 @@ msgid ""
 "statistics backend (magpie) and code from the Mission Center project by the "
 "Mission Center Developers (GPL-3.0-or-later). Its interface is written from "
 "scratch with egui."
-msgstr ""
-
-#: data/io.github.taskmanager.TaskManager.metainfo.xml.in:39
-msgid ""
-"New interface in the style of a classic desktop task manager; per-process "
-"network usage without extra permissions; interface state kept across "
-"restarts."
 msgstr ""
