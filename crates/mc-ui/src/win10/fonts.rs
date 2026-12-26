@@ -22,7 +22,10 @@
 //! `assets/fonts/OFL.txt`), at its original width. The system sans-serif and egui's bundled
 //! fonts follow as fallbacks for glyphs Open Sans does not cover. A selected locale can add
 //! one script-aware fallback face (including a face in an installed TTC/OTC collection).
+//! The language picker has independent, script-specific families so its autonyms do not
+//! disappear or use the wrong regional face when the active interface language changes.
 
+use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -31,6 +34,7 @@ use egui::epaint::text::{FontTweak, VariationCoords};
 use egui::{FontData, FontDefinitions, FontFamily};
 
 const OPEN_SANS: &[u8] = include_bytes!("../../assets/fonts/OpenSans-Variable.ttf");
+const PICKER_BASE: &str = "picker-base";
 
 /// Named font families besides `Proportional` (= Regular) and `Monospace`.
 pub const LIGHT: &str = "light";
@@ -49,6 +53,7 @@ pub struct Fonts {
     pub system_mono: Option<PathBuf>,
     locale_script: Option<LocaleScript>,
     locale_fallback: Option<FontSource>,
+    picker: Arc<PickerFonts>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,9 +70,28 @@ enum LocaleScript {
     Korean,
     Arabic,
     Devanagari,
+    Persian,
+    Hebrew,
+    Georgian,
+    Tamil,
+    Thai,
 }
 
 impl LocaleScript {
+    const ALL: [Self; 11] = [
+        Self::ChineseSimplified,
+        Self::ChineseTraditional,
+        Self::Japanese,
+        Self::Korean,
+        Self::Arabic,
+        Self::Devanagari,
+        Self::Persian,
+        Self::Hebrew,
+        Self::Georgian,
+        Self::Tamil,
+        Self::Thai,
+    ];
+
     fn from_locale(locale: &str) -> Option<Self> {
         let locale = locale.split(['.', '@']).next()?.to_ascii_lowercase();
         let mut parts = locale.split(['_', '-']);
@@ -83,6 +107,11 @@ impl LocaleScript {
             "ko" => Some(Self::Korean),
             "ar" => Some(Self::Arabic),
             "hi" => Some(Self::Devanagari),
+            "fa" => Some(Self::Persian),
+            "he" => Some(Self::Hebrew),
+            "ka" => Some(Self::Georgian),
+            "ta" => Some(Self::Tamil),
+            "th" => Some(Self::Thai),
             _ => None,
         }
     }
@@ -95,13 +124,42 @@ impl LocaleScript {
             Self::Korean => "ko",
             Self::Arabic => "ar",
             Self::Devanagari => "hi",
+            Self::Persian => "fa",
+            Self::Hebrew => "he",
+            Self::Georgian => "ka",
+            Self::Tamil => "ta",
+            Self::Thai => "th",
+        }
+    }
+
+    fn is_cjk(self) -> bool {
+        matches!(
+            self,
+            Self::ChineseSimplified | Self::ChineseTraditional | Self::Japanese | Self::Korean
+        )
+    }
+
+    fn picker_family(self) -> &'static str {
+        match self {
+            Self::ChineseSimplified => "picker-zh-cn",
+            Self::ChineseTraditional => "picker-zh-tw",
+            Self::Japanese => "picker-ja",
+            Self::Korean => "picker-ko",
+            Self::Arabic => "picker-ar",
+            Self::Devanagari => "picker-hi",
+            Self::Persian => "picker-fa",
+            Self::Hebrew => "picker-he",
+            Self::Georgian => "picker-ka",
+            Self::Tamil => "picker-ta",
+            Self::Thai => "picker-th",
         }
     }
 
     /// Cache at most one discovery (including a negative result) per supported script.
     /// This also bounds the process-lifetime font mappings when the user switches languages.
     fn discover(self) -> Option<FontSource> {
-        static CACHE: [OnceLock<Option<FontSource>>; 6] = [const { OnceLock::new() }; 6];
+        static CACHE: [OnceLock<Option<FontSource>>; LocaleScript::ALL.len()] =
+            [const { OnceLock::new() }; LocaleScript::ALL.len()];
         CACHE[self as usize]
             .get_or_init(|| {
                 let lang = self.fontconfig_lang();
@@ -209,10 +267,10 @@ fn valid_face_header(mut file: impl Read + Seek, index: u32) -> bool {
 /// Maps an installed font once per process as a borrowed slice. Epaint copies owned font data
 /// when building faces, so this avoids an additional heap copy of large collections. Repeated
 /// language switches use the same canonical filename mapping even for different TTC faces.
-/// Base sans/mono plus six fixed locale slots are bounded; the hard cap also protects against
+/// Base sans/mono plus the fixed script slots are bounded; the hard cap also protects against
 /// repeated discoveries of changed font paths during the process lifetime.
 fn read_static(path: &Path, allow_heap_copy: bool) -> Option<&'static [u8]> {
-    const MAX_FILES: usize = 10;
+    const MAX_FILES: usize = LocaleScript::ALL.len() + 4;
     static FILES: Mutex<Vec<(PathBuf, &'static [u8])>> = Mutex::new(Vec::new());
     let path = std::fs::canonicalize(path).ok()?;
     let mut files = FILES.lock().unwrap_or_else(PoisonError::into_inner);
@@ -234,6 +292,96 @@ fn read_static(path: &Path, allow_heap_copy: bool) -> Option<&'static [u8]> {
     Some(bytes)
 }
 
+/// A picker label uses its own family, never the active locale's fallback chain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PickerLabelFont {
+    Base,
+    Script(LocaleScript),
+}
+
+#[derive(Debug, Default)]
+struct PickerFonts {
+    faces: Vec<(LocaleScript, Arc<FontData>)>,
+    // Missing entry means we cannot guarantee the complete autonym is renderable.
+    autonyms: BTreeMap<&'static str, PickerLabelFont>,
+}
+
+impl FontSource {
+    fn font_data(&self) -> Option<FontData> {
+        let bytes = read_static(&self.path, false)?;
+        let mut data = FontData::from_static(bytes);
+        data.index = self.index;
+        Some(data)
+    }
+}
+
+fn face_covers(face: &ttf_parser::Face<'_>, text: &str) -> bool {
+    text.chars()
+        .all(|c| c.is_whitespace() || face.glyph_index(c).is_some())
+}
+
+impl PickerFonts {
+    fn discover(system_sans: Option<&Path>) -> Self {
+        // Only fixed script candidates, once, outside any UI pass. FontData shares the
+        // existing mmap cache; TTC paths shared by four regional faces are mapped once.
+        let sources = std::thread::scope(|scope| {
+            let workers = LocaleScript::ALL.map(|script| scope.spawn(move || script.discover()));
+            workers.map(|worker| worker.join().unwrap_or_default())
+        });
+        Self::from_sources(system_sans, &sources)
+    }
+
+    fn from_sources(
+        system_sans: Option<&Path>,
+        sources: &[Option<FontSource>; LocaleScript::ALL.len()],
+    ) -> Self {
+        let open_sans = ttf_parser::Face::parse(OPEN_SANS, 0).expect("bundled Open Sans");
+        let system_bytes = system_sans.and_then(|path| read_static(path, true));
+        let system_sans = system_bytes.and_then(|bytes| ttf_parser::Face::parse(bytes, 0).ok());
+        let mut picker = Self::default();
+        for &(id, native, _) in mc_core::i18n::LANGUAGES {
+            let base_covers = || {
+                native.chars().all(|c| {
+                    c.is_whitespace()
+                        || open_sans.glyph_index(c).is_some()
+                        || system_sans
+                            .as_ref()
+                            .is_some_and(|font| font.glyph_index(c).is_some())
+                })
+            };
+            let label_font = if let Some(script) = LocaleScript::from_locale(id) {
+                // In particular, never silently display a Chinese variant using a
+                // Japanese face or a partially matching fontconfig fallback.
+                let data = sources[script as usize]
+                    .as_ref()
+                    .and_then(FontSource::font_data)
+                    .filter(|data| {
+                        ttf_parser::Face::parse(&data.font, data.index)
+                            .is_ok_and(|face| face_covers(&face, native))
+                    });
+                if let Some(data) = data {
+                    if !picker.faces.iter().any(|(s, _)| *s == script) {
+                        picker.faces.push((script, Arc::new(data)));
+                    }
+                    PickerLabelFont::Script(script)
+                } else if !script.is_cjk() && base_covers() {
+                    // The ordinary fonts can already cover some autonyms even
+                    // without an installed fontconfig match for the full language.
+                    PickerLabelFont::Base
+                } else {
+                    continue;
+                }
+            } else if base_covers() {
+                PickerLabelFont::Base
+            } else {
+                continue;
+            };
+            picker.autonyms.insert(id, label_font);
+        }
+        picker
+    }
+}
+
 impl Fonts {
     pub fn discover() -> Self {
         // Fixed-size parallel discovery before any rendering. Locale-specific discoveries
@@ -241,12 +389,36 @@ impl Fonts {
         std::thread::scope(|scope| {
             let sans = scope.spawn(|| fc_match("sans-serif:style=Regular"));
             let mono = scope.spawn(|| fc_match("monospace:style=Regular"));
+            let system_sans = sans.join().unwrap_or_default();
+            let system_mono = mono.join().unwrap_or_default();
+            let picker = Arc::new(PickerFonts::discover(system_sans.as_deref()));
             Self {
-                system_sans: sans.join().unwrap_or_default(),
-                system_mono: mono.join().unwrap_or_default(),
+                system_sans,
+                system_mono,
+                picker,
                 ..Self::default()
             }
         })
+    }
+
+    /// Use the exact autonym only when all its characters are available. The caller still
+    /// searches the native spelling even if the English label is displayed.
+    pub fn picker_label(&self, id: &str, native: &str, english: &str) -> egui::RichText {
+        match self.picker.autonyms.get(id) {
+            Some(label_font) => {
+                let text = if native == english {
+                    native.to_owned()
+                } else {
+                    format!("{native} ({english})")
+                };
+                let name = match label_font {
+                    PickerLabelFont::Base => PICKER_BASE,
+                    PickerLabelFont::Script(script) => script.picker_family(),
+                };
+                egui::RichText::new(text).family(family(name))
+            }
+            None => egui::RichText::new(english).family(family(PICKER_BASE)),
+        }
     }
 
     /// Prepare a fallback for the effective catalog locale. Call from a startup or locale
@@ -289,12 +461,10 @@ impl Fonts {
             name.to_owned()
         }
 
-        let locale_name = self.locale_fallback.as_ref().and_then(|source| {
-            let bytes = read_static(&source.path, false)?;
-            let mut data = FontData::from_static(bytes);
-            data.index = source.index;
-            Some(insert(&mut fonts, "locale-sans", data))
-        });
+        let locale_name = self
+            .locale_fallback
+            .as_ref()
+            .and_then(|source| Some(insert(&mut fonts, "locale-sans", source.font_data()?)));
         let mut fallback = vec![];
         // Prioritize the requested script face over a generic system fallback for missing
         // glyphs (especially Han variants), but always leave Open Sans primary.
@@ -310,7 +480,7 @@ impl Fonts {
                 FontData::from_static(bytes),
             ));
         }
-        fallback.extend(egui_proportional);
+        fallback.extend(egui_proportional.iter().cloned());
 
         // Weight axis values of Regular, Light, Semilight and Semibold; the width axis stays at
         // its default 100.
@@ -338,6 +508,33 @@ impl Fonts {
             fonts
                 .families
                 .insert(family(name), chains.next().unwrap_or_default());
+        }
+
+        // Picker-only chains. Open Sans draws the Latin suffix and the script face
+        // supplies the autonym, without an active-locale dependency. Keep the normal
+        // UI families above exactly as they were (no extra fallback traversal).
+        let mut picker_base = vec!["open-sans-regular".to_owned()];
+        if fonts.font_data.contains_key("system-sans") {
+            picker_base.push("system-sans".to_owned());
+        }
+        picker_base.extend(egui_proportional);
+        fonts
+            .families
+            .insert(family(PICKER_BASE), picker_base.clone());
+        let mut picker_face_keys = BTreeMap::new();
+        for (script, data) in &self.picker.faces {
+            let name = script.picker_family();
+            // Arabic/Persian/Hebrew/etc. may resolve to exactly the same face.
+            // Reuse it inside egui too; different TTC indices are NOT interchangeable.
+            let key = picker_face_keys
+                .entry((data.font.as_ptr(), data.index))
+                .or_insert_with(|| {
+                    fonts.font_data.insert(name.to_owned(), Arc::clone(data));
+                    name.to_owned()
+                });
+            let mut chain = picker_base.clone();
+            chain.insert(1, key.clone());
+            fonts.families.insert(family(name), chain);
         }
 
         if let Some(bytes) = self
@@ -381,6 +578,11 @@ mod tests {
             ("ko", Some(Korean)),
             ("ar", Some(Arabic)),
             ("hi_IN", Some(Devanagari)),
+            ("fa", Some(Persian)),
+            ("he", Some(Hebrew)),
+            ("ka", Some(Georgian)),
+            ("ta", Some(Tamil)),
+            ("th", Some(Thai)),
             ("de_DE", None),
             ("ru_RU", None),
             ("en", None),
@@ -481,6 +683,142 @@ mod tests {
             definitions.font_data["system-sans"].font.as_ptr(),
             "a file reused by different faces must use the same mapping"
         );
+    }
+
+    #[test]
+    fn picker_missing_or_incomplete_faces_use_english_without_replacing_ui_fonts() {
+        let path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/fonts/OpenSans-Variable.ttf");
+        // A valid but script-incomplete Latin face must not be accepted as a
+        // CJK or Arabic font just because a discovery returned a path.
+        let mut sources = std::array::from_fn(|_| None);
+        sources[LocaleScript::Japanese as usize] = Some(FontSource {
+            path: path.clone(),
+            index: 0,
+        });
+        sources[LocaleScript::Arabic as usize] = Some(FontSource { path, index: 0 });
+        let picker = Arc::new(PickerFonts::from_sources(None, &sources));
+        assert!(picker.faces.is_empty());
+        let fonts = Fonts {
+            picker,
+            ..Fonts::default()
+        };
+        let definitions = fonts.definitions();
+        let base = family(PICKER_BASE);
+        let plain = Fonts::default().definitions();
+        assert_eq!(
+            definitions.families[&FontFamily::Proportional],
+            plain.families[&FontFamily::Proportional]
+        );
+        assert_eq!(definitions.families[&base][0], "open-sans-regular");
+        for &(id, native, english) in mc_core::i18n::LANGUAGES {
+            let label = fonts.picker_label(id, native, english);
+            if matches!(id, "ar" | "ja" | "zh" | "zh_TW" | "ko") {
+                assert_eq!(label.text(), english, "{id}");
+                assert!(!fonts.picker.autonyms.contains_key(id), "{id}");
+            } else if let Some(PickerLabelFont::Base) = fonts.picker.autonyms.get(id) {
+                let expected = if native == english {
+                    native.to_owned()
+                } else {
+                    format!("{native} ({english})")
+                };
+                assert_eq!(label.text(), expected, "{id}");
+            } else {
+                assert_eq!(label.text(), english, "{id}");
+            }
+            assert!(label.text().is_ascii() || fonts.picker.autonyms.contains_key(id));
+        }
+    }
+
+    /// Requires fonts for all scripts in the shipping catalog list. Check the
+    /// production picker families and glyphs with the UI in an unrelated locale,
+    /// not just whether the selected language's general font chain has glyphs.
+    #[test]
+    #[ignore = "requires installed Arabic, Hebrew, Indic, Georgian, Thai and CJK fonts"]
+    fn installed_picker_faces_render_all_autonyms_across_switches() {
+        use egui::epaint::text::{Fonts as PaintFonts, TextOptions};
+
+        let base = Fonts::discover();
+        assert_eq!(base.picker.autonyms.len(), mc_core::i18n::LANGUAGES.len());
+        assert_eq!(base.picker.faces.len(), LocaleScript::ALL.len());
+        // The standard CI Noto collection has distinct regional faces in one
+        // file. The same mmap must not collapse those into a single TTC index.
+        let cjk_faces = base
+            .picker
+            .faces
+            .iter()
+            .filter(|(script, _)| script.is_cjk())
+            .map(|(_, data)| data)
+            .collect::<Vec<_>>();
+        for (i, face) in cjk_faces.iter().enumerate() {
+            for other in &cjk_faces[i + 1..] {
+                assert!(
+                    face.font.as_ptr() != other.font.as_ptr() || face.index != other.index,
+                    "CJK regional faces collapsed to the same file/index"
+                );
+            }
+        }
+
+        for active in ["en", "ar", "ja", "zh_TW", "ko", "en"] {
+            let fonts = base.for_locale(active);
+            assert!(Arc::ptr_eq(&base.picker, &fonts.picker));
+            let definitions = fonts.definitions();
+            // The language-picker fonts must never affect normal glyph selection.
+            for ui_family in [
+                FontFamily::Proportional,
+                FontFamily::Monospace,
+                family(LIGHT),
+                family(SEMILIGHT),
+                family(SEMIBOLD),
+            ] {
+                assert!(
+                    !definitions.families[&ui_family]
+                        .iter()
+                        .any(|name| name.starts_with("picker-"))
+                );
+            }
+            let mut renderer = PaintFonts::new(TextOptions::default(), definitions);
+            for &(id, native, english) in mc_core::i18n::LANGUAGES {
+                let expected = if native == english {
+                    native.to_owned()
+                } else {
+                    format!("{native} ({english})")
+                };
+                let label = fonts.picker_label(id, native, english);
+                assert_eq!(label.text(), expected, "{active}/{id}");
+                let label_family = match fonts.picker.autonyms[id] {
+                    PickerLabelFont::Base => family(PICKER_BASE),
+                    PickerLabelFont::Script(script) => {
+                        let name = script.picker_family();
+                        let selected = script.discover().expect(id);
+                        let key = &renderer.definitions().families[&family(name)][1];
+                        let data = &renderer.definitions().font_data[key];
+                        assert_eq!(data.index, selected.index, "{active}/{id}");
+                        assert_eq!(
+                            data.font.as_ptr(),
+                            read_static(&selected.path, false).unwrap().as_ptr(),
+                            "{active}/{id}"
+                        );
+                        family(name)
+                    }
+                };
+                let mut font = renderer.fonts.font(&label_family);
+                let chars = font.characters();
+                for c in expected.chars().filter(|c| !c.is_whitespace()) {
+                    assert!(chars.contains_key(&c), "{active}/{id}: {c:?} missing");
+                }
+                let galley = renderer.with_pixels_per_point(1.0).layout_no_wrap(
+                    expected,
+                    egui::FontId::new(14., label_family),
+                    egui::Color32::WHITE,
+                );
+                assert_eq!(galley.rows.len(), 1, "{active}/{id}");
+                assert!(
+                    !galley.rows[0].visuals.glyph_vertex_range.is_empty(),
+                    "{active}/{id}"
+                );
+            }
+        }
     }
 
     /// Opt in on a node with all four CJK fonts installed. Does not rely on a particular

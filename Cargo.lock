@@ -2348,6 +2348,7 @@ dependencies = [
  "memmap2",
  "resvg",
  "serde_json",
+ "ttf-parser",
 ]
 
 [[package]]

@@ -1480,10 +1480,11 @@ impl App {
                         {
                             return;
                         }
-                        let label = if title == english || choice == LocaleChoice::System {
-                            title.to_owned()
-                        } else {
-                            format!("{title} ({english})")
+                        let label = match choice {
+                            LocaleChoice::Language(id) => {
+                                self.language_fonts.picker_label(id, title, english)
+                            }
+                            _ => egui::RichText::new(title),
                         };
                         if ui
                             .push_id(id, |ui| {

@@ -17,6 +17,7 @@ image.workspace = true
 freedesktop-icons.workspace = true
 memmap2 = "0.9"
 resvg = "0.45"
+ttf-parser = "0.25"
 
 [dev-dependencies]
 egui_kittest.workspace = true
