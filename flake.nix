@@ -39,6 +39,7 @@
         default = taskmanager;
         inherit taskmanager;
         nixos-smoke = import ./packaging/nix/nixos-smoke.nix { inherit pkgs taskmanager; };
+        nixos-hyprland-anr = import ./packaging/nix/nixos-hyprland-anr.nix { inherit pkgs taskmanager; };
         nixos-metrics = import ./packaging/nix/nixos-metrics.nix { inherit pkgs taskmanager; };
         nixos-metrics-minimal = import ./packaging/nix/nixos-metrics.nix {
           inherit pkgs taskmanager;
