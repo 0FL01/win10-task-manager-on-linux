@@ -73,7 +73,8 @@ pub struct CoolingView<'a> {
     pub stopped_names: &'a str,
     pub sensors: &'a [ChipGroup<SensorCard>],
     pub detail: Option<PageView<'a>>,
-    /// Changes with every applied reading: cached layouts key on it
+    /// Presentation revision: changes on applied readings and language changes.
+    /// Cached layouts may contain translated text; it is not a sample counter.
     pub generation: u64,
 }
 
@@ -466,10 +467,10 @@ impl DevicePage for CoolingPage {
             return false;
         }
         self.max_duration = env.max_duration.clone();
+        self.generation += 1;
         if env.presentation_only {
             self.summary.heading = i18n("Cooling");
         } else {
-            self.generation += 1;
             self.reconcile_fans(&fans);
             self.reconcile_sensors(&sensors);
         }
@@ -748,5 +749,67 @@ mod tests {
             assert_eq!(view.detail.unwrap().model, "A");
         }
         assert_eq!(page.summary.graph.generation(), generation);
+    }
+
+    #[test]
+    fn presentation_refresh_invalidates_cooling_layout_without_adding_samples() {
+        use crate::perf::graph_evidence;
+
+        let config = Config::default();
+        let mut readings = Readings::new();
+        readings.fans = vec![fan(4, 1, 900, "A")];
+        readings.temperatures = vec![TemperatureSensor {
+            temp_index: 7,
+            chip: readings.fans[0].chip.clone(),
+            label: Some("M2_1".into()),
+            input_millicelsius: Some(31_000),
+            ..Default::default()
+        }];
+        let mut page = CoolingPage::new();
+        assert!(update(&mut page, &readings));
+        readings.fans[0].rpm = 850;
+        readings.temperatures[0].input_millicelsius = Some(32_000);
+        assert!(update(&mut page, &readings));
+
+        let fan_key = page.fans[0].entry.key().to_owned();
+        let sensor_key = page.sensors[0].key().to_owned();
+        let history = |page: &mut CoolingPage| {
+            let overview = graph_evidence::graph(&page.summary.graph);
+            let details = [&fan_key, &sensor_key].map(|key| {
+                let view = page.win10_cooling_view(&config, Some(key)).unwrap();
+                let panel = view.detail.unwrap().panels.into_iter().next().unwrap();
+                assert_eq!(panel.graphs.len(), 1);
+                graph_evidence::graph(panel.graphs[0])
+            });
+            (overview, details)
+        };
+        let before = page.generation;
+        let graph_before = page.summary.graph.generation();
+        let samples = history(&mut page);
+        assert_eq!(page.generation, before, "view creation is not a revision");
+        page.relocalize(
+            &readings,
+            &UpdateEnv {
+                presentation_only: true,
+                ..UpdateEnv::new(&config)
+            },
+        );
+        let view = page.win10_cooling_view(&config, Some(&fan_key)).unwrap();
+        assert_eq!(
+            view.generation,
+            before + 1,
+            "layout key must change while paused"
+        );
+        assert_eq!(page.summary.graph.generation(), graph_before);
+        assert_eq!(history(&mut page), samples);
+        assert_eq!(page.generation, before + 1);
+
+        assert!(update(&mut page, &readings));
+        assert_eq!(
+            page.generation,
+            before + 2,
+            "new readings still invalidate layouts"
+        );
+        assert_ne!(history(&mut page), samples);
     }
 }
