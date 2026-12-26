@@ -10,8 +10,7 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:10+0000\n"
 "PO-Revision-Date: 2026-02-13 10:09+0000\n"
 "Last-Translator: Loc Huynh <huynhloc.contact@gmail.com>\n"
-"Language-Team: Vietnamese <https://hosted.weblate.org/projects/mission-"
-"center/mission-center/vi/>\n"
+"Language-Team: Vietnamese <https://hosted.weblate.org/projects/mission-center/mission-center/vi/>\n"
 "Language: vi\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -73,87 +72,94 @@ msgstr "Chưa đầy một phút"
 
 #: crates/mc-core/src/gpu.rs:22
 msgid "3D"
-msgstr ""
+msgstr "3D"
 
 #: crates/mc-core/src/gpu.rs:23
 msgctxt "GPU engine"
 msgid "Copy"
-msgstr ""
+msgstr "Sao chép"
 
 #: crates/mc-core/src/gpu.rs:24
 msgid "Compute"
-msgstr ""
+msgstr "Tính toán"
 
 #: crates/mc-core/src/gpu.rs:25
 msgid "Video Encode"
-msgstr ""
+msgstr "Mã hóa video"
 
 #: crates/mc-core/src/gpu.rs:26
 msgid "Video Decode"
-msgstr ""
+msgstr "Giải mã video"
 
 #: crates/mc-core/src/gpu.rs:27 crates/mc-ui/src/perf/gpu.rs:1102
 msgid "Video Encode/Decode"
-msgstr ""
+msgstr "Mã hóa/giải mã video"
 
 #: crates/mc-core/src/gpu.rs:28
 msgid "Video"
-msgstr ""
+msgstr "Video"
 
 #: crates/mc-core/src/gpu.rs:29
 msgid "Video Enhance"
-msgstr ""
+msgstr "Cải thiện video"
 
 #: crates/mc-core/src/gpu.rs:37 crates/mc-ui/src/perf/gpu.rs:1104
 msgid ""
 "Encoding and decoding share one hardware queue; the driver does not count "
 "them separately"
 msgstr ""
+"Mã hóa và giải mã dùng chung một hàng đợi phần cứng; trình điều khiển không "
+"đếm riêng hai hoạt động"
 
 #: crates/mc-core/src/gpu.rs:43
 msgid "Measured by the GPU driver"
-msgstr ""
+msgstr "Được đo bởi trình điều khiển GPU"
 
 #: crates/mc-core/src/gpu.rs:45
 msgid "Partial GPU data: some engines or processes are not observable"
 msgstr ""
+"Dữ liệu GPU không đầy đủ: không thể quan sát một số khối xử lý hoặc tiến "
+"trình"
 
 #: crates/mc-core/src/gpu.rs:48
 msgid "Permission denied while reading GPU process counters"
-msgstr ""
+msgstr "Không có quyền đọc bộ đếm GPU theo tiến trình"
 
 #: crates/mc-core/src/gpu.rs:50
 msgid "Collecting GPU counters; waiting for the next sample"
-msgstr ""
+msgstr "Đang thu thập bộ đếm GPU; chờ mẫu tiếp theo"
 
 #: crates/mc-core/src/gpu.rs:51
 msgid "The GPU driver has not supplied a fresh sample"
-msgstr ""
+msgstr "Trình điều khiển GPU chưa cung cấp mẫu mới"
 
 #: crates/mc-core/src/gpu.rs:53
 msgid "The GPU driver or its monitoring interface is unavailable"
-msgstr ""
+msgstr "Trình điều khiển GPU hoặc giao diện giám sát không khả dụng"
 
 #: crates/mc-core/src/gpu.rs:55
 msgid "The GPU driver does not provide this counter"
-msgstr ""
+msgstr "Trình điều khiển GPU không cung cấp bộ đếm này"
 
 #: crates/mc-core/src/gpu.rs:56
 msgid "GPU telemetry is not available for this process"
-msgstr ""
+msgstr "Dữ liệu đo GPU không khả dụng cho tiến trình này"
 
 #: crates/mc-core/src/gpu.rs:105
 #, rust-format
 msgid "GPU {} - {}"
-msgstr ""
+msgstr "GPU {} - {}"
 
 #: crates/mc-core/src/gpu.rs:117
 msgid "Only overall utilization is available; the active engine is unknown"
 msgstr ""
+"Chỉ có mức sử dụng tổng thể; không xác định được khối xử lý đang hoạt động"
 
 #: crates/mc-core/src/gpu.rs:142
 msgid "Driver-reported allocation; residency is not available"
 msgstr ""
+"Dung lượng cấp phát do trình điều khiển báo cáo; không có thông tin về phần "
+"thực sự nằm trong bộ nhớ"
 
 #: crates/mc-core/src/i18n.rs:556 crates/mc-core/src/i18n.rs:561
 #: crates/mc-core/src/table.rs:479 crates/mc-ui/src/cx.rs:66
@@ -163,27 +169,27 @@ msgstr "Quy trình"
 
 #: crates/mc-core/src/spd.rs:186
 msgid "SPD memory type"
-msgstr ""
+msgstr "Loại bộ nhớ SPD"
 
 #: crates/mc-core/src/spd.rs:187
 msgid "Base checksum"
-msgstr ""
+msgstr "Tổng kiểm tra cơ sở"
 
 #: crates/mc-core/src/spd.rs:189
 msgid "Maximum JEDEC data rate"
-msgstr ""
+msgstr "Tốc độ dữ liệu JEDEC tối đa"
 
 #: crates/mc-core/src/spd.rs:192
 msgid "tCK minimum"
-msgstr ""
+msgstr "tCK tối thiểu"
 
 #: crates/mc-core/src/spd.rs:194
 msgid "Supported CAS latencies"
-msgstr ""
+msgstr "Độ trễ CAS được hỗ trợ"
 
 #: crates/mc-core/src/spd.rs:218
 msgid "JEDEC CL-tRCD-tRP-tRAS"
-msgstr ""
+msgstr "JEDEC CL-tRCD-tRP-tRAS"
 
 #: crates/mc-core/src/table.rs:473 crates/mc-ui/src/table.rs:187
 msgid "Apps"
@@ -199,43 +205,44 @@ msgstr "Dịch vụ hệ thống"
 
 #: crates/mc-ui/src/app.rs:348
 msgid "Launch shortcuts saved in the desktop settings."
-msgstr ""
+msgstr "Đã lưu phím tắt khởi chạy trong thiết lập màn hình nền."
 
 #: crates/mc-ui/src/app.rs:526
 msgid "Hardware access enabled."
-msgstr ""
+msgstr "Đã bật quyền truy cập phần cứng."
 
 #: crates/mc-ui/src/app.rs:529
 msgid "Local monitoring stopped; permanent access revoked."
-msgstr ""
+msgstr "Đã dừng giám sát cục bộ; quyền truy cập vĩnh viễn đã bị thu hồi."
 
 #: crates/mc-ui/src/app.rs:723
 msgid "Cancelling the pending operation before revoking access…"
-msgstr ""
+msgstr "Đang hủy thao tác chờ xử lý trước khi thu hồi quyền truy cập…"
 
 #: crates/mc-ui/src/app.rs:745
-msgid "Cancellation requested; waiting for the authorized operation to finish."
-msgstr ""
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
+msgstr "Đã yêu cầu hủy; đang chờ thao tác được cấp quyền hoàn tất."
 
 #: crates/mc-ui/src/app.rs:804
 msgid "The hardware request could not be queued. Try again."
-msgstr ""
+msgstr "Không thể đưa yêu cầu phần cứng vào hàng đợi. Hãy thử lại."
 
 #: crates/mc-ui/src/app.rs:821
 msgid "Waiting for hardware authorization…"
-msgstr ""
+msgstr "Đang chờ cấp quyền truy cập phần cứng…"
 
 #: crates/mc-ui/src/app.rs:823
 msgid "Disabling hardware access…"
-msgstr ""
+msgstr "Đang tắt quyền truy cập phần cứng…"
 
 #: crates/mc-ui/src/app.rs:825
 msgid "Waiting for service installation authorization…"
-msgstr ""
+msgstr "Đang chờ cấp quyền cài đặt dịch vụ…"
 
 #: crates/mc-ui/src/app.rs:827 crates/mc-ui/src/perf/mem_slots.rs:339
 msgid "Reading SPD…"
-msgstr ""
+msgstr "Đang đọc SPD…"
 
 #: crates/mc-ui/src/app.rs:897 crates/mc-ui/src/app.rs:1173
 #: crates/mc-ui/src/app.rs:2490 crates/mc-ui/src/app.rs:2499
@@ -248,57 +255,64 @@ msgstr "Tìm kiếm"
 #: crates/mc-ui/src/app.rs:1578 crates/mc-ui/src/perf/mem_slots.rs:350
 #: crates/mc-ui/src/smart.rs:278 crates/mc-ui/src/smart.rs:352
 msgid "Close"
-msgstr ""
+msgstr "Đóng"
 
 #: crates/mc-ui/src/app.rs:1060
 msgid "Run new task"
-msgstr ""
+msgstr "Chạy tác vụ mới"
 
 #: crates/mc-ui/src/app.rs:1064
 msgid "Exit"
-msgstr ""
+msgstr "Thoát"
 
 #: crates/mc-ui/src/app.rs:1079
 msgid "Waiting for the window manager to confirm always on top."
-msgstr ""
+msgstr "Đang chờ trình quản lý cửa sổ xác nhận chế độ luôn ở trên cùng."
 
 #: crates/mc-ui/src/app.rs:1084
 msgid "Always on top is unavailable on this desktop."
-msgstr ""
+msgstr "Chế độ luôn ở trên cùng không khả dụng trên màn hình nền này."
 
 #: crates/mc-ui/src/app.rs:1087
 msgid "The window manager could not find the Task Manager window."
-msgstr ""
+msgstr "Trình quản lý cửa sổ không tìm thấy cửa sổ Task Manager."
 
 #: crates/mc-ui/src/app.rs:1090
 msgid "The window manager could not identify a unique Task Manager window."
 msgstr ""
+"Trình quản lý cửa sổ không thể xác định duy nhất một cửa sổ Task Manager."
 
 #: crates/mc-ui/src/app.rs:1093
 msgid "The window manager did not apply the requested always-on-top state."
 msgstr ""
+"Trình quản lý cửa sổ không áp dụng chế độ luôn ở trên cùng được yêu cầu."
 
 #: crates/mc-ui/src/app.rs:1096
 msgid "The window manager did not confirm always on top in time."
 msgstr ""
+"Trình quản lý cửa sổ không xác nhận chế độ luôn ở trên cùng đúng thời hạn."
 
 #: crates/mc-ui/src/app.rs:1099
 msgid "Could not communicate with the window manager to set always on top."
 msgstr ""
+"Không thể liên lạc với trình quản lý cửa sổ để thiết lập chế độ luôn ở trên "
+"cùng."
 
 #: crates/mc-ui/src/app.rs:1102
 msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
 msgstr ""
+"Không thể xóa tập lệnh của trình quản lý cửa sổ. Đã vô hiệu hóa các thay đổi"
+" tiếp theo đối với chế độ luôn ở trên cùng."
 
 #: crates/mc-ui/src/app.rs:1108
 msgid "Always on top"
-msgstr ""
+msgstr "Luôn ở trên cùng"
 
 #: crates/mc-ui/src/app.rs:1116
 msgid "Language…"
-msgstr ""
+msgstr "Ngôn ngữ…"
 
 #: crates/mc-ui/src/app.rs:1119 crates/mc-ui/src/dialogs.rs:518
 msgid "Keyboard Shortcuts"
@@ -310,183 +324,185 @@ msgstr "Hiển thị phím tắt"
 
 #: crates/mc-ui/src/app.rs:1144 crates/mc-ui/src/app.rs:1551
 msgid "Extended hardware monitoring"
-msgstr ""
+msgstr "Giám sát phần cứng mở rộng"
 
 #: crates/mc-ui/src/app.rs:1155
 msgid "Install hardware monitoring service…"
-msgstr ""
+msgstr "Cài đặt dịch vụ giám sát phần cứng…"
 
 #: crates/mc-ui/src/app.rs:1164
 #, rust-format
 msgid "About {}"
-msgstr ""
+msgstr "Giới thiệu về {}"
 
 #: crates/mc-ui/src/app.rs:1179
 msgid "Theme"
-msgstr ""
+msgstr "Chủ đề"
 
 #: crates/mc-ui/src/app.rs:1182
 msgid "Light"
-msgstr ""
+msgstr "Sáng"
 
 #: crates/mc-ui/src/app.rs:1183
 msgid "Dark"
-msgstr ""
+msgstr "Tối"
 
 #: crates/mc-ui/src/app.rs:1184 crates/mc-ui/src/perf/system.rs:54
 #: crates/mc-ui/src/perf/system.rs:71 crates/mc-ui/src/perf/system.rs:141
 #: crates/mc-ui/src/perf/system.rs:271
 msgid "System"
-msgstr ""
+msgstr "Hệ thống"
 
 #: crates/mc-ui/src/app.rs:1192
 msgid "Refresh now"
-msgstr ""
+msgstr "Làm mới ngay"
 
 #: crates/mc-ui/src/app.rs:1198
 msgid "Group by type"
-msgstr ""
+msgstr "Nhóm theo loại"
 
 #: crates/mc-ui/src/app.rs:1204
 msgid "Expand all"
-msgstr ""
+msgstr "Mở rộng tất cả"
 
 #: crates/mc-ui/src/app.rs:1207
 msgid "Collapse all"
-msgstr ""
+msgstr "Thu gọn tất cả"
 
 #: crates/mc-ui/src/app.rs:1214
 msgid "Show virtual network adapters"
-msgstr ""
+msgstr "Hiển thị bộ điều hợp mạng ảo"
 
 #: crates/mc-ui/src/app.rs:1223
 msgid "Animate fans"
-msgstr ""
+msgstr "Hiệu ứng chuyển động của quạt"
 
 #: crates/mc-ui/src/app.rs:1229
 msgid "Update speed"
-msgstr ""
+msgstr "Tốc độ cập nhật"
 
 #: crates/mc-ui/src/app.rs:1230 crates/mc-ui/src/perf/cooling.rs:395
 msgid "High"
-msgstr ""
+msgstr "Cao"
 
 #: crates/mc-ui/src/app.rs:1230
 msgid "Normal"
-msgstr ""
+msgstr "Bình thường"
 
 #: crates/mc-ui/src/app.rs:1230
 msgid "Low"
-msgstr ""
+msgstr "Thấp"
 
 #: crates/mc-ui/src/app.rs:1239
 msgid "Paused"
-msgstr ""
+msgstr "Tạm dừng"
 
 #: crates/mc-ui/src/app.rs:1282
 msgid "Create new task"
-msgstr ""
+msgstr "Tạo tác vụ mới"
 
 #: crates/mc-ui/src/app.rs:1290
 msgid "Type the name of a program and Task Manager will start it."
-msgstr ""
+msgstr "Nhập tên chương trình để Task Manager khởi chạy."
 
 #: crates/mc-ui/src/app.rs:1294
 msgid "Open:"
-msgstr ""
+msgstr "Mở:"
 
 #: crates/mc-ui/src/app.rs:1307
 msgid "Cancel"
-msgstr ""
+msgstr "Hủy"
 
 #: crates/mc-ui/src/app.rs:1312
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: crates/mc-ui/src/app.rs:1336
 msgid "Language"
-msgstr ""
+msgstr "Ngôn ngữ"
 
 #: crates/mc-ui/src/app.rs:1340
 msgid "Search languages"
-msgstr ""
+msgstr "Tìm ngôn ngữ"
 
 #: crates/mc-ui/src/app.rs:1372
 msgid "System default"
-msgstr ""
+msgstr "Mặc định của hệ thống"
 
 #: crates/mc-ui/src/app.rs:1381
 msgid "Applying language…"
-msgstr ""
+msgstr "Đang áp dụng ngôn ngữ…"
 
 #: crates/mc-ui/src/app.rs:1384
 msgid "The selected translation is unavailable; English is shown."
-msgstr ""
+msgstr "Bản dịch đã chọn không khả dụng; đang hiển thị tiếng Anh."
 
 #: crates/mc-ui/src/app.rs:1431
 msgid "File"
-msgstr ""
+msgstr "Tệp"
 
 #: crates/mc-ui/src/app.rs:1431
 msgid "Options"
-msgstr ""
+msgstr "Tùy chọn"
 
 #: crates/mc-ui/src/app.rs:1431 crates/mc-ui/src/app.rs:2547
 #: crates/mc-ui/src/app.rs:2728 crates/mc-ui/src/win10/performance.rs:408
 msgid "View"
-msgstr ""
+msgstr "Xem"
 
 #: crates/mc-ui/src/app.rs:1454
 msgid "Fewer details"
-msgstr ""
+msgstr "Ít chi tiết hơn"
 
 #: crates/mc-ui/src/app.rs:1456
 msgid "More details"
-msgstr ""
+msgstr "Thêm chi tiết"
 
 #: crates/mc-ui/src/app.rs:1464 crates/mc-ui/src/app.rs:1527
 #: crates/mc-ui/src/win10/details.rs:324
 #: crates/mc-ui/src/win10/processes.rs:718
 msgid "End task"
-msgstr ""
+msgstr "Kết thúc tác vụ"
 
 #: crates/mc-ui/src/app.rs:1554
 msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
 msgstr ""
+"Nếu chưa cài dịch vụ, trình trợ giúp chỉ hoạt động đến khi đóng Task "
+"Manager. Cài đặt dịch vụ để duy trì quyền truy cập sau khi khởi động lại."
 
 #: crates/mc-ui/src/app.rs:1556
 msgid "Off"
-msgstr ""
+msgstr "Tắt"
 
 #: crates/mc-ui/src/app.rs:1557
 msgid "Temporary"
-msgstr ""
+msgstr "Tạm thời"
 
 #: crates/mc-ui/src/app.rs:1558
 msgid "Persistent"
-msgstr ""
+msgstr "Duy trì"
 
 #: crates/mc-ui/src/app.rs:1561
 msgid "Revoked"
-msgstr ""
+msgstr "Đã thu hồi"
 
 #: crates/mc-ui/src/app.rs:1562
 msgid "Granted"
-msgstr ""
+msgstr "Đã cấp"
 
 #: crates/mc-ui/src/app.rs:1563
 msgid "Unconfirmed"
-msgstr ""
+msgstr "Chưa xác nhận"
 
 #: crates/mc-ui/src/app.rs:1565
 msgid "Access"
-msgstr ""
+msgstr "Quyền truy cập"
 
 #: crates/mc-ui/src/app.rs:1565
 msgid "Permanent grant"
-msgstr ""
+msgstr "Quyền vĩnh viễn"
 
 #: crates/mc-ui/src/app.rs:1567
 msgid ""
@@ -494,26 +510,30 @@ msgid ""
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
 msgstr ""
+"Nếu chưa cài trình trợ giúp, quá trình cấp quyền sẽ chạy mã quản trị tích "
+"hợp trong bản dựng này. Khi trình trợ giúp đã cài đặt bị từ chối cấp quyền, "
+"ứng dụng không chuyển sang phương thức dự phòng."
 
 #: crates/mc-ui/src/app.rs:1568
 msgid "Retry hardware access…"
-msgstr ""
+msgstr "Thử lại quyền truy cập phần cứng…"
 
 #: crates/mc-ui/src/app.rs:1571
 msgid "Revoke permanent access"
-msgstr ""
+msgstr "Thu hồi quyền truy cập vĩnh viễn"
 
 #: crates/mc-ui/src/app.rs:1574
 msgid "Cancel operation"
-msgstr ""
+msgstr "Hủy thao tác"
 
 #: crates/mc-ui/src/app.rs:1575
 msgid "Install service…"
-msgstr ""
+msgstr "Cài đặt dịch vụ…"
 
 #: crates/mc-ui/src/app.rs:2532 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "Tên"
@@ -702,9 +722,8 @@ msgid "Memory"
 msgstr "Bộ nhớ"
 
 #: crates/mc-ui/src/dialogs.rs:440 crates/mc-ui/src/win10/processes.rs:82
-#, fuzzy
 msgid "Swap"
-msgstr "Đã sử dụng hoán đổi"
+msgstr "Swap"
 
 #: crates/mc-ui/src/dialogs.rs:442
 msgid "Drives"
@@ -716,14 +735,15 @@ msgid "Network"
 msgstr "Mạng"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
 #: crates/mc-ui/src/dialogs.rs:450 crates/mc-ui/src/win10/details.rs:272
 #: crates/mc-ui/src/win10/processes.rs:86
 msgid "GPU engine"
-msgstr ""
+msgstr "Khối xử lý GPU"
 
 #: crates/mc-ui/src/dialogs.rs:452 crates/mc-ui/src/win10/processes.rs:87
 msgid "GPU Memory"
@@ -811,7 +831,7 @@ msgstr "Khởi động lại dịch vụ"
 
 #: crates/mc-ui/src/dialogs.rs:533
 msgid "Hold to pause"
-msgstr ""
+msgstr "Giữ để tạm dừng"
 
 #: crates/mc-ui/src/dialogs.rs:556 crates/mc-ui/src/dialogs.rs:557
 msgid "translator-credits"
@@ -821,34 +841,36 @@ msgstr ""
 
 #: crates/mc-ui/src/dialogs.rs:563
 msgid "Based on Mission Center"
-msgstr ""
+msgstr "Dựa trên Mission Center"
 
 #: crates/mc-ui/src/dialogs.rs:566
 msgid ""
 "Uses the Mission Center statistics backend (magpie) and code from the "
 "Mission Center project."
 msgstr ""
+"Sử dụng backend thống kê của Mission Center (magpie) và mã từ dự án Mission "
+"Center."
 
 #: crates/mc-ui/src/dialogs.rs:575
 msgid "Standing on the shoulders of giants"
-msgstr ""
+msgstr "Đứng trên vai những người đi trước"
 
 #: crates/mc-ui/src/dialogs.rs:580
 msgid "And many more... Thank you all!"
-msgstr ""
+msgstr "Và nhiều người khác nữa... Cảm ơn tất cả mọi người!"
 
 #: crates/mc-ui/src/dialogs.rs:598
 msgid "System Information"
-msgstr ""
+msgstr "Thông tin hệ thống"
 
 #: crates/mc-ui/src/dialogs.rs:600
 msgid "Copy All"
-msgstr ""
+msgstr "Sao chép tất cả"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
-msgstr ""
+msgstr "Pin"
 
 #: crates/mc-ui/src/perf/batteries.rs:138 crates/mc-ui/src/perf/battery.rs:410
 #: crates/mc-ui/src/perf/battery.rs:493 crates/mc-ui/src/perf/cpu.rs:592
@@ -860,22 +882,22 @@ msgstr "100%"
 #: crates/mc-ui/src/perf/battery.rs:170 crates/mc-ui/src/perf/battery.rs:203
 #: crates/mc-ui/src/perf/battery.rs:310 crates/mc-ui/src/perf/battery.rs:349
 msgid "Battery"
-msgstr ""
+msgstr "Pin"
 
 #: crates/mc-ui/src/perf/batteries.rs:227
 #, rust-format
 msgid "{} device"
 msgid_plural "{} devices"
-msgstr[0] ""
+msgstr[0] "{} thiết bị"
 
 #: crates/mc-ui/src/perf/batteries.rs:247 crates/mc-ui/src/perf/battery.rs:439
 #: crates/mc-ui/src/perf/battery.rs:481 crates/mc-ui/src/perf/mod.rs:835
 msgid "Percentage"
-msgstr ""
+msgstr "Phần trăm"
 
 #: crates/mc-ui/src/perf/batteries.rs:248 crates/mc-ui/src/perf/battery.rs:483
 msgid " over "
-msgstr ""
+msgstr " trong "
 
 #: crates/mc-ui/src/perf/battery.rs:50 crates/mc-ui/src/perf/battery.rs:215
 #: crates/mc-ui/src/perf/battery.rs:335 crates/mc-ui/src/perf/battery.rs:384
@@ -886,11 +908,11 @@ msgstr "{}%"
 
 #: crates/mc-ui/src/perf/battery.rs:115 crates/mc-ui/src/perf/battery.rs:368
 msgid "Empty"
-msgstr ""
+msgstr "Cạn"
 
 #: crates/mc-ui/src/perf/battery.rs:116 crates/mc-ui/src/perf/battery.rs:365
 msgid "Full"
-msgstr ""
+msgstr "Đầy"
 
 #: crates/mc-ui/src/perf/battery.rs:211 crates/mc-ui/src/perf/battery.rs:331
 #: crates/mc-ui/src/perf/battery.rs:377 crates/mc-ui/src/perf/cpu.rs:246
@@ -907,31 +929,31 @@ msgstr "Không"
 #: crates/mc-ui/src/perf/battery.rs:309 crates/mc-ui/src/perf/battery.rs:348
 #, rust-format
 msgid "Battery {}"
-msgstr ""
+msgstr "Pin {}"
 
 #: crates/mc-ui/src/perf/battery.rs:375
 msgid "Firmware"
-msgstr ""
+msgstr "Firmware"
 
 #: crates/mc-ui/src/perf/battery.rs:441
 msgid "Energy"
-msgstr ""
+msgstr "Năng lượng"
 
 #: crates/mc-ui/src/perf/battery.rs:445
 msgid "Voltage"
-msgstr ""
+msgstr "Điện áp"
 
 #: crates/mc-ui/src/perf/battery.rs:448
 msgid "Power"
-msgstr ""
+msgstr "Công suất"
 
 #: crates/mc-ui/src/perf/battery.rs:452
 msgid "Time to "
-msgstr ""
+msgstr "Thời gian đến khi "
 
 #: crates/mc-ui/src/perf/battery.rs:455
 msgid "Charge Cycles"
-msgstr ""
+msgstr "Chu kỳ sạc"
 
 #: crates/mc-ui/src/perf/battery.rs:469 crates/mc-ui/src/perf/disk.rs:365
 msgid "Serial:"
@@ -948,11 +970,11 @@ msgstr "Dung lượng:"
 
 #: crates/mc-ui/src/perf/battery.rs:479
 msgid "Power Input"
-msgstr ""
+msgstr "Nguồn điện vào"
 
 #: crates/mc-ui/src/perf/battery.rs:492
 msgid "Battery Charge over past week"
-msgstr ""
+msgstr "Mức sạc pin trong tuần qua"
 
 #: crates/mc-ui/src/perf/battery.rs:512 crates/mc-ui/src/perf/cpu.rs:244
 #: crates/mc-ui/src/perf/fan.rs:177 crates/mc-ui/src/perf/gpu.rs:101
@@ -962,33 +984,33 @@ msgstr "Không được hỗ trợ"
 
 #: crates/mc-ui/src/perf/battery.rs:600 crates/mc-ui/src/perf/battery.rs:625
 msgid "Powering System:"
-msgstr ""
+msgstr "Cấp điện cho hệ thống:"
 
 #: crates/mc-ui/src/perf/cooling.rs:112 crates/mc-ui/src/perf/cooling.rs:677
 #: crates/mc-ui/src/perf/system.rs:81
 msgid "Motherboard"
-msgstr ""
+msgstr "Bo mạch chủ"
 
 #: crates/mc-ui/src/perf/cooling.rs:188 crates/mc-ui/src/perf/cooling.rs:470
 msgid "Cooling"
-msgstr ""
+msgstr "Làm mát"
 
 #: crates/mc-ui/src/perf/cooling.rs:306
 msgid "PWM duty cycle"
-msgstr ""
+msgstr "Hệ số chu kỳ PWM"
 
 #: crates/mc-ui/src/perf/cooling.rs:309
 msgid "Speed relative to the reported maximum"
-msgstr ""
+msgstr "Tốc độ so với mức tối đa được báo cáo"
 
 #: crates/mc-ui/src/perf/cooling.rs:317
 msgid "PWM"
-msgstr ""
+msgstr "PWM"
 
 #: crates/mc-ui/src/perf/cooling.rs:345 crates/mc-ui/src/perf/cooling.rs:508
 #, rust-format
 msgid "Stopped ({})"
-msgstr ""
+msgstr "Đã dừng ({})"
 
 #: crates/mc-ui/src/perf/cooling.rs:366 crates/mc-ui/src/perf/disk.rs:310
 #: crates/mc-ui/src/perf/fan.rs:60 crates/mc-ui/src/perf/fan.rs:136
@@ -999,36 +1021,36 @@ msgstr "{} RPM"
 
 #: crates/mc-ui/src/perf/cooling.rs:396
 msgid "Critical"
-msgstr ""
+msgstr "Nguy cấp"
 
 #: crates/mc-ui/src/perf/cooling.rs:409
 #, rust-format
 msgid "{}/{} fan"
 msgid_plural "{}/{} fans"
-msgstr[0] ""
+msgstr[0] "{}/{} quạt"
 
 #: crates/mc-ui/src/perf/cooling.rs:417
 #, rust-format
 msgid "{} sensor"
 msgid_plural "{} sensors"
-msgstr[0] ""
+msgstr[0] "{} cảm biến"
 
 #: crates/mc-ui/src/perf/cooling.rs:489
 #, rust-format
 msgid "Max {}"
-msgstr ""
+msgstr "Tối đa {}"
 
 #: crates/mc-ui/src/perf/cooling.rs:500
 msgid "Hottest sensor"
-msgstr ""
+msgstr "Cảm biến nóng nhất"
 
 #: crates/mc-ui/src/perf/cooling.rs:513 crates/mc-ui/src/perf/fan.rs:164
 msgid "Fan speed over "
 msgstr "Tốc độ quạt tăng lên "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1036,49 +1058,50 @@ msgstr "{} °C"
 #: crates/mc-ui/src/perf/cpu.rs:193 crates/mc-ui/src/perf/cpu.rs:333
 #, rust-format
 msgid "CPU {}"
-msgstr ""
+msgstr "CPU {}"
 
 #: crates/mc-ui/src/perf/cpu.rs:362 crates/mc-ui/src/perf/cpu.rs:372
 msgid "BCLK:"
-msgstr ""
+msgstr "BCLK:"
 
 #: crates/mc-ui/src/perf/cpu.rs:366 crates/mc-ui/src/perf/cpu.rs:389
 msgid "CPU voltage:"
-msgstr ""
+msgstr "Điện áp CPU:"
 
 #: crates/mc-ui/src/perf/cpu.rs:380
 msgid "CPU multiplier:"
-msgstr ""
+msgstr "Hệ số nhân CPU:"
 
 #: crates/mc-ui/src/perf/cpu.rs:393
 msgid "Multiplier source:"
-msgstr ""
+msgstr "Nguồn hệ số nhân:"
 
 #: crates/mc-ui/src/perf/cpu.rs:394
 msgid "BCLK source:"
-msgstr ""
+msgstr "Nguồn BCLK:"
 
 #: crates/mc-ui/src/perf/cpu.rs:395
 msgid "Voltage source:"
-msgstr ""
+msgstr "Nguồn điện áp:"
 
 #: crates/mc-ui/src/perf/cpu.rs:409
 msgid "Cores:"
-msgstr ""
+msgstr "Lõi:"
 
 #: crates/mc-ui/src/perf/cpu.rs:422
 msgid "Core types:"
-msgstr ""
+msgstr "Loại lõi:"
 
 #: crates/mc-ui/src/perf/cpu.rs:444
 msgid "Socket"
-msgstr ""
+msgstr "Socket"
 
 #: crates/mc-ui/src/perf/cpu.rs:445
 msgid "Core"
-msgstr ""
+msgstr "Lõi"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "Thời gian hoạt động"
@@ -1152,14 +1175,12 @@ msgid "Utilization over "
 msgstr "Đã hết thời gian sử dụng "
 
 #: crates/mc-ui/src/perf/cpu.rs:603 crates/mc-ui/src/perf/gpu.rs:344
-#, fuzzy
 msgid "Power draw over "
-msgstr "Power Draw"
+msgstr "Công suất tiêu thụ trong "
 
 #: crates/mc-ui/src/perf/cpu.rs:604 crates/mc-ui/src/perf/gpu.rs:345
-#, fuzzy
 msgid "Clock speed over "
-msgstr "Tốc độ quạt tăng lên "
+msgstr "Tần số xung nhịp trong "
 
 #: crates/mc-ui/src/perf/cpu.rs:605 crates/mc-ui/src/perf/gpu.rs:346
 #: crates/mc-ui/src/perf/temperature.rs:155
@@ -1167,9 +1188,8 @@ msgid "Temperature over "
 msgstr "Nhiệt độ tăng cao "
 
 #: crates/mc-ui/src/perf/cpu.rs:629
-#, fuzzy
 msgid "Change _Top Graph To"
-msgstr "Thay đổi G_raph thành"
+msgstr "Đổi biểu đồ trên thành"
 
 #: crates/mc-ui/src/perf/cpu.rs:631
 msgid "Overall U_tilization"
@@ -1180,37 +1200,32 @@ msgid "Logical _Processors"
 msgstr "Bộ xử lý logic"
 
 #: crates/mc-ui/src/perf/cpu.rs:633
-#, fuzzy
 msgid "_All Threads"
-msgstr "Chủ đề"
+msgstr "Tất cả luồng"
 
 #: crates/mc-ui/src/perf/cpu.rs:635
 msgid "All Threads _Stacked"
-msgstr ""
+msgstr "Tất cả luồng xếp chồng"
 
 #: crates/mc-ui/src/perf/cpu.rs:652
-#, fuzzy
 msgid "Change B_ottom Graph To"
-msgstr "Thay đổi G_raph thành"
+msgstr "Đổi biểu đồ dưới thành"
 
 #: crates/mc-ui/src/perf/cpu.rs:655 crates/mc-ui/src/perf/gpu.rs:395
-#, fuzzy
 msgid "_Power Draw"
-msgstr "Power Draw"
+msgstr "Công suất tiêu thụ"
 
 #: crates/mc-ui/src/perf/cpu.rs:656 crates/mc-ui/src/perf/gpu.rs:398
-#, fuzzy
 msgid "_Temperature"
 msgstr "Nhiệt độ"
 
 #: crates/mc-ui/src/perf/cpu.rs:657
-#, fuzzy
 msgid "_Clock Speed"
-msgstr "Tốc độ đồng hồ"
+msgstr "Tần số xung nhịp"
 
 #: crates/mc-ui/src/perf/cpu.rs:658 crates/mc-ui/src/perf/gpu.rs:402
 msgid "_None"
-msgstr ""
+msgstr "Không có"
 
 #: crates/mc-ui/src/perf/cpu.rs:668
 msgid "Show Kernel Times"
@@ -1254,11 +1269,11 @@ msgstr "Thumb Drive"
 
 #: crates/mc-ui/src/perf/disk.rs:180 crates/mc-ui/src/perf/disk.rs:287
 msgid "Percentage of time the drive is processing read or write requests"
-msgstr ""
+msgstr "Phần trăm thời gian ổ đĩa xử lý yêu cầu đọc hoặc ghi"
 
 #: crates/mc-ui/src/perf/disk.rs:181 crates/mc-ui/src/perf/disk.rs:288
 msgid "Read and write activity on this drive"
-msgstr ""
+msgstr "Hoạt động đọc và ghi trên ổ đĩa này"
 
 #: crates/mc-ui/src/perf/disk.rs:201
 #, rust-format
@@ -1317,7 +1332,7 @@ msgstr "WWN:"
 
 #: crates/mc-ui/src/perf/disk.rs:368
 msgid "SSD endurance remaining:"
-msgstr ""
+msgstr "Độ bền SSD còn lại:"
 
 #: crates/mc-ui/src/perf/disk.rs:371
 msgid "Rotation Rate"
@@ -1354,11 +1369,11 @@ msgstr "Tỷ lệ phần trămPWM"
 
 #: crates/mc-ui/src/perf/fan.rs:152 crates/mc-ui/src/perf/temperature.rs:143
 msgid "Sensor:"
-msgstr ""
+msgstr "Cảm biến:"
 
 #: crates/mc-ui/src/perf/fan.rs:155
 msgid "Maximum speed:"
-msgstr ""
+msgstr "Tốc độ tối đa:"
 
 #: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537
 msgid "Available"
@@ -1366,23 +1381,23 @@ msgstr "Có sẵn"
 
 #: crates/mc-ui/src/perf/gpu.rs:100
 msgid "Partial"
-msgstr ""
+msgstr "Một phần"
 
 #: crates/mc-ui/src/perf/gpu.rs:102
 msgid "Permission denied"
-msgstr ""
+msgstr "Bị từ chối quyền"
 
 #: crates/mc-ui/src/perf/gpu.rs:103
 msgid "Collecting data"
-msgstr ""
+msgstr "Đang thu thập dữ liệu"
 
 #: crates/mc-ui/src/perf/gpu.rs:104
 msgid "Stale"
-msgstr ""
+msgstr "Dữ liệu cũ"
 
 #: crates/mc-ui/src/perf/gpu.rs:105
 msgid "Driver unavailable"
-msgstr ""
+msgstr "Trình điều khiển không khả dụng"
 
 #: crates/mc-ui/src/perf/gpu.rs:166 crates/mc-ui/src/perf/gpu.rs:200
 #: crates/mc-ui/src/perf/gpu.rs:964
@@ -1392,50 +1407,47 @@ msgstr "GPU {}"
 
 #: crates/mc-ui/src/perf/gpu.rs:234 crates/mc-ui/src/perf/gpu.rs:1119
 msgid "Overall utilization"
-msgstr ""
+msgstr "Mức sử dụng tổng thể"
 
 #: crates/mc-ui/src/perf/gpu.rs:389
-#, fuzzy
 msgid "Change Middle Graph To"
-msgstr "Thay đổi G_raph thành"
+msgstr "Đổi biểu đồ giữa thành"
 
 #: crates/mc-ui/src/perf/gpu.rs:391
-#, fuzzy
 msgid "Change Bottom Graph To"
-msgstr "Thay đổi G_raph thành"
+msgstr "Đổi biểu đồ dưới thành"
 
 #: crates/mc-ui/src/perf/gpu.rs:396
-#, fuzzy
 msgid "_Clock Speeds"
-msgstr "Tốc độ đồng hồ"
+msgstr "Tần số xung nhịp"
 
 #: crates/mc-ui/src/perf/gpu.rs:577 crates/mc-ui/src/perf/gpu.rs:1010
 msgid "GPU temperature"
-msgstr ""
+msgstr "Nhiệt độ GPU"
 
 #: crates/mc-ui/src/perf/gpu.rs:582 crates/mc-ui/src/perf/gpu.rs:991
 #: crates/mc-ui/src/perf/gpu.rs:995 crates/mc-ui/src/perf/gpu.rs:1013
 msgid "GPU hotspot"
-msgstr ""
+msgstr "Điểm nóng GPU"
 
 #: crates/mc-ui/src/perf/gpu.rs:583 crates/mc-ui/src/perf/gpu.rs:992
 #: crates/mc-ui/src/perf/gpu.rs:999 crates/mc-ui/src/perf/gpu.rs:1014
 msgid "VRAM temperature"
-msgstr ""
+msgstr "Nhiệt độ VRAM"
 
 #: crates/mc-ui/src/perf/gpu.rs:592 crates/mc-ui/src/win10/details.rs:273
 #: crates/mc-ui/src/win10/processes.rs:88
 msgid "Dedicated GPU memory"
-msgstr ""
+msgstr "Bộ nhớ GPU chuyên dụng"
 
 #: crates/mc-ui/src/perf/gpu.rs:597 crates/mc-ui/src/win10/details.rs:274
 #: crates/mc-ui/src/win10/processes.rs:89
 msgid "Shared GPU memory"
-msgstr ""
+msgstr "Bộ nhớ GPU dùng chung"
 
 #: crates/mc-ui/src/perf/gpu.rs:601
 msgid "GPU memory"
-msgstr ""
+msgstr "Bộ nhớ GPU"
 
 #: crates/mc-ui/src/perf/gpu.rs:608
 msgid "Clock Speed"
@@ -1447,27 +1459,27 @@ msgstr "Tốc độ bộ nhớ"
 
 #: crates/mc-ui/src/perf/gpu.rs:620
 msgid "Status:"
-msgstr ""
+msgstr "Trạng thái:"
 
 #: crates/mc-ui/src/perf/gpu.rs:622
 msgid "Dedicated memory status:"
-msgstr ""
+msgstr "Trạng thái bộ nhớ chuyên dụng:"
 
 #: crates/mc-ui/src/perf/gpu.rs:625
 msgid "Shared memory status:"
-msgstr ""
+msgstr "Trạng thái bộ nhớ dùng chung:"
 
 #: crates/mc-ui/src/perf/gpu.rs:626
 msgid "Sample age:"
-msgstr ""
+msgstr "Tuổi mẫu dữ liệu:"
 
 #: crates/mc-ui/src/perf/gpu.rs:630
 msgid "GPU voltage:"
-msgstr ""
+msgstr "Điện áp GPU:"
 
 #: crates/mc-ui/src/perf/gpu.rs:634
 msgid "Busiest engine:"
-msgstr ""
+msgstr "Khối xử lý bận nhất:"
 
 #: crates/mc-ui/src/perf/gpu.rs:649
 msgid "OpenGL version:"
@@ -1487,44 +1499,44 @@ msgstr "Tốc độ PCI Express tối đa:"
 
 #: crates/mc-ui/src/perf/gpu.rs:681
 msgid "Device address:"
-msgstr ""
+msgstr "Địa chỉ thiết bị:"
 
 #: crates/mc-ui/src/perf/gpu.rs:684
 msgid "Driver-reserved memory:"
-msgstr ""
+msgstr "Bộ nhớ trình điều khiển dành riêng:"
 
 #: crates/mc-ui/src/perf/gpu.rs:688
 msgid "Integrated GPU:"
-msgstr ""
+msgstr "GPU tích hợp:"
 
 #: crates/mc-ui/src/perf/gpu.rs:743
 msgid "Dedicated GPU memory usage"
-msgstr ""
+msgstr "Mức sử dụng bộ nhớ GPU chuyên dụng"
 
 #: crates/mc-ui/src/perf/gpu.rs:748
 msgid "Shared GPU memory usage"
-msgstr ""
+msgstr "Mức sử dụng bộ nhớ GPU dùng chung"
 
 #: crates/mc-ui/src/perf/gpu.rs:781
 msgid "Change graph to"
-msgstr ""
+msgstr "Đổi biểu đồ thành"
 
 #: crates/mc-ui/src/perf/gpu.rs:787
 msgid "Multiple engines"
-msgstr ""
+msgstr "Nhiều khối xử lý GPU"
 
 #: crates/mc-ui/src/perf/gpu.rs:790
 msgid "Single engine"
-msgstr ""
+msgstr "Một khối xử lý GPU"
 
 #: crates/mc-ui/src/perf/gpu.rs:797
 #, rust-format
 msgid "Engine graph {}"
-msgstr ""
+msgstr "Biểu đồ khối xử lý GPU {}"
 
 #: crates/mc-ui/src/perf/gpu.rs:869
 msgid "Measured from visible DRM clients"
-msgstr ""
+msgstr "Đo từ các ứng dụng khách DRM có thể quan sát được"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:45
 msgid ""
@@ -1532,11 +1544,14 @@ msgid ""
 "\n"
 "Total memory is unknown."
 msgstr ""
+"Không có thông tin về thành phần bộ nhớ\n"
+"\n"
+"Không xác định được tổng bộ nhớ."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:62
 #, rust-format
 msgid "{} B"
-msgstr ""
+msgstr "{} B"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:68
 #, rust-format
@@ -1547,26 +1562,33 @@ msgid ""
 "Buff: {}\n"
 "Free: {}"
 msgstr ""
+"Khác: {}\n"
+"Bộ nhớ đệm: {}\n"
+"Dùng chung: {}\n"
+"Bộ đệm: {}\n"
+"Trống: {}"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:74
 #, rust-format
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
+"Khác ({})\n"
+"\n"
+"Chương trình, nhân hệ điều hành và bộ nhớ khác ngoài bộ nhớ đệm, bộ nhớ dùng chung và bộ đệm. Tổng bốn phần không trống bằng lượng RAM vật lý đã chiếm dụng (MemTotal trừ MemFree), không phải giá trị Đang sử dụng chính. MemAvailable là giá trị ước tính, không phải một phần của thanh này."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
+"Bộ nhớ đệm ({})\n"
+"\n"
+"Bộ nhớ đệm tệp không gồm bộ nhớ Dùng chung, cộng slab có thể thu hồi: max(Cached - Shmem, 0) + SReclaimable. Đây không phải bộ đếm Cached thô."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1575,6 +1597,9 @@ msgid ""
 "\n"
 "Shared memory (Shmem), including tmpfs. Counted separately from Cache."
 msgstr ""
+"Dùng chung ({})\n"
+"\n"
+"Bộ nhớ dùng chung (Shmem), gồm cả tmpfs. Được tính riêng với bộ nhớ đệm."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:91
 #, rust-format
@@ -1583,15 +1608,20 @@ msgid ""
 "\n"
 "Kernel buffers (Buffers), accounted for separately from Cache."
 msgstr ""
+"Bộ đệm ({})\n"
+"\n"
+"Bộ đệm của nhân hệ điều hành (Buffers), được tính riêng với bộ nhớ đệm."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:96
 #, rust-format
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
+"Trống ({})\n"
+"\n"
+"Bộ nhớ vật lý chưa bị chiếm dụng (MemFree). Bộ nhớ đệm, kể cả ZFS ARC, không phải bộ nhớ trống."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1599,101 +1629,112 @@ msgid ""
 "SReclaimable; overflow is saturated; Free, Shared, Buff, then Cache are "
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
+"Bộ đếm đã điều chỉnh: nếu Cached nhỏ hơn Shmem, hiệu được xem là 0 trước khi"
+" cộng SReclaimable; giá trị tràn được giới hạn ở mức cực đại; Trống, Dùng "
+"chung, Bộ đệm rồi Bộ nhớ đệm được giới hạn theo tổng bộ nhớ còn lại. Các giá"
+" trị là phần phân bổ hiển thị trên thanh."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
-msgstr ""
+msgstr "Trống"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:65
 msgid "Configured speed (SMBIOS)"
-msgstr ""
+msgstr "Tốc độ đã cấu hình (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:67
 msgid "Speed (SMBIOS)"
-msgstr ""
+msgstr "Tốc độ (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:128
 msgid ""
 "No readable SPD EEPROMs. Enable extended hardware monitoring or check the "
 "kernel SPD driver."
 msgstr ""
+"Không có EEPROM SPD đọc được. Hãy bật giám sát phần cứng mở rộng hoặc kiểm "
+"tra trình điều khiển SPD của nhân hệ điều hành."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:131
 msgid "SPD read completed."
-msgstr ""
+msgstr "Đã đọc xong SPD."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:146
 msgid "Memory slots"
-msgstr ""
+msgstr "Khe cắm bộ nhớ"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:188
 msgid "Slot"
-msgstr ""
+msgstr "Khe cắm"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:293
 msgid "Click to view module and read SPD"
-msgstr ""
+msgstr "Nhấp để xem mô-đun và đọc SPD"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:311
 msgid "Firmware did not expose slot locations."
-msgstr ""
+msgstr "Firmware không cung cấp vị trí khe cắm."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:314
 msgid "Additional slots have unknown locations."
-msgstr ""
+msgstr "Không xác định được vị trí các khe cắm bổ sung."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:328
 msgid "Memory module"
-msgstr ""
+msgstr "Mô-đun bộ nhớ"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:330
 msgid "Capacity"
-msgstr ""
+msgstr "Dung lượng"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:331
 #: crates/mc-ui/src/perf/mem_slots.rs:367
 msgid "Form factor"
-msgstr ""
+msgstr "Hệ số hình dạng"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:331 crates/mc-ui/src/perf/system.rs:74
 #: crates/mc-ui/src/perf/system.rs:83 crates/mc-ui/src/perf/system.rs:91
 msgid "Manufacturer"
-msgstr ""
+msgstr "Nhà sản xuất"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:331
 #: crates/mc-ui/src/perf/mem_slots.rs:369
 msgid "Part number"
-msgstr ""
+msgstr "Mã linh kiện"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:331
 #: crates/mc-ui/src/perf/mem_slots.rs:372
 msgid "Serial number"
-msgstr ""
+msgstr "Số sê-ri"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:335
 msgid "Configured voltage (SMBIOS)"
-msgstr ""
+msgstr "Điện áp đã cấu hình (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:336
 msgid "Ranks (SMBIOS)"
-msgstr ""
+msgstr "Rank (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
 msgstr ""
+"Các khả năng JEDEC lưu trên mô-đun; đây không phải thông số định thời đang "
+"được áp dụng."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:342
 msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
 msgstr ""
+"Không có số sê-ri SPD khớp duy nhất. Hãy chọn EEPROM bên dưới; địa chỉ bus "
+"không xác định khe cắm vật lý."
 
 #: crates/mc-ui/src/perf/mem_slots.rs:366
 msgid "SPD source"
-msgstr ""
+msgstr "Nguồn SPD"
 
 #: crates/mc-ui/src/perf/memory.rs:159
 #, rust-format
@@ -1702,51 +1743,51 @@ msgstr "{} của {}"
 
 #: crates/mc-ui/src/perf/memory.rs:255
 msgid "Mixed modules"
-msgstr ""
+msgstr "Mô-đun hỗn hợp"
 
 #: crates/mc-ui/src/perf/memory.rs:333 crates/mc-ui/src/perf/memory.rs:363
 msgid "FCLK:"
-msgstr ""
+msgstr "FCLK:"
 
 #: crates/mc-ui/src/perf/memory.rs:334 crates/mc-ui/src/perf/memory.rs:364
 msgid "MCLK:"
-msgstr ""
+msgstr "MCLK:"
 
 #: crates/mc-ui/src/perf/memory.rs:335 crates/mc-ui/src/perf/memory.rs:365
 msgid "UCLK:"
-msgstr ""
+msgstr "UCLK:"
 
 #: crates/mc-ui/src/perf/memory.rs:346 crates/mc-ui/src/perf/memory.rs:375
 msgid "UCLK:MCLK:"
-msgstr ""
+msgstr "UCLK:MCLK:"
 
 #: crates/mc-ui/src/perf/memory.rs:350 crates/mc-ui/src/perf/memory.rs:397
 msgid "RAM voltage:"
-msgstr ""
+msgstr "Điện áp RAM:"
 
 #: crates/mc-ui/src/perf/memory.rs:379
 msgid "Intel Gear:"
-msgstr ""
+msgstr "Intel Gear:"
 
 #: crates/mc-ui/src/perf/memory.rs:382
 msgid "Clock source:"
-msgstr ""
+msgstr "Nguồn xung nhịp:"
 
 #: crates/mc-ui/src/perf/memory.rs:383
 msgid "Gear source:"
-msgstr ""
+msgstr "Nguồn Gear:"
 
 #: crates/mc-ui/src/perf/memory.rs:401
 msgid "Corrected errors (EDAC):"
-msgstr ""
+msgstr "Lỗi đã sửa (EDAC):"
 
 #: crates/mc-ui/src/perf/memory.rs:405
 msgid "Uncorrected errors (EDAC):"
-msgstr ""
+msgstr "Lỗi chưa sửa (EDAC):"
 
 #: crates/mc-ui/src/perf/memory.rs:417
 msgid "Hardware-corrupted memory:"
-msgstr ""
+msgstr "Bộ nhớ hỏng do phần cứng:"
 
 #: crates/mc-ui/src/perf/memory.rs:458
 #, rust-format
@@ -1757,26 +1798,33 @@ msgid ""
 "\n"
 "The difference includes firmware reservations and early kernel allocations."
 msgstr ""
+"Đã lắp: {}\n"
+"RAM do hệ điều hành quản lý: {}\n"
+"RAM nằm ngoài quản lý của hệ điều hành: {}\n"
+"\n"
+"Phần chênh lệch gồm bộ nhớ firmware dành riêng và các cấp phát ban đầu của nhân hệ điều hành."
 
 #: crates/mc-ui/src/perf/memory.rs:463
 #, rust-format
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
+"RAM do hệ điều hành quản lý: {}\n"
+"\n"
+"Không thể xác định đáng tin cậy dung lượng đã lắp từ thông tin bộ nhớ hiện có."
 
 #: crates/mc-ui/src/perf/memory.rs:482
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
+"Đang sử dụng ({})\n"
+"\n"
+"MemTotal trừ MemAvailable. MemAvailable ước tính bộ nhớ khả dụng mà không cần swap, gồm bộ nhớ đệm và bộ đệm có thể thu hồi. Nếu MemAvailable vượt MemTotal, dùng MemFree thay thế. Cached được hiển thị riêng và không được cộng vào Đang sử dụng."
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -1808,15 +1856,15 @@ msgstr "Lấy thêm thông tin bộ nhớ không thành công"
 
 #: crates/mc-ui/src/perf/memory.rs:558
 msgid "Installed:"
-msgstr ""
+msgstr "Đã lắp:"
 
 #: crates/mc-ui/src/perf/memory.rs:560
 msgid "Outside OS-managed RAM:"
-msgstr ""
+msgstr "RAM nằm ngoài quản lý của hệ điều hành:"
 
 #: crates/mc-ui/src/perf/memory.rs:564
 msgid "OS-managed RAM:"
-msgstr ""
+msgstr "RAM do hệ điều hành quản lý:"
 
 #: crates/mc-ui/src/perf/memory.rs:567
 msgid "Memory usage over "
@@ -1832,57 +1880,53 @@ msgstr "Hiển thị cách sử dụng Hoán đổi"
 
 #: crates/mc-ui/src/perf/mod.rs:836
 msgid "Discharging"
-msgstr ""
+msgstr "Đang xả pin"
 
 #: crates/mc-ui/src/perf/mod.rs:839
 msgid "Mouse"
-msgstr ""
+msgstr "Chuột"
 
 #: crates/mc-ui/src/perf/network.rs:45
 msgid "Disconnected"
-msgstr ""
+msgstr "Đã ngắt kết nối"
 
 #: crates/mc-ui/src/perf/network.rs:46
 msgid "Disconnecting"
-msgstr ""
+msgstr "Đang ngắt kết nối"
 
 #: crates/mc-ui/src/perf/network.rs:47
-#, fuzzy
 msgid "Connected"
-msgstr "Kiểu kết nối:"
+msgstr "Đã kết nối"
 
 #: crates/mc-ui/src/perf/network.rs:48
-#, fuzzy
 msgid "Connecting"
-msgstr "Kiểu kết nối:"
+msgstr "Đang kết nối"
 
 #: crates/mc-ui/src/perf/network.rs:49
 msgid "Configuring"
-msgstr ""
+msgstr "Đang cấu hình"
 
 #: crates/mc-ui/src/perf/network.rs:50
 msgid "Waiting for auth"
-msgstr ""
+msgstr "Đang chờ xác thực"
 
 #: crates/mc-ui/src/perf/network.rs:51
-#, fuzzy
 msgid "Unavailable"
-msgstr "Có sẵn"
+msgstr "Không khả dụng"
 
 #: crates/mc-ui/src/perf/network.rs:52
-#, fuzzy
 msgid "Loading"
-msgstr "Đang tải..."
+msgstr "Đang tải"
 
 #: crates/mc-ui/src/perf/network.rs:229
-#, fuzzy, rust-format
+#, rust-format
 msgid "{}"
-msgstr "{}%"
+msgstr "{}"
 
 #: crates/mc-ui/src/perf/network.rs:231
 #, rust-format
 msgid "S: {} · R: {}"
-msgstr ""
+msgstr "G: {} · N: {}"
 
 #: crates/mc-ui/src/perf/network.rs:244
 msgid "Send"
@@ -1909,9 +1953,8 @@ msgid "Connection type:"
 msgstr "Kiểu kết nối:"
 
 #: crates/mc-ui/src/perf/network.rs:256
-#, fuzzy
 msgid "Connection status:"
-msgstr "Kiểu kết nối:"
+msgstr "Trạng thái kết nối:"
 
 #: crates/mc-ui/src/perf/network.rs:259
 msgid "SSID:"
@@ -1948,31 +1991,33 @@ msgstr "Cài đặt mạng"
 #: crates/mc-ui/src/perf/swap_compression.rs:73
 #, rust-format
 msgid "{}×"
-msgstr ""
+msgstr "{}×"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:107
 #, rust-format
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
+"Mức sử dụng swap ({} trên {})\n"
+"\n"
+"Các ô swap logic đang dùng, gồm các trang lưu dưới dạng nén trong zram và zswap. Đây không phải lượng dữ liệu đã ghi xuống đĩa."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
 msgid "{}: {} of {}, priority {}"
-msgstr ""
+msgstr "{}: {} trên {}, ưu tiên {}"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:138
 msgid "zram · RAM compression"
-msgstr ""
+msgstr "zram · Nén RAM"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:139
 #: crates/mc-ui/src/perf/swap_compression.rs:179
 #, rust-format
 msgid "{} in {} RAM"
-msgstr ""
+msgstr "{} trong {} RAM"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:142
 #, rust-format
@@ -1985,44 +2030,59 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
+"zram ({})\n"
+"\n"
+"Thiết bị khối RAM nén dùng làm swap.\n"
+"Đã lưu: {}\n"
+"Đã nén: {}\n"
+"RAM sử dụng: {}\n"
+"Tiết kiệm: {}\n"
+"\n"
+"Tỷ lệ bằng dữ liệu đã lưu chia cho RAM sử dụng (mem_used_total), gồm chi phí bộ cấp phát và siêu dữ liệu."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
+"zswap ({})\n"
+"\n"
+"Bộ nhớ đệm RAM nén cho các trang sắp được chuyển vào swap; đây là lớp trước swap, không phải thiết bị swap bổ sung.\n"
+"Đã lưu: {}\n"
+"RAM sử dụng: {}\n"
+"Tiết kiệm: {}"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:172
 msgid ""
 "zswap is disabled; the remaining pool drains as pages are read back or "
 "written to swap."
 msgstr ""
+"zswap đã bị tắt; vùng nhớ còn lại giảm dần khi các trang được đọc lại hoặc "
+"ghi vào swap."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:177
 msgid "zswap · Compressed cache"
-msgstr ""
+msgstr "zswap · Bộ nhớ đệm nén"
 
 #: crates/mc-ui/src/perf/system.rs:73
 msgid "Host name"
-msgstr ""
+msgstr "Tên máy chủ"
 
 #: crates/mc-ui/src/perf/system.rs:75 crates/mc-ui/src/perf/system.rs:84
 #: crates/mc-ui/src/perf/system.rs:147
 msgid "Model"
-msgstr ""
+msgstr "Mẫu"
 
 #: crates/mc-ui/src/perf/system.rs:76
 msgid "Architecture"
-msgstr ""
+msgstr "Kiến trúc"
 
 #: crates/mc-ui/src/perf/system.rs:85 crates/mc-ui/src/perf/system.rs:92
 #: crates/mc-ui/src/smart.rs:389 crates/mc-ui/src/smart.rs:403
@@ -2032,51 +2092,51 @@ msgstr "Phiên bản"
 
 #: crates/mc-ui/src/perf/system.rs:89
 msgid "BIOS"
-msgstr ""
+msgstr "BIOS"
 
 #: crates/mc-ui/src/perf/system.rs:93
 msgid "Date"
-msgstr ""
+msgstr "Ngày"
 
 #: crates/mc-ui/src/perf/system.rs:145
 msgid "Processor"
-msgstr ""
+msgstr "Bộ xử lý"
 
 #: crates/mc-ui/src/perf/system.rs:150
 msgid "Logical processors"
-msgstr ""
+msgstr "Bộ xử lý logic"
 
 #: crates/mc-ui/src/perf/system.rs:156
 msgid "System identity"
-msgstr ""
+msgstr "Định danh hệ thống"
 
 #: crates/mc-ui/src/perf/system.rs:158
 msgid "System serial number"
-msgstr ""
+msgstr "Số sê-ri hệ thống"
 
 #: crates/mc-ui/src/perf/system.rs:159
 msgid "Motherboard serial number"
-msgstr ""
+msgstr "Số sê-ri bo mạch chủ"
 
 #: crates/mc-ui/src/perf/system.rs:160
 msgid "System UUID"
-msgstr ""
+msgstr "UUID hệ thống"
 
 #: crates/mc-ui/src/perf/system.rs:192 crates/mc-ui/src/perf/system.rs:195
 msgid "Usable memory"
-msgstr ""
+msgstr "Bộ nhớ có thể sử dụng"
 
 #: crates/mc-ui/src/perf/system.rs:218
 msgid "Graphics"
-msgstr ""
+msgstr "Đồ họa"
 
 #: crates/mc-ui/src/perf/system.rs:223
 msgid "Dedicated memory"
-msgstr ""
+msgstr "Bộ nhớ chuyên dụng"
 
 #: crates/mc-ui/src/perf/system.rs:233
 msgid "Storage"
-msgstr ""
+msgstr "Lưu trữ"
 
 #: crates/mc-ui/src/perf/temperature.rs:141
 msgid "Current Temperature"
@@ -2084,15 +2144,15 @@ msgstr "Nhiệt độ hiện tại"
 
 #: crates/mc-ui/src/perf/temperature.rs:142
 msgid "Highest"
-msgstr ""
+msgstr "Cao nhất"
 
 #: crates/mc-ui/src/perf/temperature.rs:145
 msgid "High limit:"
-msgstr ""
+msgstr "Giới hạn cao:"
 
 #: crates/mc-ui/src/perf/temperature.rs:148
 msgid "Critical limit:"
-msgstr ""
+msgstr "Giới hạn nguy cấp:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
@@ -2169,24 +2229,20 @@ msgid "Smart Data"
 msgstr "Dữ liệu thông minh"
 
 #: crates/mc-ui/src/smart.rs:152
-#, fuzzy
 msgid "Last Updated:"
-msgstr "Cập nhật lần cuối"
+msgstr "Cập nhật lần cuối:"
 
 #: crates/mc-ui/src/smart.rs:154
-#, fuzzy
 msgid "Powered On:"
-msgstr "Bật nguồn"
+msgstr "Đã bật nguồn:"
 
 #: crates/mc-ui/src/smart.rs:157
-#, fuzzy
 msgid "Drive Health:"
-msgstr "Tình trạng Drive"
+msgstr "Tình trạng ổ đĩa:"
 
 #: crates/mc-ui/src/smart.rs:159
-#, fuzzy
 msgid "SMART Test Status:"
-msgstr "Trạng thái kiểm tra SMART"
+msgstr "Trạng thái kiểm tra SMART:"
 
 #: crates/mc-ui/src/smart.rs:174 crates/mc-ui/src/smart.rs:195
 msgid "Attribute"
@@ -2271,12 +2327,11 @@ msgstr "Giết"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"
-msgstr ""
+msgstr "Thử lại"
 
 #: crates/mc-ui/src/smart.rs:360
-#, fuzzy
 msgid "Kill All"
-msgstr "Giết"
+msgstr "Kết thúc tất cả"
 
 #: crates/mc-ui/src/smart.rs:385
 msgid "Operating System Information"
@@ -2312,39 +2367,39 @@ msgstr "Thiết bị đầu cuối ảo"
 
 #: crates/mc-ui/src/win10/details.rs:125
 msgid "Sleeping"
-msgstr ""
+msgstr "Đang ngủ"
 
 #: crates/mc-ui/src/win10/details.rs:126
 msgid "Waiting"
-msgstr ""
+msgstr "Đang chờ"
 
 #: crates/mc-ui/src/win10/details.rs:127
 msgid "Suspended"
-msgstr ""
+msgstr "Đã đình chỉ"
 
 #: crates/mc-ui/src/win10/details.rs:128
 msgid "Zombie"
-msgstr ""
+msgstr "Zombie"
 
 #: crates/mc-ui/src/win10/details.rs:268
 msgid "User name"
-msgstr ""
+msgstr "Tên người dùng"
 
 #: crates/mc-ui/src/win10/details.rs:331
 msgid "Copy"
-msgstr ""
+msgstr "Sao chép"
 
 #: crates/mc-ui/src/win10/paint.rs:325
 msgid "Copied"
-msgstr ""
+msgstr "Đã sao chép"
 
 #: crates/mc-ui/src/win10/paint.rs:330
 msgid "Click to copy"
-msgstr ""
+msgstr "Nhấp để sao chép"
 
 #: crates/mc-ui/src/win10/performance.rs:405
 msgid "Graph summary view"
-msgstr ""
+msgstr "Chế độ xem tóm tắt biểu đồ"
 
 #: crates/mc-ui/src/win10/performance.rs:418
 msgid "_Copy"
@@ -2352,23 +2407,23 @@ msgstr "_Sao chép"
 
 #: crates/mc-ui/src/win10/performance.rs:1560
 msgid "Fans"
-msgstr ""
+msgstr "Quạt"
 
 #: crates/mc-ui/src/win10/performance.rs:1578
 msgid "Temperatures"
-msgstr ""
+msgstr "Nhiệt độ"
 
 #: crates/mc-ui/src/win10/performance.rs:2462
 msgid "More details…"
-msgstr ""
+msgstr "Thêm chi tiết…"
 
 #: crates/mc-ui/src/win10/performance.rs:2563
 msgid "Physical memory composition"
-msgstr ""
+msgstr "Thành phần bộ nhớ vật lý"
 
 #: crates/mc-ui/src/win10/performance.rs:2583
 msgid "Swap usage"
-msgstr ""
+msgstr "Mức sử dụng swap"
 
 #. / Network column: what the per-process values (TCP socket counters) include
 #: crates/mc-ui/src/win10/processes.rs:42
@@ -2376,6 +2431,8 @@ msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
 msgstr ""
+"Giá trị theo tiến trình tính lưu lượng TCP của các tiến trình của bạn; không"
+" quan sát được UDP (như QUIC) và tiến trình của người dùng khác."
 
 #. / Network column while the kernel's socket statistics cannot be read
 #: crates/mc-ui/src/win10/processes.rs:46
@@ -2383,33 +2440,38 @@ msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
 msgstr ""
+"Không có dữ liệu sử dụng mạng theo tiến trình: không đọc được thống kê "
+"socket của nhân hệ điều hành. Tổng cột hiển thị mọi giao diện mạng."
 
 #: crates/mc-ui/src/win10/processes.rs:49
 msgid ""
 "Utilization is relative to the reported local link speed, not your Internet "
 "plan's speed."
 msgstr ""
+"Mức sử dụng được tính tương đối theo tốc độ liên kết cục bộ được báo cáo, "
+"không phải tốc độ gói Internet của bạn."
 
 #: crates/mc-ui/src/win10/processes.rs:51
 msgid "Link utilization is unavailable: no usable link speed data."
 msgstr ""
+"Không có mức sử dụng liên kết: không có dữ liệu tốc độ liên kết phù hợp."
 
 #: crates/mc-ui/src/win10/processes.rs:83
 msgid "Disk"
-msgstr ""
+msgstr "Đĩa"
 
 #: crates/mc-ui/src/win10/processes.rs:453
 #, rust-format
 msgid "All network interfaces: {}"
-msgstr ""
+msgstr "Tất cả giao diện mạng: {}"
 
 #: crates/mc-ui/src/win10/processes.rs:727
 msgid "Properties"
-msgstr ""
+msgstr "Thuộc tính"
 
 #: crates/mc-ui/src/win10/processes.rs:776
 msgid "Background processes"
-msgstr ""
+msgstr "Tiến trình nền"
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"
@@ -2431,22 +2493,24 @@ msgstr "Khởi động lại"
 #: data/io.github.taskmanager.TaskManager.desktop.in:3
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:4
 msgid "Task Manager"
-msgstr ""
+msgstr "Task Manager"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:4
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:14
 msgid "Monitor processes, performance and services"
-msgstr ""
+msgstr "Giám sát tiến trình, hiệu suất và dịch vụ"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
-#, fuzzy
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization"
+"Task Manager;Trình quản lý tác vụ;Giám sát tài nguyên;Giám sát hệ thống;Bộ "
+"xử lý;Tiến trình;Giám sát hiệu suất;CPU;GPU;Đĩa;Bộ nhớ;Mạng;Mức sử dụng;Dịch"
+" vụ;Trình quản lý dịch vụ;Danh sách dịch vụ;Dịch vụ hệ thống;Dịch vụ người "
+"dùng;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
 msgid ""
@@ -2456,6 +2520,12 @@ msgid ""
 "network, GPU, fans and batteries, a flat process list with owners and "
 "states, and systemd services you can start, stop and restart."
 msgstr ""
+"Task Manager hiển thị tiến trình, hiệu suất, chi tiết và dịch vụ của hệ "
+"thống trong giao diện thẻ quen thuộc: mức sử dụng CPU, bộ nhớ, đĩa và mạng "
+"theo tiến trình với màu biểu thị mức tải; biểu đồ trực tiếp cho CPU, bộ nhớ,"
+" đĩa, mạng, GPU, quạt và pin; danh sách tiến trình dạng phẳng kèm chủ sở hữu"
+" và trạng thái; cùng các dịch vụ systemd có thể khởi động, dừng và khởi động"
+" lại."
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:20
 msgid ""
@@ -2464,6 +2534,9 @@ msgid ""
 "Mission Center Developers (GPL-3.0-or-later). Its interface is written from "
 "scratch with egui."
 msgstr ""
+"Task Manager dựa trên Mission Center: sử dụng backend thống kê Mission "
+"Center (magpie) và mã từ dự án Mission Center của Mission Center Developers "
+"(GPL-3.0-or-later). Giao diện được viết từ đầu bằng egui."
 
 #~ msgid "Fan"
 #~ msgstr "Quạt"
@@ -2482,13 +2555,11 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "Đã sửa đổi ({})\n"
 #~ "\n"
-#~ "Bộ nhớ có nội dung phải được ghi vào đĩa trước khi nó có thể được sử dụng "
-#~ "bởi một tiến trình khác"
+#~ "Bộ nhớ có nội dung phải được ghi vào đĩa trước khi nó có thể được sử dụng bởi một tiến trình khác"
 
 #, rust-format
 #~ msgid ""
@@ -2498,20 +2569,17 @@ msgstr ""
 #~ msgstr ""
 #~ "Chờ ({})\n"
 #~ "\n"
-#~ "Bộ nhớ chứa dữ liệu được lưu trong bộ nhớ đệm và mã không được sử dụng "
-#~ "tích cực"
+#~ "Bộ nhớ chứa dữ liệu được lưu trong bộ nhớ đệm và mã không được sử dụng tích cực"
 
 #, rust-format
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "Trống ({})\n"
 #~ "\n"
-#~ "Bộ nhớ hiện không được sử dụng và sẽ được tái sử dụng trước tiên khi hệ "
-#~ "điều hành, trình điều khiển hoặc ứng dụng cần thêm bộ nhớ"
+#~ "Bộ nhớ hiện không được sử dụng và sẽ được tái sử dụng trước tiên khi hệ điều hành, trình điều khiển hoặc ứng dụng cần thêm bộ nhớ"
 
 #~ msgid "Swap used"
 #~ msgstr "Đã sử dụng hoán đổi"

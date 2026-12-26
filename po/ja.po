@@ -10,8 +10,7 @@ msgstr ""
 "POT-Creation-Date: 2026-12-26 16:10+0000\n"
 "PO-Revision-Date: 2026-08-21 02:52+0000\n"
 "Last-Translator: Dacchiii <dacchihii@gmail.com>\n"
-"Language-Team: Japanese <https://hosted.weblate.org/projects/mission-center/"
-"mission-center/ja/>\n"
+"Language-Team: Japanese <https://hosted.weblate.org/projects/mission-center/mission-center/ja/>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -23,32 +22,32 @@ msgstr ""
 #, rust-format
 msgid "{} year"
 msgid_plural "{} years"
-msgstr[0] ""
+msgstr[0] "{} 年"
 
 #: crates/mc-core/src/format.rs:38
 #, rust-format
 msgid "{} month"
 msgid_plural "{} months"
-msgstr[0] ""
+msgstr[0] "{} か月"
 
 #: crates/mc-core/src/format.rs:42 crates/mc-core/src/i18n.rs:574
 #: crates/mc-core/src/i18n.rs:575
 #, rust-format
 msgid "{} day"
 msgid_plural "{} days"
-msgstr[0] ""
+msgstr[0] "{} 日"
 
 #: crates/mc-core/src/format.rs:46
 #, rust-format
 msgid "{} hour"
 msgid_plural "{} hours"
-msgstr[0] ""
+msgstr[0] "{} 時間"
 
 #: crates/mc-core/src/format.rs:50 crates/mc-core/src/format.rs:127
 #, rust-format
 msgid "{} minute"
 msgid_plural "{} minutes"
-msgstr[0] ""
+msgstr[0] "{} 分"
 
 #: crates/mc-core/src/format.rs:54 crates/mc-core/src/format.rs:125
 #, rust-format
@@ -69,91 +68,91 @@ msgstr "{}と{}"
 
 #: crates/mc-core/src/format.rs:117
 msgid "Less than a minute"
-msgstr ""
+msgstr "1 分未満"
 
 #: crates/mc-core/src/gpu.rs:22
 msgid "3D"
-msgstr ""
+msgstr "3D"
 
 #: crates/mc-core/src/gpu.rs:23
 msgctxt "GPU engine"
 msgid "Copy"
-msgstr ""
+msgstr "コピー"
 
 #: crates/mc-core/src/gpu.rs:24
 msgid "Compute"
-msgstr ""
+msgstr "コンピューティング"
 
 #: crates/mc-core/src/gpu.rs:25
 msgid "Video Encode"
-msgstr ""
+msgstr "ビデオエンコード"
 
 #: crates/mc-core/src/gpu.rs:26
 msgid "Video Decode"
-msgstr ""
+msgstr "ビデオデコード"
 
 #: crates/mc-core/src/gpu.rs:27 crates/mc-ui/src/perf/gpu.rs:1102
 msgid "Video Encode/Decode"
-msgstr ""
+msgstr "ビデオエンコード/デコード"
 
 #: crates/mc-core/src/gpu.rs:28
 msgid "Video"
-msgstr ""
+msgstr "ビデオ"
 
 #: crates/mc-core/src/gpu.rs:29
 msgid "Video Enhance"
-msgstr ""
+msgstr "ビデオ処理"
 
 #: crates/mc-core/src/gpu.rs:37 crates/mc-ui/src/perf/gpu.rs:1104
 msgid ""
 "Encoding and decoding share one hardware queue; the driver does not count "
 "them separately"
-msgstr ""
+msgstr "エンコードとデコードは同じハードウェアキューを共有し、ドライバーでは個別に計測されません"
 
 #: crates/mc-core/src/gpu.rs:43
 msgid "Measured by the GPU driver"
-msgstr ""
+msgstr "GPU ドライバーによる計測値"
 
 #: crates/mc-core/src/gpu.rs:45
 msgid "Partial GPU data: some engines or processes are not observable"
-msgstr ""
+msgstr "GPU データが不完全です: 一部のエンジンやプロセスを監視できません"
 
 #: crates/mc-core/src/gpu.rs:48
 msgid "Permission denied while reading GPU process counters"
-msgstr ""
+msgstr "GPU プロセスカウンターの読み取りが拒否されました"
 
 #: crates/mc-core/src/gpu.rs:50
 msgid "Collecting GPU counters; waiting for the next sample"
-msgstr ""
+msgstr "GPU カウンターを収集中: 次のサンプルを待っています"
 
 #: crates/mc-core/src/gpu.rs:51
 msgid "The GPU driver has not supplied a fresh sample"
-msgstr ""
+msgstr "GPU ドライバーから新しいサンプルが届いていません"
 
 #: crates/mc-core/src/gpu.rs:53
 msgid "The GPU driver or its monitoring interface is unavailable"
-msgstr ""
+msgstr "GPU ドライバーまたは監視インターフェイスを利用できません"
 
 #: crates/mc-core/src/gpu.rs:55
 msgid "The GPU driver does not provide this counter"
-msgstr ""
+msgstr "GPU ドライバーはこのカウンターを提供していません"
 
 #: crates/mc-core/src/gpu.rs:56
 msgid "GPU telemetry is not available for this process"
-msgstr ""
+msgstr "このプロセスの GPU テレメトリを利用できません"
 
 #: crates/mc-core/src/gpu.rs:105
 #, rust-format
 msgid "GPU {} - {}"
-msgstr ""
+msgstr "GPU {} - {}"
 
 #: crates/mc-core/src/gpu.rs:117
 msgid "Only overall utilization is available; the active engine is unknown"
-msgstr ""
+msgstr "全体の使用率のみ取得可能で、稼働中のエンジンは不明です"
 
 #: crates/mc-core/src/gpu.rs:142
 msgid "Driver-reported allocation; residency is not available"
-msgstr ""
+msgstr "ドライバー報告の割り当て量。常駐量は取得できません"
 
 #: crates/mc-core/src/i18n.rs:556 crates/mc-core/src/i18n.rs:561
 #: crates/mc-core/src/table.rs:479 crates/mc-ui/src/cx.rs:66
@@ -163,332 +162,332 @@ msgstr "プロセス"
 
 #: crates/mc-core/src/spd.rs:186
 msgid "SPD memory type"
-msgstr ""
+msgstr "SPD メモリの種類"
 
 #: crates/mc-core/src/spd.rs:187
 msgid "Base checksum"
-msgstr ""
+msgstr "基本チェックサム"
 
 #: crates/mc-core/src/spd.rs:189
 msgid "Maximum JEDEC data rate"
-msgstr ""
+msgstr "JEDEC 最大データ転送レート"
 
 #: crates/mc-core/src/spd.rs:192
 msgid "tCK minimum"
-msgstr ""
+msgstr "最小 tCK"
 
 #: crates/mc-core/src/spd.rs:194
 msgid "Supported CAS latencies"
-msgstr ""
+msgstr "対応 CAS レイテンシ"
 
 #: crates/mc-core/src/spd.rs:218
 msgid "JEDEC CL-tRCD-tRP-tRAS"
-msgstr ""
+msgstr "JEDEC CL-tRCD-tRP-tRAS"
 
 #: crates/mc-core/src/table.rs:473 crates/mc-ui/src/table.rs:187
 msgid "Apps"
 msgstr "アプリ"
 
 #: crates/mc-core/src/table.rs:564 crates/mc-ui/src/table.rs:189
-#, fuzzy
 msgid "User Services"
-msgstr "サービス"
+msgstr "ユーザーサービス"
 
 #: crates/mc-core/src/table.rs:570 crates/mc-ui/src/table.rs:190
-#, fuzzy
 msgid "System Services"
-msgstr "サービス"
+msgstr "システムサービス"
 
 #: crates/mc-ui/src/app.rs:348
 msgid "Launch shortcuts saved in the desktop settings."
-msgstr ""
+msgstr "起動ショートカットがデスクトップ設定に保存されました。"
 
 #: crates/mc-ui/src/app.rs:526
 msgid "Hardware access enabled."
-msgstr ""
+msgstr "ハードウェアへのアクセスが有効になりました。"
 
 #: crates/mc-ui/src/app.rs:529
 msgid "Local monitoring stopped; permanent access revoked."
-msgstr ""
+msgstr "ローカル監視が停止され、永続アクセスが取り消されました。"
 
 #: crates/mc-ui/src/app.rs:723
 msgid "Cancelling the pending operation before revoking access…"
-msgstr ""
+msgstr "アクセスを取り消す前に保留中の操作をキャンセルしています…"
 
 #: crates/mc-ui/src/app.rs:745
-msgid "Cancellation requested; waiting for the authorized operation to finish."
-msgstr ""
+msgid ""
+"Cancellation requested; waiting for the authorized operation to finish."
+msgstr "キャンセルを要求しました。許可された操作の完了を待っています。"
 
 #: crates/mc-ui/src/app.rs:804
 msgid "The hardware request could not be queued. Try again."
-msgstr ""
+msgstr "ハードウェアの要求をキューに追加できませんでした。再試行してください。"
 
 #: crates/mc-ui/src/app.rs:821
 msgid "Waiting for hardware authorization…"
-msgstr ""
+msgstr "ハードウェアアクセスの許可を待っています…"
 
 #: crates/mc-ui/src/app.rs:823
 msgid "Disabling hardware access…"
-msgstr ""
+msgstr "ハードウェアへのアクセスを無効にしています…"
 
 #: crates/mc-ui/src/app.rs:825
 msgid "Waiting for service installation authorization…"
-msgstr ""
+msgstr "サービスのインストール許可を待っています…"
 
 #: crates/mc-ui/src/app.rs:827 crates/mc-ui/src/perf/mem_slots.rs:339
 msgid "Reading SPD…"
-msgstr ""
+msgstr "SPD を読み取っています…"
 
 #: crates/mc-ui/src/app.rs:897 crates/mc-ui/src/app.rs:1173
 #: crates/mc-ui/src/app.rs:2490 crates/mc-ui/src/app.rs:2499
 #: crates/mc-ui/src/app.rs:2528 crates/mc-ui/src/app.rs:2552
 #: crates/mc-ui/src/dialogs.rs:497 crates/mc-ui/src/dialogs.rs:507
 msgid "Search"
-msgstr ""
+msgstr "検索"
 
 #: crates/mc-ui/src/app.rs:904 crates/mc-ui/src/app.rs:1387
 #: crates/mc-ui/src/app.rs:1578 crates/mc-ui/src/perf/mem_slots.rs:350
 #: crates/mc-ui/src/smart.rs:278 crates/mc-ui/src/smart.rs:352
 msgid "Close"
-msgstr ""
+msgstr "閉じる"
 
 #: crates/mc-ui/src/app.rs:1060
 msgid "Run new task"
-msgstr ""
+msgstr "新しいタスクの実行"
 
 #: crates/mc-ui/src/app.rs:1064
 msgid "Exit"
-msgstr ""
+msgstr "終了"
 
 #: crates/mc-ui/src/app.rs:1079
 msgid "Waiting for the window manager to confirm always on top."
-msgstr ""
+msgstr "ウィンドウマネージャーによる常に手前に表示の確認を待っています。"
 
 #: crates/mc-ui/src/app.rs:1084
 msgid "Always on top is unavailable on this desktop."
-msgstr ""
+msgstr "このデスクトップでは常に手前に表示できません。"
 
 #: crates/mc-ui/src/app.rs:1087
 msgid "The window manager could not find the Task Manager window."
-msgstr ""
+msgstr "ウィンドウマネージャーがタスクマネージャーのウィンドウを見つけられませんでした。"
 
 #: crates/mc-ui/src/app.rs:1090
 msgid "The window manager could not identify a unique Task Manager window."
-msgstr ""
+msgstr "ウィンドウマネージャーがタスクマネージャーのウィンドウを一意に特定できませんでした。"
 
 #: crates/mc-ui/src/app.rs:1093
 msgid "The window manager did not apply the requested always-on-top state."
-msgstr ""
+msgstr "ウィンドウマネージャーが要求された常に手前に表示の状態を適用しませんでした。"
 
 #: crates/mc-ui/src/app.rs:1096
 msgid "The window manager did not confirm always on top in time."
-msgstr ""
+msgstr "ウィンドウマネージャーによる常に手前に表示の確認がタイムアウトしました。"
 
 #: crates/mc-ui/src/app.rs:1099
 msgid "Could not communicate with the window manager to set always on top."
-msgstr ""
+msgstr "常に手前に表示を設定するためにウィンドウマネージャーと通信できませんでした。"
 
 #: crates/mc-ui/src/app.rs:1102
 msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
-msgstr ""
+msgstr "ウィンドウマネージャーのスクリプトを削除できませんでした。常に手前に表示の設定変更は無効になります。"
 
 #: crates/mc-ui/src/app.rs:1108
 msgid "Always on top"
-msgstr ""
+msgstr "常に手前に表示"
 
 #: crates/mc-ui/src/app.rs:1116
 msgid "Language…"
-msgstr ""
+msgstr "言語…"
 
 #: crates/mc-ui/src/app.rs:1119 crates/mc-ui/src/dialogs.rs:518
 msgid "Keyboard Shortcuts"
-msgstr ""
+msgstr "キーボードショートカット"
 
 #: crates/mc-ui/src/app.rs:1138 crates/mc-ui/src/dialogs.rs:477
 msgid "Show Keyboard Shortcuts"
-msgstr ""
+msgstr "キーボードショートカットを表示"
 
 #: crates/mc-ui/src/app.rs:1144 crates/mc-ui/src/app.rs:1551
 msgid "Extended hardware monitoring"
-msgstr ""
+msgstr "拡張ハードウェア監視"
 
 #: crates/mc-ui/src/app.rs:1155
 msgid "Install hardware monitoring service…"
-msgstr ""
+msgstr "ハードウェア監視サービスをインストール…"
 
 #: crates/mc-ui/src/app.rs:1164
 #, rust-format
 msgid "About {}"
-msgstr ""
+msgstr "{} について"
 
 #: crates/mc-ui/src/app.rs:1179
 msgid "Theme"
-msgstr ""
+msgstr "テーマ"
 
 #: crates/mc-ui/src/app.rs:1182
 msgid "Light"
-msgstr ""
+msgstr "ライト"
 
 #: crates/mc-ui/src/app.rs:1183
 msgid "Dark"
-msgstr ""
+msgstr "ダーク"
 
 #: crates/mc-ui/src/app.rs:1184 crates/mc-ui/src/perf/system.rs:54
 #: crates/mc-ui/src/perf/system.rs:71 crates/mc-ui/src/perf/system.rs:141
 #: crates/mc-ui/src/perf/system.rs:271
 msgid "System"
-msgstr ""
+msgstr "システム"
 
 #: crates/mc-ui/src/app.rs:1192
 msgid "Refresh now"
-msgstr ""
+msgstr "今すぐ更新"
 
 #: crates/mc-ui/src/app.rs:1198
 msgid "Group by type"
-msgstr ""
+msgstr "種類別にグループ化"
 
 #: crates/mc-ui/src/app.rs:1204
 msgid "Expand all"
-msgstr ""
+msgstr "すべて展開"
 
 #: crates/mc-ui/src/app.rs:1207
 msgid "Collapse all"
-msgstr ""
+msgstr "すべて折りたたむ"
 
 #: crates/mc-ui/src/app.rs:1214
 msgid "Show virtual network adapters"
-msgstr ""
+msgstr "仮想ネットワークアダプターを表示"
 
 #: crates/mc-ui/src/app.rs:1223
 msgid "Animate fans"
-msgstr ""
+msgstr "ファンのアニメーション表示"
 
 #: crates/mc-ui/src/app.rs:1229
 msgid "Update speed"
-msgstr ""
+msgstr "更新の頻度"
 
 #: crates/mc-ui/src/app.rs:1230 crates/mc-ui/src/perf/cooling.rs:395
 msgid "High"
-msgstr ""
+msgstr "高"
 
 #: crates/mc-ui/src/app.rs:1230
 msgid "Normal"
-msgstr ""
+msgstr "通常"
 
 #: crates/mc-ui/src/app.rs:1230
 msgid "Low"
-msgstr ""
+msgstr "低"
 
 #: crates/mc-ui/src/app.rs:1239
 msgid "Paused"
-msgstr ""
+msgstr "一時停止"
 
 #: crates/mc-ui/src/app.rs:1282
 msgid "Create new task"
-msgstr ""
+msgstr "新しいタスクの作成"
 
 #: crates/mc-ui/src/app.rs:1290
 msgid "Type the name of a program and Task Manager will start it."
-msgstr ""
+msgstr "プログラムの名前を入力すると、タスクマネージャーがそのプログラムを起動します。"
 
 #: crates/mc-ui/src/app.rs:1294
 msgid "Open:"
-msgstr ""
+msgstr "開く:"
 
 #: crates/mc-ui/src/app.rs:1307
 msgid "Cancel"
-msgstr ""
+msgstr "キャンセル"
 
 #: crates/mc-ui/src/app.rs:1312
 msgid "OK"
-msgstr ""
+msgstr "OK"
 
 #: crates/mc-ui/src/app.rs:1336
 msgid "Language"
-msgstr ""
+msgstr "言語"
 
 #: crates/mc-ui/src/app.rs:1340
 msgid "Search languages"
-msgstr ""
+msgstr "言語を検索"
 
 #: crates/mc-ui/src/app.rs:1372
 msgid "System default"
-msgstr ""
+msgstr "システムの既定"
 
 #: crates/mc-ui/src/app.rs:1381
 msgid "Applying language…"
-msgstr ""
+msgstr "言語を適用しています…"
 
 #: crates/mc-ui/src/app.rs:1384
 msgid "The selected translation is unavailable; English is shown."
-msgstr ""
+msgstr "選択した言語の翻訳を利用できないため、英語で表示します。"
 
 #: crates/mc-ui/src/app.rs:1431
 msgid "File"
-msgstr ""
+msgstr "ファイル"
 
 #: crates/mc-ui/src/app.rs:1431
 msgid "Options"
-msgstr ""
+msgstr "オプション"
 
 #: crates/mc-ui/src/app.rs:1431 crates/mc-ui/src/app.rs:2547
 #: crates/mc-ui/src/app.rs:2728 crates/mc-ui/src/win10/performance.rs:408
 msgid "View"
-msgstr ""
+msgstr "表示"
 
 #: crates/mc-ui/src/app.rs:1454
 msgid "Fewer details"
-msgstr ""
+msgstr "簡易表示"
 
 #: crates/mc-ui/src/app.rs:1456
 msgid "More details"
-msgstr ""
+msgstr "詳細表示"
 
 #: crates/mc-ui/src/app.rs:1464 crates/mc-ui/src/app.rs:1527
 #: crates/mc-ui/src/win10/details.rs:324
 #: crates/mc-ui/src/win10/processes.rs:718
 msgid "End task"
-msgstr ""
+msgstr "タスクの終了"
 
 #: crates/mc-ui/src/app.rs:1554
 msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
 msgstr ""
+"サービスが未インストールの場合、ヘルパーはタスクマネージャーを閉じるまでのみ動作します。再起動後もアクセスを維持するにはサービスをインストールしてください。"
 
 #: crates/mc-ui/src/app.rs:1556
 msgid "Off"
-msgstr ""
+msgstr "オフ"
 
 #: crates/mc-ui/src/app.rs:1557
 msgid "Temporary"
-msgstr ""
+msgstr "一時的"
 
 #: crates/mc-ui/src/app.rs:1558
 msgid "Persistent"
-msgstr ""
+msgstr "永続的"
 
 #: crates/mc-ui/src/app.rs:1561
 msgid "Revoked"
-msgstr ""
+msgstr "取り消し済み"
 
 #: crates/mc-ui/src/app.rs:1562
 msgid "Granted"
-msgstr ""
+msgstr "許可済み"
 
 #: crates/mc-ui/src/app.rs:1563
 msgid "Unconfirmed"
-msgstr ""
+msgstr "未確認"
 
 #: crates/mc-ui/src/app.rs:1565
 msgid "Access"
-msgstr ""
+msgstr "アクセス"
 
 #: crates/mc-ui/src/app.rs:1565
 msgid "Permanent grant"
-msgstr ""
+msgstr "永続アクセス許可"
 
 #: crates/mc-ui/src/app.rs:1567
 msgid ""
@@ -496,26 +495,28 @@ msgid ""
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
 msgstr ""
+"ヘルパーが未インストールの場合、認証時にこのビルドに組み込まれた管理者権限のコードが実行されます。インストール済みヘルパーへのアクセスが拒否された場合、代替手段には切り替わりません。"
 
 #: crates/mc-ui/src/app.rs:1568
 msgid "Retry hardware access…"
-msgstr ""
+msgstr "ハードウェアアクセスを再試行…"
 
 #: crates/mc-ui/src/app.rs:1571
 msgid "Revoke permanent access"
-msgstr ""
+msgstr "永続アクセスを取り消す"
 
 #: crates/mc-ui/src/app.rs:1574
 msgid "Cancel operation"
-msgstr ""
+msgstr "操作をキャンセル"
 
 #: crates/mc-ui/src/app.rs:1575
 msgid "Install service…"
-msgstr ""
+msgstr "サービスをインストール…"
 
 #: crates/mc-ui/src/app.rs:2532 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "名前"
@@ -589,7 +590,7 @@ msgstr "現在の状態"
 
 #: crates/mc-ui/src/dialogs.rs:240
 msgid "Enabled"
-msgstr ""
+msgstr "有効"
 
 #: crates/mc-ui/src/dialogs.rs:254 crates/mc-ui/src/perf/cpu.rs:256
 #: crates/mc-ui/src/perf/memory.rs:608 crates/mc-ui/src/perf/network.rs:189
@@ -613,7 +614,7 @@ msgstr "グループ"
 
 #: crates/mc-ui/src/dialogs.rs:281
 msgid "File Location"
-msgstr ""
+msgstr "ファイルの場所"
 
 #: crates/mc-ui/src/dialogs.rs:283 crates/mc-ui/src/perf/batteries.rs:208
 #: crates/mc-ui/src/perf/battery.rs:59 crates/mc-ui/src/perf/battery.rs:370
@@ -648,29 +649,27 @@ msgstr "ログ"
 
 #: crates/mc-ui/src/dialogs.rs:328
 msgid "Copy logs to clipboard"
-msgstr ""
+msgstr "ログをクリップボードにコピー"
 
 #: crates/mc-ui/src/dialogs.rs:360
 msgid "_Quit"
-msgstr ""
+msgstr "終了(_Q)"
 
 #: crates/mc-ui/src/dialogs.rs:388
 msgid "Section Header"
-msgstr ""
+msgstr "セクション見出し"
 
 #: crates/mc-ui/src/dialogs.rs:389
-#, fuzzy
 msgid "Service"
 msgstr "サービス"
 
 #: crates/mc-ui/src/dialogs.rs:390
-#, fuzzy
 msgid "App"
 msgstr "アプリ"
 
 #: crates/mc-ui/src/dialogs.rs:394
 msgid "App ID"
-msgstr ""
+msgstr "アプリ ID"
 
 #: crates/mc-ui/src/dialogs.rs:396 crates/mc-ui/src/win10/details.rs:266
 #: crates/mc-ui/src/win10/processes.rs:79
@@ -680,18 +679,16 @@ msgstr "PID"
 
 #: crates/mc-ui/src/dialogs.rs:412 crates/mc-ui/src/perf/mem_slots.rs:331
 #: crates/mc-ui/src/smart.rs:200
-#, fuzzy
 msgid "Type"
-msgstr "種類:"
+msgstr "種類"
 
 #: crates/mc-ui/src/dialogs.rs:416
 msgid "Command Line"
-msgstr ""
+msgstr "コマンドライン"
 
 #: crates/mc-ui/src/dialogs.rs:429
-#, fuzzy
 msgid "Resource Usage"
-msgstr "リソース"
+msgstr "リソース使用量"
 
 #: crates/mc-ui/src/dialogs.rs:435 crates/mc-ui/src/perf/cooling.rs:114
 #: crates/mc-ui/src/perf/cpu.rs:107 crates/mc-ui/src/perf/cpu.rs:330
@@ -712,7 +709,6 @@ msgid "Swap"
 msgstr "スワップ"
 
 #: crates/mc-ui/src/dialogs.rs:442
-#, fuzzy
 msgid "Drives"
 msgstr "ドライブ"
 
@@ -722,14 +718,15 @@ msgid "Network"
 msgstr "ネットワーク"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271
+#: crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
 #: crates/mc-ui/src/dialogs.rs:450 crates/mc-ui/src/win10/details.rs:272
 #: crates/mc-ui/src/win10/processes.rs:86
 msgid "GPU engine"
-msgstr ""
+msgstr "GPU エンジン"
 
 #: crates/mc-ui/src/dialogs.rs:452 crates/mc-ui/src/win10/processes.rs:87
 msgid "GPU Memory"
@@ -737,30 +734,27 @@ msgstr "GPU メモリ"
 
 #: crates/mc-ui/src/dialogs.rs:473
 msgid "Global"
-msgstr ""
+msgstr "グローバル"
 
 #: crates/mc-ui/src/dialogs.rs:475
 msgid "Open Menu"
-msgstr ""
+msgstr "メニューを開く"
 
 #: crates/mc-ui/src/dialogs.rs:476
 msgid "Close Window"
-msgstr ""
+msgstr "ウィンドウを閉じる"
 
 #: crates/mc-ui/src/dialogs.rs:478
-#, fuzzy
 msgid "Show Performance Page"
-msgstr "パフォーマンス"
+msgstr "パフォーマンスページを表示"
 
 #: crates/mc-ui/src/dialogs.rs:479
-#, fuzzy
 msgid "Show Apps Page"
-msgstr "アプリページ"
+msgstr "アプリページを表示"
 
 #: crates/mc-ui/src/dialogs.rs:480
-#, fuzzy
 msgid "Show Services Page"
-msgstr "サービス"
+msgstr "サービスページを表示"
 
 #: crates/mc-ui/src/dialogs.rs:482
 msgid "Toggle Sidebar"
@@ -771,21 +765,18 @@ msgid "Performance Page"
 msgstr "パフォーマンス ページ"
 
 #: crates/mc-ui/src/dialogs.rs:489
-#, fuzzy
 msgid "Copy Device Information"
-msgstr "ディスク情報を表示"
+msgstr "デバイス情報をコピー"
 
 #: crates/mc-ui/src/dialogs.rs:490
-#, fuzzy
 msgid "Toggle Summary Mode"
-msgstr "サイドバーの切り替え"
+msgstr "概要モードを切り替える"
 
 #: crates/mc-ui/src/dialogs.rs:491
 msgid "Select a Device"
-msgstr ""
+msgstr "デバイスを選択"
 
 #: crates/mc-ui/src/dialogs.rs:495
-#, fuzzy
 msgid "Apps Page"
 msgstr "アプリページ"
 
@@ -794,42 +785,36 @@ msgid "Collapse All"
 msgstr "すべてを折りたたむ"
 
 #: crates/mc-ui/src/dialogs.rs:499
-#, fuzzy
 msgid "Stop App or Process"
-msgstr "プロセスを停止"
+msgstr "アプリまたはプロセスを停止"
 
 #: crates/mc-ui/src/dialogs.rs:500
-#, fuzzy
 msgid "Force Stop App or Process"
-msgstr "プロセスを強制終了"
+msgstr "アプリまたはプロセスを強制停止"
 
 #: crates/mc-ui/src/dialogs.rs:501 crates/mc-ui/src/dialogs.rs:512
 msgid "Show Details Dialog"
-msgstr ""
+msgstr "詳細ダイアログを表示"
 
 #: crates/mc-ui/src/dialogs.rs:505
-#, fuzzy
 msgid "Services Page"
-msgstr "サービス"
+msgstr "サービスページ"
 
 #: crates/mc-ui/src/dialogs.rs:509
-#, fuzzy
 msgid "Start Service"
-msgstr "サービス"
+msgstr "サービスを開始"
 
 #: crates/mc-ui/src/dialogs.rs:510
-#, fuzzy
 msgid "Stop Service"
-msgstr "サービス"
+msgstr "サービスを停止"
 
 #: crates/mc-ui/src/dialogs.rs:511
-#, fuzzy
 msgid "Restart Service"
-msgstr "再起動"
+msgstr "サービスを再起動"
 
 #: crates/mc-ui/src/dialogs.rs:533
 msgid "Hold to pause"
-msgstr ""
+msgstr "押している間は一時停止"
 
 #: crates/mc-ui/src/dialogs.rs:556 crates/mc-ui/src/dialogs.rs:557
 msgid "translator-credits"
@@ -839,34 +824,34 @@ msgstr ""
 
 #: crates/mc-ui/src/dialogs.rs:563
 msgid "Based on Mission Center"
-msgstr ""
+msgstr "Mission Center をベースに開発"
 
 #: crates/mc-ui/src/dialogs.rs:566
 msgid ""
 "Uses the Mission Center statistics backend (magpie) and code from the "
 "Mission Center project."
-msgstr ""
+msgstr "Mission Center の統計バックエンド (magpie) およびプロジェクトのコードを使用しています。"
 
 #: crates/mc-ui/src/dialogs.rs:575
 msgid "Standing on the shoulders of giants"
-msgstr ""
+msgstr "巨人の肩に乗って"
 
 #: crates/mc-ui/src/dialogs.rs:580
 msgid "And many more... Thank you all!"
-msgstr ""
+msgstr "その他多くの皆さんにも感謝します！"
 
 #: crates/mc-ui/src/dialogs.rs:598
 msgid "System Information"
-msgstr ""
+msgstr "システム情報"
 
 #: crates/mc-ui/src/dialogs.rs:600
 msgid "Copy All"
-msgstr ""
+msgstr "すべてコピー"
 
-#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
-#: crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62
+#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
-msgstr ""
+msgstr "バッテリー"
 
 #: crates/mc-ui/src/perf/batteries.rs:138 crates/mc-ui/src/perf/battery.rs:410
 #: crates/mc-ui/src/perf/battery.rs:493 crates/mc-ui/src/perf/cpu.rs:592
@@ -878,37 +863,37 @@ msgstr "100%"
 #: crates/mc-ui/src/perf/battery.rs:170 crates/mc-ui/src/perf/battery.rs:203
 #: crates/mc-ui/src/perf/battery.rs:310 crates/mc-ui/src/perf/battery.rs:349
 msgid "Battery"
-msgstr ""
+msgstr "バッテリー"
 
 #: crates/mc-ui/src/perf/batteries.rs:227
 #, rust-format
 msgid "{} device"
 msgid_plural "{} devices"
-msgstr[0] ""
+msgstr[0] "{} 台のデバイス"
 
 #: crates/mc-ui/src/perf/batteries.rs:247 crates/mc-ui/src/perf/battery.rs:439
 #: crates/mc-ui/src/perf/battery.rs:481 crates/mc-ui/src/perf/mod.rs:835
 msgid "Percentage"
-msgstr ""
+msgstr "パーセント"
 
 #: crates/mc-ui/src/perf/batteries.rs:248 crates/mc-ui/src/perf/battery.rs:483
 msgid " over "
-msgstr ""
+msgstr " · 直近 "
 
 #: crates/mc-ui/src/perf/battery.rs:50 crates/mc-ui/src/perf/battery.rs:215
 #: crates/mc-ui/src/perf/battery.rs:335 crates/mc-ui/src/perf/battery.rs:384
 #: crates/mc-ui/src/perf/fan.rs:55
 #, rust-format
 msgid "{}%"
-msgstr ""
+msgstr "{}%"
 
 #: crates/mc-ui/src/perf/battery.rs:115 crates/mc-ui/src/perf/battery.rs:368
 msgid "Empty"
-msgstr ""
+msgstr "残量なし"
 
 #: crates/mc-ui/src/perf/battery.rs:116 crates/mc-ui/src/perf/battery.rs:365
 msgid "Full"
-msgstr ""
+msgstr "満充電"
 
 #: crates/mc-ui/src/perf/battery.rs:211 crates/mc-ui/src/perf/battery.rs:331
 #: crates/mc-ui/src/perf/battery.rs:377 crates/mc-ui/src/perf/cpu.rs:246
@@ -925,31 +910,31 @@ msgstr "いいえ"
 #: crates/mc-ui/src/perf/battery.rs:309 crates/mc-ui/src/perf/battery.rs:348
 #, rust-format
 msgid "Battery {}"
-msgstr ""
+msgstr "バッテリー {}"
 
 #: crates/mc-ui/src/perf/battery.rs:375
 msgid "Firmware"
-msgstr ""
+msgstr "ファームウェア"
 
 #: crates/mc-ui/src/perf/battery.rs:441
 msgid "Energy"
-msgstr ""
+msgstr "電力量"
 
 #: crates/mc-ui/src/perf/battery.rs:445
 msgid "Voltage"
-msgstr ""
+msgstr "電圧"
 
 #: crates/mc-ui/src/perf/battery.rs:448
 msgid "Power"
-msgstr ""
+msgstr "電力"
 
 #: crates/mc-ui/src/perf/battery.rs:452
 msgid "Time to "
-msgstr ""
+msgstr "残り時間 · "
 
 #: crates/mc-ui/src/perf/battery.rs:455
 msgid "Charge Cycles"
-msgstr ""
+msgstr "充電サイクル数"
 
 #: crates/mc-ui/src/perf/battery.rs:469 crates/mc-ui/src/perf/disk.rs:365
 msgid "Serial:"
@@ -966,11 +951,11 @@ msgstr "容量:"
 
 #: crates/mc-ui/src/perf/battery.rs:479
 msgid "Power Input"
-msgstr ""
+msgstr "入力電力"
 
 #: crates/mc-ui/src/perf/battery.rs:492
 msgid "Battery Charge over past week"
-msgstr ""
+msgstr "過去 1 週間のバッテリー残量"
 
 #: crates/mc-ui/src/perf/battery.rs:512 crates/mc-ui/src/perf/cpu.rs:244
 #: crates/mc-ui/src/perf/fan.rs:177 crates/mc-ui/src/perf/gpu.rs:101
@@ -980,123 +965,124 @@ msgstr "無効"
 
 #: crates/mc-ui/src/perf/battery.rs:600 crates/mc-ui/src/perf/battery.rs:625
 msgid "Powering System:"
-msgstr ""
+msgstr "システムへの給電:"
 
 #: crates/mc-ui/src/perf/cooling.rs:112 crates/mc-ui/src/perf/cooling.rs:677
 #: crates/mc-ui/src/perf/system.rs:81
 msgid "Motherboard"
-msgstr ""
+msgstr "マザーボード"
 
 #: crates/mc-ui/src/perf/cooling.rs:188 crates/mc-ui/src/perf/cooling.rs:470
 msgid "Cooling"
-msgstr ""
+msgstr "冷却"
 
 #: crates/mc-ui/src/perf/cooling.rs:306
 msgid "PWM duty cycle"
-msgstr ""
+msgstr "PWM デューティ比"
 
 #: crates/mc-ui/src/perf/cooling.rs:309
 msgid "Speed relative to the reported maximum"
-msgstr ""
+msgstr "報告された最大回転数に対する割合"
 
 #: crates/mc-ui/src/perf/cooling.rs:317
 msgid "PWM"
-msgstr ""
+msgstr "PWM"
 
 #: crates/mc-ui/src/perf/cooling.rs:345 crates/mc-ui/src/perf/cooling.rs:508
 #, rust-format
 msgid "Stopped ({})"
-msgstr ""
+msgstr "停止中 ({})"
 
 #: crates/mc-ui/src/perf/cooling.rs:366 crates/mc-ui/src/perf/disk.rs:310
 #: crates/mc-ui/src/perf/fan.rs:60 crates/mc-ui/src/perf/fan.rs:136
 #: crates/mc-ui/src/perf/fan.rs:156 crates/mc-ui/src/perf/fan.rs:197
 #, rust-format
 msgid "{} RPM"
-msgstr ""
+msgstr "{} RPM"
 
 #: crates/mc-ui/src/perf/cooling.rs:396
 msgid "Critical"
-msgstr ""
+msgstr "危険"
 
 #: crates/mc-ui/src/perf/cooling.rs:409
 #, rust-format
 msgid "{}/{} fan"
 msgid_plural "{}/{} fans"
-msgstr[0] ""
+msgstr[0] "{}/{} 基のファン"
 
 #: crates/mc-ui/src/perf/cooling.rs:417
 #, rust-format
 msgid "{} sensor"
 msgid_plural "{} sensors"
-msgstr[0] ""
+msgstr[0] "{} 個のセンサー"
 
 #: crates/mc-ui/src/perf/cooling.rs:489
 #, rust-format
 msgid "Max {}"
-msgstr ""
+msgstr "最大 {}"
 
 #: crates/mc-ui/src/perf/cooling.rs:500
 msgid "Hottest sensor"
-msgstr ""
+msgstr "最も高温のセンサー"
 
 #: crates/mc-ui/src/perf/cooling.rs:513 crates/mc-ui/src/perf/fan.rs:164
 msgid "Fan speed over "
 msgstr "直近のファン速度: "
 
-#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
-#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
-#: crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690
+#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
+#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
-msgstr ""
+msgstr "{} °C"
 
 #: crates/mc-ui/src/perf/cpu.rs:193 crates/mc-ui/src/perf/cpu.rs:333
 #, rust-format
 msgid "CPU {}"
-msgstr ""
+msgstr "CPU {}"
 
 #: crates/mc-ui/src/perf/cpu.rs:362 crates/mc-ui/src/perf/cpu.rs:372
 msgid "BCLK:"
-msgstr ""
+msgstr "ベースクロック (BCLK):"
 
 #: crates/mc-ui/src/perf/cpu.rs:366 crates/mc-ui/src/perf/cpu.rs:389
 msgid "CPU voltage:"
-msgstr ""
+msgstr "CPU 電圧:"
 
 #: crates/mc-ui/src/perf/cpu.rs:380
 msgid "CPU multiplier:"
-msgstr ""
+msgstr "CPU 倍率:"
 
 #: crates/mc-ui/src/perf/cpu.rs:393
 msgid "Multiplier source:"
-msgstr ""
+msgstr "倍率の取得元:"
 
 #: crates/mc-ui/src/perf/cpu.rs:394
 msgid "BCLK source:"
-msgstr ""
+msgstr "BCLK の取得元:"
 
 #: crates/mc-ui/src/perf/cpu.rs:395
 msgid "Voltage source:"
-msgstr ""
+msgstr "電圧の取得元:"
 
 #: crates/mc-ui/src/perf/cpu.rs:409
 msgid "Cores:"
-msgstr ""
+msgstr "コア数:"
 
 #: crates/mc-ui/src/perf/cpu.rs:422
 msgid "Core types:"
-msgstr ""
+msgstr "コアの種類:"
 
 #: crates/mc-ui/src/perf/cpu.rs:444
 msgid "Socket"
-msgstr ""
+msgstr "ソケット"
 
 #: crates/mc-ui/src/perf/cpu.rs:445
 msgid "Core"
-msgstr ""
+msgstr "コア"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay
+#. narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "稼働時間"
@@ -1243,9 +1229,8 @@ msgid "eMMC"
 msgstr "eMMC"
 
 #: crates/mc-ui/src/perf/disk.rs:46
-#, fuzzy
 msgid "SD"
-msgstr "SSD"
+msgstr "SD"
 
 #: crates/mc-ui/src/perf/disk.rs:47
 msgid "iSCSI"
@@ -1253,43 +1238,42 @@ msgstr "iSCSI"
 
 #: crates/mc-ui/src/perf/disk.rs:48
 msgid "Optical"
-msgstr ""
+msgstr "光学ドライブ"
 
 #: crates/mc-ui/src/perf/disk.rs:49
 msgid "Floppy"
-msgstr ""
+msgstr "フロッピー"
 
 #: crates/mc-ui/src/perf/disk.rs:50
-#, fuzzy
 msgid "Thumb Drive"
-msgstr "ドライブ"
+msgstr "USB メモリ"
 
 #: crates/mc-ui/src/perf/disk.rs:180 crates/mc-ui/src/perf/disk.rs:287
 msgid "Percentage of time the drive is processing read or write requests"
-msgstr ""
+msgstr "ドライブが読み取りまたは書き込み要求を処理している時間の割合"
 
 #: crates/mc-ui/src/perf/disk.rs:181 crates/mc-ui/src/perf/disk.rs:288
 msgid "Read and write activity on this drive"
-msgstr ""
+msgstr "このドライブの読み書きアクティビティ"
 
 #: crates/mc-ui/src/perf/disk.rs:201
-#, fuzzy, rust-format
+#, rust-format
 msgid "Drive {} ({})"
-msgstr "ディスク {} ({})"
+msgstr "ドライブ {} ({})"
 
 #: crates/mc-ui/src/perf/disk.rs:202
-#, fuzzy, rust-format
+#, rust-format
 msgid "Drive ({})"
-msgstr "ディスク {} ({})"
+msgstr "ドライブ ({})"
 
 #: crates/mc-ui/src/perf/disk.rs:204
 msgid "Drive"
 msgstr "ドライブ"
 
 #: crates/mc-ui/src/perf/disk.rs:206
-#, fuzzy, rust-format
+#, rust-format
 msgid "{} {} ({})"
-msgstr "{} {}{}B/秒"
+msgstr "{} {} ({})"
 
 #: crates/mc-ui/src/perf/disk.rs:343
 msgid "Active time"
@@ -1329,7 +1313,7 @@ msgstr "WWN："
 
 #: crates/mc-ui/src/perf/disk.rs:368
 msgid "SSD endurance remaining:"
-msgstr ""
+msgstr "SSD の残り寿命:"
 
 #: crates/mc-ui/src/perf/disk.rs:371
 msgid "Rotation Rate"
@@ -1354,7 +1338,7 @@ msgstr "SMART データを表示"
 #: crates/mc-ui/src/perf/fan.rs:51
 #, rust-format
 msgid "Fan {}"
-msgstr ""
+msgstr "ファン {}"
 
 #: crates/mc-ui/src/perf/fan.rs:146
 msgid "Fan Speed"
@@ -1366,11 +1350,11 @@ msgstr "PWM パーセンテージ"
 
 #: crates/mc-ui/src/perf/fan.rs:152 crates/mc-ui/src/perf/temperature.rs:143
 msgid "Sensor:"
-msgstr ""
+msgstr "センサー:"
 
 #: crates/mc-ui/src/perf/fan.rs:155
 msgid "Maximum speed:"
-msgstr ""
+msgstr "最大回転数:"
 
 #: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537
 msgid "Available"
@@ -1378,23 +1362,23 @@ msgstr "利用可能"
 
 #: crates/mc-ui/src/perf/gpu.rs:100
 msgid "Partial"
-msgstr ""
+msgstr "一部"
 
 #: crates/mc-ui/src/perf/gpu.rs:102
 msgid "Permission denied"
-msgstr ""
+msgstr "アクセス拒否"
 
 #: crates/mc-ui/src/perf/gpu.rs:103
 msgid "Collecting data"
-msgstr ""
+msgstr "データ収集中"
 
 #: crates/mc-ui/src/perf/gpu.rs:104
 msgid "Stale"
-msgstr ""
+msgstr "データが古い"
 
 #: crates/mc-ui/src/perf/gpu.rs:105
 msgid "Driver unavailable"
-msgstr ""
+msgstr "ドライバーを利用できません"
 
 #: crates/mc-ui/src/perf/gpu.rs:166 crates/mc-ui/src/perf/gpu.rs:200
 #: crates/mc-ui/src/perf/gpu.rs:964
@@ -1420,31 +1404,31 @@ msgstr "クロック速度(C)"
 
 #: crates/mc-ui/src/perf/gpu.rs:577 crates/mc-ui/src/perf/gpu.rs:1010
 msgid "GPU temperature"
-msgstr ""
+msgstr "GPU 温度"
 
 #: crates/mc-ui/src/perf/gpu.rs:582 crates/mc-ui/src/perf/gpu.rs:991
 #: crates/mc-ui/src/perf/gpu.rs:995 crates/mc-ui/src/perf/gpu.rs:1013
 msgid "GPU hotspot"
-msgstr ""
+msgstr "GPU ホットスポット温度"
 
 #: crates/mc-ui/src/perf/gpu.rs:583 crates/mc-ui/src/perf/gpu.rs:992
 #: crates/mc-ui/src/perf/gpu.rs:999 crates/mc-ui/src/perf/gpu.rs:1014
 msgid "VRAM temperature"
-msgstr ""
+msgstr "VRAM 温度"
 
 #: crates/mc-ui/src/perf/gpu.rs:592 crates/mc-ui/src/win10/details.rs:273
 #: crates/mc-ui/src/win10/processes.rs:88
 msgid "Dedicated GPU memory"
-msgstr ""
+msgstr "専用 GPU メモリ"
 
 #: crates/mc-ui/src/perf/gpu.rs:597 crates/mc-ui/src/win10/details.rs:274
 #: crates/mc-ui/src/win10/processes.rs:89
 msgid "Shared GPU memory"
-msgstr ""
+msgstr "共有 GPU メモリ"
 
 #: crates/mc-ui/src/perf/gpu.rs:601
 msgid "GPU memory"
-msgstr ""
+msgstr "GPU メモリ"
 
 #: crates/mc-ui/src/perf/gpu.rs:608
 msgid "Clock Speed"
@@ -1456,27 +1440,27 @@ msgstr "メモリ速度"
 
 #: crates/mc-ui/src/perf/gpu.rs:620
 msgid "Status:"
-msgstr ""
+msgstr "状態:"
 
 #: crates/mc-ui/src/perf/gpu.rs:622
 msgid "Dedicated memory status:"
-msgstr ""
+msgstr "専用メモリの状態:"
 
 #: crates/mc-ui/src/perf/gpu.rs:625
 msgid "Shared memory status:"
-msgstr ""
+msgstr "共有メモリの状態:"
 
 #: crates/mc-ui/src/perf/gpu.rs:626
 msgid "Sample age:"
-msgstr ""
+msgstr "前回のサンプルからの経過時間:"
 
 #: crates/mc-ui/src/perf/gpu.rs:630
 msgid "GPU voltage:"
-msgstr ""
+msgstr "GPU 電圧:"
 
 #: crates/mc-ui/src/perf/gpu.rs:634
 msgid "Busiest engine:"
-msgstr ""
+msgstr "最も負荷の高いエンジン:"
 
 #: crates/mc-ui/src/perf/gpu.rs:649
 msgid "OpenGL version:"
@@ -1496,44 +1480,44 @@ msgstr "PCI Express の最大速度:"
 
 #: crates/mc-ui/src/perf/gpu.rs:681
 msgid "Device address:"
-msgstr ""
+msgstr "デバイスアドレス:"
 
 #: crates/mc-ui/src/perf/gpu.rs:684
 msgid "Driver-reserved memory:"
-msgstr ""
+msgstr "ドライバー予約済みメモリ:"
 
 #: crates/mc-ui/src/perf/gpu.rs:688
 msgid "Integrated GPU:"
-msgstr ""
+msgstr "内蔵 GPU:"
 
 #: crates/mc-ui/src/perf/gpu.rs:743
 msgid "Dedicated GPU memory usage"
-msgstr ""
+msgstr "専用 GPU メモリ使用量"
 
 #: crates/mc-ui/src/perf/gpu.rs:748
 msgid "Shared GPU memory usage"
-msgstr ""
+msgstr "共有 GPU メモリ使用量"
 
 #: crates/mc-ui/src/perf/gpu.rs:781
 msgid "Change graph to"
-msgstr ""
+msgstr "グラフの切り替え"
 
 #: crates/mc-ui/src/perf/gpu.rs:787
 msgid "Multiple engines"
-msgstr ""
+msgstr "複数のエンジン"
 
 #: crates/mc-ui/src/perf/gpu.rs:790
 msgid "Single engine"
-msgstr ""
+msgstr "単一のエンジン"
 
 #: crates/mc-ui/src/perf/gpu.rs:797
 #, rust-format
 msgid "Engine graph {}"
-msgstr ""
+msgstr "エンジングラフ {}"
 
 #: crates/mc-ui/src/perf/gpu.rs:869
 msgid "Measured from visible DRM clients"
-msgstr ""
+msgstr "可視の DRM クライアントから計測"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:45
 msgid ""
@@ -1541,11 +1525,14 @@ msgid ""
 "\n"
 "Total memory is unknown."
 msgstr ""
+"メモリ構成を利用できません\n"
+"\n"
+"メモリの総量が不明です。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:62
 #, rust-format
 msgid "{} B"
-msgstr ""
+msgstr "{} B"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:68
 #, rust-format
@@ -1556,26 +1543,33 @@ msgid ""
 "Buff: {}\n"
 "Free: {}"
 msgstr ""
+"その他: {}\n"
+"キャッシュ: {}\n"
+"共有: {}\n"
+"バッファー: {}\n"
+"空き: {}"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:74
 #, rust-format
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
-"non-free sections together equal physically occupied RAM (MemTotal minus "
-"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
-"section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
 msgstr ""
+"その他 ({})\n"
+"\n"
+"キャッシュ、共有、バッファー以外のプログラム、カーネル、その他のメモリです。空き領域を除く 4 区分の合計は物理メモリの占有量 (MemTotal − MemFree) であり、主指標の「使用中」とは異なります。MemAvailable は推定値であり、このバーの区分には含まれません。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
-"SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
 msgstr ""
+"キャッシュ ({})\n"
+"\n"
+"共有メモリを除くファイルキャッシュに回収可能なスラブを加えた量: max(Cached - Shmem, 0) + SReclaimable。Cached の生のカウンター値ではありません。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1584,6 +1578,9 @@ msgid ""
 "\n"
 "Shared memory (Shmem), including tmpfs. Counted separately from Cache."
 msgstr ""
+"共有 ({})\n"
+"\n"
+"共有メモリ (Shmem)。tmpfs を含みます。キャッシュとは別に計上されます。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:91
 #, rust-format
@@ -1592,15 +1589,20 @@ msgid ""
 "\n"
 "Kernel buffers (Buffers), accounted for separately from Cache."
 msgstr ""
+"バッファー ({})\n"
+"\n"
+"カーネルバッファー (Buffers)。キャッシュとは別に計上されます。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:96
 #, rust-format
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
-"memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
 msgstr ""
+"空き ({})\n"
+"\n"
+"未使用の物理メモリ (MemFree)。ZFS ARC を含むキャッシュは空きメモリではありません。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1608,154 +1610,158 @@ msgid ""
 "SReclaimable; overflow is saturated; Free, Shared, Buff, then Cache are "
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
+"補正されたカウンター: Cached が Shmem より小さい場合は差をゼロとして SReclaimable "
+"を加え、オーバーフロー時は上限値に丸めます。空き、共有、バッファー、キャッシュの順で残りの総メモリ量に収まるよう制限します。表示値はグラフの各区分に対応します。"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54
+#: crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
-msgstr ""
+msgstr "空き"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:65
 msgid "Configured speed (SMBIOS)"
-msgstr ""
+msgstr "設定された速度 (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:67
 msgid "Speed (SMBIOS)"
-msgstr ""
+msgstr "速度 (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:128
 msgid ""
 "No readable SPD EEPROMs. Enable extended hardware monitoring or check the "
 "kernel SPD driver."
-msgstr ""
+msgstr "読み取り可能な SPD EEPROM がありません。拡張ハードウェア監視を有効にするか、カーネルの SPD ドライバーを確認してください。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:131
 msgid "SPD read completed."
-msgstr ""
+msgstr "SPD の読み取りが完了しました。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:146
 msgid "Memory slots"
-msgstr ""
+msgstr "メモリスロット"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:188
 msgid "Slot"
-msgstr ""
+msgstr "スロット"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:293
 msgid "Click to view module and read SPD"
-msgstr ""
+msgstr "クリックしてモジュールを確認し SPD を読み取る"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:311
 msgid "Firmware did not expose slot locations."
-msgstr ""
+msgstr "ファームウェアはスロットの位置を公開していません。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:314
 msgid "Additional slots have unknown locations."
-msgstr ""
+msgstr "追加のスロットの位置が不明です。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:328
 msgid "Memory module"
-msgstr ""
+msgstr "メモリモジュール"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:330
 msgid "Capacity"
-msgstr ""
+msgstr "容量"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:331
 #: crates/mc-ui/src/perf/mem_slots.rs:367
 msgid "Form factor"
-msgstr ""
+msgstr "フォームファクター"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:331 crates/mc-ui/src/perf/system.rs:74
 #: crates/mc-ui/src/perf/system.rs:83 crates/mc-ui/src/perf/system.rs:91
 msgid "Manufacturer"
-msgstr ""
+msgstr "製造元"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:331
 #: crates/mc-ui/src/perf/mem_slots.rs:369
 msgid "Part number"
-msgstr ""
+msgstr "部品番号"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:331
 #: crates/mc-ui/src/perf/mem_slots.rs:372
 msgid "Serial number"
-msgstr ""
+msgstr "シリアル番号"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:335
 msgid "Configured voltage (SMBIOS)"
-msgstr ""
+msgstr "設定された電圧 (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:336
 msgid "Ranks (SMBIOS)"
-msgstr ""
+msgstr "ランク数 (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied "
-"timings."
-msgstr ""
+"JEDEC capabilities stored on the module; these are not the currently applied"
+" timings."
+msgstr "モジュールに記録されている JEDEC 対応仕様であり、現在適用中のタイミングではありません。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:342
 msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
 msgstr ""
+"SPD のシリアル番号を一意に照合できません。下から EEPROM を選択してください。バスアドレスから物理スロットを特定することはできません。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:366
 msgid "SPD source"
-msgstr ""
+msgstr "SPD の取得元"
 
 #: crates/mc-ui/src/perf/memory.rs:159
 #, rust-format
 msgid "{} of {}"
-msgstr ""
+msgstr "{} / {}"
 
 #: crates/mc-ui/src/perf/memory.rs:255
 msgid "Mixed modules"
-msgstr ""
+msgstr "異なるモジュールが混在"
 
 #: crates/mc-ui/src/perf/memory.rs:333 crates/mc-ui/src/perf/memory.rs:363
 msgid "FCLK:"
-msgstr ""
+msgstr "FCLK:"
 
 #: crates/mc-ui/src/perf/memory.rs:334 crates/mc-ui/src/perf/memory.rs:364
 msgid "MCLK:"
-msgstr ""
+msgstr "MCLK:"
 
 #: crates/mc-ui/src/perf/memory.rs:335 crates/mc-ui/src/perf/memory.rs:365
 msgid "UCLK:"
-msgstr ""
+msgstr "UCLK:"
 
 #: crates/mc-ui/src/perf/memory.rs:346 crates/mc-ui/src/perf/memory.rs:375
 msgid "UCLK:MCLK:"
-msgstr ""
+msgstr "UCLK:MCLK:"
 
 #: crates/mc-ui/src/perf/memory.rs:350 crates/mc-ui/src/perf/memory.rs:397
 msgid "RAM voltage:"
-msgstr ""
+msgstr "メモリ電圧:"
 
 #: crates/mc-ui/src/perf/memory.rs:379
 msgid "Intel Gear:"
-msgstr ""
+msgstr "Intel Gear モード:"
 
 #: crates/mc-ui/src/perf/memory.rs:382
 msgid "Clock source:"
-msgstr ""
+msgstr "クロックの取得元:"
 
 #: crates/mc-ui/src/perf/memory.rs:383
 msgid "Gear source:"
-msgstr ""
+msgstr "Gear モードの取得元:"
 
 #: crates/mc-ui/src/perf/memory.rs:401
 msgid "Corrected errors (EDAC):"
-msgstr ""
+msgstr "訂正済みエラー (EDAC):"
 
 #: crates/mc-ui/src/perf/memory.rs:405
 msgid "Uncorrected errors (EDAC):"
-msgstr ""
+msgstr "未訂正エラー (EDAC):"
 
 #: crates/mc-ui/src/perf/memory.rs:417
 msgid "Hardware-corrupted memory:"
-msgstr ""
+msgstr "ハードウェア障害による破損メモリ:"
 
 #: crates/mc-ui/src/perf/memory.rs:458
 #, rust-format
@@ -1766,26 +1772,33 @@ msgid ""
 "\n"
 "The difference includes firmware reservations and early kernel allocations."
 msgstr ""
+"搭載容量: {}\n"
+"OS 管理下の RAM: {}\n"
+"OS 管理外の RAM: {}\n"
+"\n"
+"差分にはファームウェアによる予約領域とカーネルの初期割り当てが含まれます。"
 
 #: crates/mc-ui/src/perf/memory.rs:463
 #, rust-format
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory "
-"inventory."
+"Installed capacity cannot be determined reliably from the available memory inventory."
 msgstr ""
+"OS 管理下の RAM: {}\n"
+"\n"
+"取得可能なメモリ情報からは搭載容量を確実に判断できません。"
 
 #: crates/mc-ui/src/perf/memory.rs:482
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
-"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
-"MemTotal, MemFree is used instead. Cached is shown separately and must not "
-"be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
 msgstr ""
+"使用中 ({})\n"
+"\n"
+"MemTotal から MemAvailable を引いた値です。MemAvailable はスワップせずに利用できるメモリの推定値であり、回収可能なキャッシュとバッファーを含みます。MemAvailable が MemTotal を超える場合は、代わりに MemFree を使用します。キャッシュは別に表示され、「使用中」に加算してはいけません。"
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -1813,19 +1826,19 @@ msgstr "フォームファクター:"
 
 #: crates/mc-ui/src/perf/memory.rs:552
 msgid "Getting additional memory information failed"
-msgstr ""
+msgstr "追加のメモリ情報を取得できませんでした"
 
 #: crates/mc-ui/src/perf/memory.rs:558
 msgid "Installed:"
-msgstr ""
+msgstr "搭載容量:"
 
 #: crates/mc-ui/src/perf/memory.rs:560
 msgid "Outside OS-managed RAM:"
-msgstr ""
+msgstr "OS 管理外の RAM:"
 
 #: crates/mc-ui/src/perf/memory.rs:564
 msgid "OS-managed RAM:"
-msgstr ""
+msgstr "OS 管理下の RAM:"
 
 #: crates/mc-ui/src/perf/memory.rs:567
 msgid "Memory usage over "
@@ -1841,11 +1854,11 @@ msgstr "スワップの使用状況を表示"
 
 #: crates/mc-ui/src/perf/mod.rs:836
 msgid "Discharging"
-msgstr ""
+msgstr "放電中"
 
 #: crates/mc-ui/src/perf/mod.rs:839
 msgid "Mouse"
-msgstr ""
+msgstr "マウス"
 
 #: crates/mc-ui/src/perf/network.rs:45
 msgid "Disconnected"
@@ -1853,43 +1866,41 @@ msgstr "切断"
 
 #: crates/mc-ui/src/perf/network.rs:46
 msgid "Disconnecting"
-msgstr ""
+msgstr "切断中"
 
 #: crates/mc-ui/src/perf/network.rs:47
 msgid "Connected"
 msgstr "接続済み"
 
 #: crates/mc-ui/src/perf/network.rs:48
-#, fuzzy
 msgid "Connecting"
-msgstr "接続の種類:"
+msgstr "接続中"
 
 #: crates/mc-ui/src/perf/network.rs:49
 msgid "Configuring"
-msgstr ""
+msgstr "設定中"
 
 #: crates/mc-ui/src/perf/network.rs:50
 msgid "Waiting for auth"
-msgstr ""
+msgstr "認証待ち"
 
 #: crates/mc-ui/src/perf/network.rs:51
 msgid "Unavailable"
 msgstr "利用不可"
 
 #: crates/mc-ui/src/perf/network.rs:52
-#, fuzzy
 msgid "Loading"
-msgstr "読み込み中..."
+msgstr "読み込み中"
 
 #: crates/mc-ui/src/perf/network.rs:229
 #, rust-format
 msgid "{}"
-msgstr ""
+msgstr "{}"
 
 #: crates/mc-ui/src/perf/network.rs:231
 #, rust-format
 msgid "S: {} · R: {}"
-msgstr ""
+msgstr "送信: {} · 受信: {}"
 
 #: crates/mc-ui/src/perf/network.rs:244
 msgid "Send"
@@ -1954,31 +1965,33 @@ msgstr "ネットワーク設定"
 #: crates/mc-ui/src/perf/swap_compression.rs:73
 #, rust-format
 msgid "{}×"
-msgstr ""
+msgstr "{}×"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:107
 #, rust-format
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and "
-"zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
 msgstr ""
+"スワップ使用量 ({} / {})\n"
+"\n"
+"使用中の論理スワップスロット数に対応する容量です。zram と zswap に圧縮して保持しているページを含みます。ディスクへの書き込み量ではありません。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
 msgid "{}: {} of {}, priority {}"
-msgstr ""
+msgstr "{}: {} / {}、優先度 {}"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:138
 msgid "zram · RAM compression"
-msgstr ""
+msgstr "zram · RAM 圧縮"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:139
 #: crates/mc-ui/src/perf/swap_compression.rs:179
 #, rust-format
 msgid "{} in {} RAM"
-msgstr ""
+msgstr "{}（RAM 使用量 {}）"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:142
 #, rust-format
@@ -1991,99 +2004,111 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which "
-"includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
 msgstr ""
+"zram ({})\n"
+"\n"
+"スワップとして使用される圧縮 RAM ブロックデバイスです。\n"
+"格納データ: {}\n"
+"圧縮後: {}\n"
+"RAM 使用量: {}\n"
+"削減量: {}\n"
+"\n"
+"圧縮比は格納データ量を RAM 使用量 (mem_used_total) で割った値です。RAM 使用量にはアロケーターのオーバーヘッドとメタデータが含まれます。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of "
-"swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
+"zswap ({})\n"
+"\n"
+"スワップ先へ送られるページの圧縮 RAM キャッシュです。スワップの手前にある層であり、追加のスワップデバイスではありません。\n"
+"格納データ: {}\n"
+"RAM 使用量: {}\n"
+"削減量: {}"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:172
 msgid ""
 "zswap is disabled; the remaining pool drains as pages are read back or "
 "written to swap."
-msgstr ""
+msgstr "zswap は無効になっています。残りのプールはページの読み戻しやスワップへの書き込みに伴い解放されます。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:177
 msgid "zswap · Compressed cache"
-msgstr ""
+msgstr "zswap · 圧縮キャッシュ"
 
 #: crates/mc-ui/src/perf/system.rs:73
 msgid "Host name"
-msgstr ""
+msgstr "ホスト名"
 
 #: crates/mc-ui/src/perf/system.rs:75 crates/mc-ui/src/perf/system.rs:84
 #: crates/mc-ui/src/perf/system.rs:147
 msgid "Model"
-msgstr ""
+msgstr "モデル"
 
 #: crates/mc-ui/src/perf/system.rs:76
 msgid "Architecture"
-msgstr ""
+msgstr "アーキテクチャ"
 
 #: crates/mc-ui/src/perf/system.rs:85 crates/mc-ui/src/perf/system.rs:92
 #: crates/mc-ui/src/smart.rs:389 crates/mc-ui/src/smart.rs:403
 #: crates/mc-ui/src/smart.rs:410
-#, fuzzy
 msgid "Version"
-msgstr "Vulkan のバージョン:"
+msgstr "バージョン"
 
 #: crates/mc-ui/src/perf/system.rs:89
 msgid "BIOS"
-msgstr ""
+msgstr "BIOS"
 
 #: crates/mc-ui/src/perf/system.rs:93
 msgid "Date"
-msgstr ""
+msgstr "日付"
 
 #: crates/mc-ui/src/perf/system.rs:145
 msgid "Processor"
-msgstr ""
+msgstr "プロセッサ"
 
 #: crates/mc-ui/src/perf/system.rs:150
 msgid "Logical processors"
-msgstr ""
+msgstr "論理プロセッサ数"
 
 #: crates/mc-ui/src/perf/system.rs:156
 msgid "System identity"
-msgstr ""
+msgstr "システム識別情報"
 
 #: crates/mc-ui/src/perf/system.rs:158
 msgid "System serial number"
-msgstr ""
+msgstr "システムのシリアル番号"
 
 #: crates/mc-ui/src/perf/system.rs:159
 msgid "Motherboard serial number"
-msgstr ""
+msgstr "マザーボードのシリアル番号"
 
 #: crates/mc-ui/src/perf/system.rs:160
 msgid "System UUID"
-msgstr ""
+msgstr "システム UUID"
 
 #: crates/mc-ui/src/perf/system.rs:192 crates/mc-ui/src/perf/system.rs:195
 msgid "Usable memory"
-msgstr ""
+msgstr "使用可能なメモリ容量"
 
 #: crates/mc-ui/src/perf/system.rs:218
 msgid "Graphics"
-msgstr ""
+msgstr "グラフィックス"
 
 #: crates/mc-ui/src/perf/system.rs:223
 msgid "Dedicated memory"
-msgstr ""
+msgstr "専用メモリ"
 
 #: crates/mc-ui/src/perf/system.rs:233
 msgid "Storage"
-msgstr ""
+msgstr "ストレージ"
 
 #: crates/mc-ui/src/perf/temperature.rs:141
 msgid "Current Temperature"
@@ -2091,113 +2116,105 @@ msgstr "現在の温度"
 
 #: crates/mc-ui/src/perf/temperature.rs:142
 msgid "Highest"
-msgstr ""
+msgstr "最高"
 
 #: crates/mc-ui/src/perf/temperature.rs:145
 msgid "High limit:"
-msgstr ""
+msgstr "高温しきい値:"
 
 #: crates/mc-ui/src/perf/temperature.rs:148
 msgid "Critical limit:"
-msgstr ""
+msgstr "危険温度しきい値:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr ""
+msgstr "使用済みの割合"
 
 #: crates/mc-ui/src/smart.rs:48
-#, fuzzy
 msgid "Available Spare"
-msgstr "利用可能"
+msgstr "利用可能な予備領域"
 
 #: crates/mc-ui/src/smart.rs:52
 msgid "Spare Threshold"
-msgstr ""
+msgstr "予備領域のしきい値"
 
 #: crates/mc-ui/src/smart.rs:56
-#, fuzzy
 msgid "Total Data Read"
-msgstr "受信した総量"
+msgstr "総読み取りデータ量"
 
 #: crates/mc-ui/src/smart.rs:62
 msgid "Total Data Written"
-msgstr ""
+msgstr "総書き込みデータ量"
 
 #: crates/mc-ui/src/smart.rs:68
 msgid "Warning Temp Time"
-msgstr ""
+msgstr "警告温度での累積時間"
 
 #: crates/mc-ui/src/smart.rs:74
 msgid "Critical Temp Time"
-msgstr ""
+msgstr "危険温度での累積時間"
 
 #: crates/mc-ui/src/smart.rs:80
 msgid "Control Busy Time"
-msgstr ""
+msgstr "コントローラーの稼働時間"
 
 #: crates/mc-ui/src/smart.rs:84
-#, fuzzy
 msgid "Warning Temperature"
-msgstr "温度"
+msgstr "警告温度"
 
 #: crates/mc-ui/src/smart.rs:90
-#, fuzzy
 msgid "Critical Temperature"
-msgstr "温度"
+msgstr "危険温度"
 
 #: crates/mc-ui/src/smart.rs:95
 msgid "Temps"
-msgstr ""
+msgstr "温度"
 
 #: crates/mc-ui/src/smart.rs:97
 msgid "Unsafe Shutdowns"
-msgstr ""
+msgstr "安全でないシャットダウン"
 
 #: crates/mc-ui/src/smart.rs:101
 msgid "Media Errors"
-msgstr ""
+msgstr "メディアエラー"
 
 #: crates/mc-ui/src/smart.rs:105
 msgid "Number Error Log Entries"
-msgstr ""
+msgstr "エラーログのエントリー数"
 
 #: crates/mc-ui/src/smart.rs:109
 msgid "Power Cycles"
-msgstr ""
+msgstr "電源投入回数"
 
 #: crates/mc-ui/src/smart.rs:119
-#, fuzzy, rust-format
+#, rust-format
 msgid "{} sectors"
-msgstr "{}秒"
+msgstr "{} セクター"
 
 #: crates/mc-ui/src/smart.rs:135
 #, rust-format
 msgid "{} ago"
-msgstr ""
+msgstr "{} 前"
 
 #: crates/mc-ui/src/smart.rs:147
 msgid "Smart Data"
 msgstr "Smart データ"
 
 #: crates/mc-ui/src/smart.rs:152
-#, fuzzy
 msgid "Last Updated:"
-msgstr "最終更新"
+msgstr "最終更新:"
 
 #: crates/mc-ui/src/smart.rs:154
-#, fuzzy
 msgid "Powered On:"
-msgstr "電源投入"
+msgstr "通電時間:"
 
 #: crates/mc-ui/src/smart.rs:157
-#, fuzzy
 msgid "Drive Health:"
-msgstr "ドライブの健康状態"
+msgstr "ドライブの健全性:"
 
 #: crates/mc-ui/src/smart.rs:159
-#, fuzzy
 msgid "SMART Test Status:"
-msgstr "SMARTのテスト状態"
+msgstr "SMART テストの状態:"
 
 #: crates/mc-ui/src/smart.rs:174 crates/mc-ui/src/smart.rs:195
 msgid "Attribute"
@@ -2212,9 +2229,8 @@ msgid "ID"
 msgstr "ID"
 
 #: crates/mc-ui/src/smart.rs:197
-#, fuzzy
 msgid "Normalized"
-msgstr "普通"
+msgstr "正規化値"
 
 #: crates/mc-ui/src/smart.rs:198
 msgid "Threshold"
@@ -2234,31 +2250,31 @@ msgstr "評価"
 
 #: crates/mc-ui/src/smart.rs:228
 msgid "Pre-Fail"
-msgstr ""
+msgstr "障害予兆"
 
 #: crates/mc-ui/src/smart.rs:230
 msgid "Old-Age"
-msgstr ""
+msgstr "経年劣化"
 
 #: crates/mc-ui/src/smart.rs:234
 msgid "Online"
-msgstr ""
+msgstr "オンライン"
 
 #: crates/mc-ui/src/smart.rs:236
 msgid "Offline"
-msgstr ""
+msgstr "オフライン"
 
 #: crates/mc-ui/src/smart.rs:240
 msgid "FAILING"
-msgstr ""
+msgstr "障害発生中"
 
 #: crates/mc-ui/src/smart.rs:242
 msgid "Failed in the past"
-msgstr ""
+msgstr "過去に障害発生"
 
 #: crates/mc-ui/src/smart.rs:244
 msgid "Ok"
-msgstr ""
+msgstr "正常"
 
 #: crates/mc-ui/src/smart.rs:274
 msgid "Failed To Get SMART Data"
@@ -2268,9 +2284,7 @@ msgstr "SMART データの取得に失敗しました"
 msgid ""
 "There was a problem fetching SMART data. Try running from the command line "
 "to get more information."
-msgstr ""
-"SMART データの取得で問題が発生しました。さらなる情報を取得するにはコマンドラ"
-"インから実行してみてください。"
+msgstr "SMART データの取得で問題が発生しました。さらなる情報を取得するにはコマンドラインから実行してみてください。"
 
 #: crates/mc-ui/src/smart.rs:322
 msgid "Failed To Eject"
@@ -2283,84 +2297,79 @@ msgstr "キル"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"
-msgstr ""
+msgstr "再試行"
 
 #: crates/mc-ui/src/smart.rs:360
-#, fuzzy
 msgid "Kill All"
-msgstr "すべてを無効にする"
+msgstr "すべて強制終了"
 
 #: crates/mc-ui/src/smart.rs:385
-#, fuzzy
 msgid "Operating System Information"
-msgstr "ディスク情報を表示"
+msgstr "オペレーティングシステム情報"
 
 #: crates/mc-ui/src/smart.rs:392
 msgid "Package Manager"
-msgstr ""
+msgstr "パッケージマネージャー"
 
 #: crates/mc-ui/src/smart.rs:394
 msgid "Package Manager Version"
-msgstr ""
+msgstr "パッケージマネージャーのバージョン"
 
 #: crates/mc-ui/src/smart.rs:400
-#, fuzzy
 msgid "Kernel Information"
-msgstr "ファン情報を表示"
+msgstr "カーネル情報"
 
 #: crates/mc-ui/src/smart.rs:402
 msgid "Kernel Release"
-msgstr ""
+msgstr "カーネルリリース"
 
 #: crates/mc-ui/src/smart.rs:407
-#, fuzzy
 msgid "Desktop Environment Information"
-msgstr "ディスク情報を表示"
+msgstr "デスクトップ環境情報"
 
 #: crates/mc-ui/src/smart.rs:411
 msgid "Windowing System"
-msgstr ""
+msgstr "ウィンドウシステム"
 
 #: crates/mc-ui/src/smart.rs:412
-#, fuzzy
 msgid "Virtual Terminal"
-msgstr "仮想マシン:"
+msgstr "仮想端末"
 
 #: crates/mc-ui/src/win10/details.rs:125
 msgid "Sleeping"
-msgstr ""
+msgstr "スリープ中"
 
 #: crates/mc-ui/src/win10/details.rs:126
 msgid "Waiting"
-msgstr ""
+msgstr "待機中"
 
 #: crates/mc-ui/src/win10/details.rs:127
 msgid "Suspended"
-msgstr ""
+msgstr "中断"
 
 #: crates/mc-ui/src/win10/details.rs:128
 msgid "Zombie"
-msgstr ""
+msgstr "ゾンビ"
 
 #: crates/mc-ui/src/win10/details.rs:268
 msgid "User name"
-msgstr ""
+msgstr "ユーザー名"
 
 #: crates/mc-ui/src/win10/details.rs:331
 msgid "Copy"
-msgstr ""
+msgstr "コピー"
 
 #: crates/mc-ui/src/win10/paint.rs:325
 msgid "Copied"
-msgstr ""
+msgstr "コピーしました"
 
 #: crates/mc-ui/src/win10/paint.rs:330
 msgid "Click to copy"
-msgstr ""
+msgstr "クリックしてコピー"
 
 #: crates/mc-ui/src/win10/performance.rs:405
 msgid "Graph summary view"
-msgstr ""
+msgstr "グラフの概要表示"
 
 #: crates/mc-ui/src/win10/performance.rs:418
 msgid "_Copy"
@@ -2368,23 +2377,23 @@ msgstr "コピー"
 
 #: crates/mc-ui/src/win10/performance.rs:1560
 msgid "Fans"
-msgstr ""
+msgstr "ファン"
 
 #: crates/mc-ui/src/win10/performance.rs:1578
 msgid "Temperatures"
-msgstr ""
+msgstr "温度"
 
 #: crates/mc-ui/src/win10/performance.rs:2462
 msgid "More details…"
-msgstr ""
+msgstr "詳細情報…"
 
 #: crates/mc-ui/src/win10/performance.rs:2563
 msgid "Physical memory composition"
-msgstr ""
+msgstr "物理メモリの構成"
 
 #: crates/mc-ui/src/win10/performance.rs:2583
 msgid "Swap usage"
-msgstr ""
+msgstr "スワップ使用量"
 
 #. / Network column: what the per-process values (TCP socket counters) include
 #: crates/mc-ui/src/win10/processes.rs:42
@@ -2392,6 +2401,8 @@ msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
 msgstr ""
+"プロセスごとの値は現在のユーザーのプロセスによる TCP トラフィックを集計します。UDP (QUIC など) "
+"と他のユーザーのプロセスは監視できません。"
 
 #. / Network column while the kernel's socket statistics cannot be read
 #: crates/mc-ui/src/win10/processes.rs:46
@@ -2399,16 +2410,18 @@ msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
 msgstr ""
+"プロセスごとのネットワーク使用量を取得できません: "
+"カーネルのソケット統計を読み取れませんでした。列の合計はすべてのネットワークインターフェイスを示します。"
 
 #: crates/mc-ui/src/win10/processes.rs:49
 msgid ""
 "Utilization is relative to the reported local link speed, not your Internet "
 "plan's speed."
-msgstr ""
+msgstr "使用率は報告されるローカルのリンク速度に対する値であり、インターネット回線の契約速度とは異なります。"
 
 #: crates/mc-ui/src/win10/processes.rs:51
 msgid "Link utilization is unavailable: no usable link speed data."
-msgstr ""
+msgstr "リンク使用率を取得できません: 利用可能なリンク速度データがありません。"
 
 #: crates/mc-ui/src/win10/processes.rs:83
 msgid "Disk"
@@ -2417,20 +2430,19 @@ msgstr "ディスク"
 #: crates/mc-ui/src/win10/processes.rs:453
 #, rust-format
 msgid "All network interfaces: {}"
-msgstr ""
+msgstr "すべてのネットワークインターフェイス: {}"
 
 #: crates/mc-ui/src/win10/processes.rs:727
 msgid "Properties"
-msgstr ""
+msgstr "プロパティ"
 
 #: crates/mc-ui/src/win10/processes.rs:776
 msgid "Background processes"
-msgstr ""
+msgstr "バックグラウンドプロセス"
 
 #: crates/mc-ui/src/win10/services.rs:97
-#, fuzzy
 msgid "Disabled"
-msgstr "すべてを無効にする"
+msgstr "無効"
 
 #: crates/mc-ui/src/win10/services.rs:242
 msgid "Start"
@@ -2448,24 +2460,21 @@ msgstr "再起動"
 #: data/io.github.taskmanager.TaskManager.desktop.in:3
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:4
 msgid "Task Manager"
-msgstr ""
+msgstr "タスクマネージャー"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:4
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:14
 msgid "Monitor processes, performance and services"
-msgstr ""
+msgstr "プロセス、パフォーマンス、サービスを監視"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
-#, fuzzy
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
-"Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
+" "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
+" Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;タスクマネー"
-"ジャー;リソースモニター;システムモニター;プロセッサー;プロセス;パフォーマンス"
-"モニター;ディスク;メモリー;使用率"
+"タスクマネージャー;リソースモニター;システムモニター;プロセッサ;プロセス;パフォーマンスモニター;CPU;GPU;ディスク;メモリ;ネットワーク;使用率;サービス;サービスマネージャー;サービス一覧;システムサービス;ユーザーサービス;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
 msgid ""
@@ -2475,6 +2484,9 @@ msgid ""
 "network, GPU, fans and batteries, a flat process list with owners and "
 "states, and systemd services you can start, stop and restart."
 msgstr ""
+"タスクマネージャーは使い慣れたタブ形式のインターフェイスで、システムのプロセス、パフォーマンス、詳細情報、サービスを表示します。プロセスごとの "
+"CPU、メモリ、ディスク、ネットワーク使用量をヒートマップで表示し、CPU、メモリ、ディスク、ネットワーク、GPU、ファン、バッテリーのリアルタイムグラフ、所有者や状態が付いたフラットなプロセス一覧、systemd"
+" サービスの開始・停止・再起動を提供します。"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:20
 msgid ""
@@ -2483,6 +2495,9 @@ msgid ""
 "Mission Center Developers (GPL-3.0-or-later). Its interface is written from "
 "scratch with egui."
 msgstr ""
+"タスクマネージャーは Mission Center をベースとし、Mission Center Developers による Mission "
+"Center プロジェクトの統計バックエンド (magpie) およびコード (GPL-3.0-or-later) を使用しています。インターフェイスは"
+" egui を使用して最初から作成されています。"
 
 #~ msgid "Fan"
 #~ msgstr "ファン"
@@ -2501,8 +2516,7 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by "
-#~ "another process"
+#~ "Memory whose contents must be written to disk before it can be used by another process"
 #~ msgstr ""
 #~ "使用中 ({}B)\n"
 #~ "\n"
@@ -2522,13 +2536,11 @@ msgstr ""
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first "
-#~ "when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "空き ({}B)\n"
 #~ "\n"
-#~ "現在使用されておらず、オペレーティング システム、ドライバー、またはアプリ"
-#~ "ケーションがより多くのメモリを必要とするときに最初に再利用されるメモリ"
+#~ "現在使用されておらず、オペレーティング システム、ドライバー、またはアプリケーションがより多くのメモリを必要とするときに最初に再利用されるメモリ"
 
 #~ msgid "Swap used"
 #~ msgstr "スワップ使用率"
