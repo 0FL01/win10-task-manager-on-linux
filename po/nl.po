@@ -1059,7 +1059,7 @@ msgstr "Heetste sensor"
 
 #: crates/mc-ui/src/perf/cooling.rs:513 crates/mc-ui/src/perf/fan.rs:164
 msgid "Fan speed over "
-msgstr "Ventilator­snelheid tegen "
+msgstr "Ventilatorsnelheid over "
 
 #: crates/mc-ui/src/perf/cooling.rs:690
 #: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
@@ -1125,7 +1125,7 @@ msgstr "Temperatuur"
 
 #: crates/mc-ui/src/perf/cpu.rs:544
 msgid "Power Draw"
-msgstr "Stroomverbruik"
+msgstr "Opgenomen vermogen"
 
 #: crates/mc-ui/src/perf/cpu.rs:549
 msgid "Speed"
@@ -1189,7 +1189,7 @@ msgstr "Gebruik gedurende "
 
 #: crates/mc-ui/src/perf/cpu.rs:603 crates/mc-ui/src/perf/gpu.rs:344
 msgid "Power draw over "
-msgstr "Stroomverbruik over "
+msgstr "Opgenomen vermogen over "
 
 #: crates/mc-ui/src/perf/cpu.rs:604 crates/mc-ui/src/perf/gpu.rs:345
 msgid "Clock speed over "
@@ -1198,7 +1198,7 @@ msgstr "Kloksnelheid over "
 #: crates/mc-ui/src/perf/cpu.rs:605 crates/mc-ui/src/perf/gpu.rs:346
 #: crates/mc-ui/src/perf/temperature.rs:155
 msgid "Temperature over "
-msgstr "Temperatuur tegen "
+msgstr "Temperatuur over "
 
 #: crates/mc-ui/src/perf/cpu.rs:629
 msgid "Change _Top Graph To"
@@ -2170,7 +2170,7 @@ msgstr "Kritieke grens:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "Gebruikt percentage"
+msgstr "Geschatte slijtage"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
@@ -2252,7 +2252,7 @@ msgstr "Bedrijfstijd:"
 
 #: crates/mc-ui/src/smart.rs:157
 msgid "Drive Health:"
-msgstr "Gezondheid station:"
+msgstr "Schijfgezondheid:"
 
 #: crates/mc-ui/src/smart.rs:159
 msgid "SMART Test Status:"

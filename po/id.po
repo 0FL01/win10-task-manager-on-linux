@@ -1169,20 +1169,20 @@ msgstr "Preferensi daya:"
 
 #: crates/mc-ui/src/perf/cpu.rs:579 crates/mc-ui/src/perf/gpu.rs:737
 msgid "Utilization over "
-msgstr "Utilisasi di atas "
+msgstr "Utilisasi selama "
 
 #: crates/mc-ui/src/perf/cpu.rs:603 crates/mc-ui/src/perf/gpu.rs:344
 msgid "Power draw over "
-msgstr "Penggunaan daya di atas "
+msgstr "Daya terpakai selama "
 
 #: crates/mc-ui/src/perf/cpu.rs:604 crates/mc-ui/src/perf/gpu.rs:345
 msgid "Clock speed over "
-msgstr "Kecepatan clock di atas "
+msgstr "Kecepatan clock selama "
 
 #: crates/mc-ui/src/perf/cpu.rs:605 crates/mc-ui/src/perf/gpu.rs:346
 #: crates/mc-ui/src/perf/temperature.rs:155
 msgid "Temperature over "
-msgstr "Suhu di atas "
+msgstr "Suhu selama "
 
 #: crates/mc-ui/src/perf/cpu.rs:629
 msgid "Change _Top Graph To"
@@ -1341,7 +1341,7 @@ msgstr "Waktu aktif selama "
 
 #: crates/mc-ui/src/perf/disk.rs:391 crates/mc-ui/src/perf/network.rs:284
 msgid "Throughput over "
-msgstr "Throughput selama "
+msgstr "Laju transfer selama "
 
 #: crates/mc-ui/src/perf/disk.rs:413
 msgid "Eject Disk"
@@ -1865,11 +1865,11 @@ msgstr "RAM dikelola OS:"
 
 #: crates/mc-ui/src/perf/memory.rs:567
 msgid "Memory usage over "
-msgstr "Penggunaan memori di atas "
+msgstr "Penggunaan memori selama "
 
 #: crates/mc-ui/src/perf/memory.rs:574
 msgid "Swap usage over "
-msgstr "Penggunaan Swap di atas "
+msgstr "Penggunaan swap selama "
 
 #: crates/mc-ui/src/perf/memory.rs:597
 msgid "Show Swap Usage"
@@ -2153,11 +2153,11 @@ msgstr "Batas kritis:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "Persen Digunakan"
+msgstr "Perkiraan keausan SSD"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
-msgstr "Sisa Tersedia"
+msgstr "Kapasitas cadangan tersedia"
 
 #: crates/mc-ui/src/smart.rs:52
 msgid "Spare Threshold"
@@ -2173,15 +2173,15 @@ msgstr "Total Data Ditulis"
 
 #: crates/mc-ui/src/smart.rs:68
 msgid "Warning Temp Time"
-msgstr "Waktu Suhu Peringatan"
+msgstr "Durasi pada suhu peringatan"
 
 #: crates/mc-ui/src/smart.rs:74
 msgid "Critical Temp Time"
-msgstr "Waktu Suhu Kritis"
+msgstr "Durasi pada suhu kritis"
 
 #: crates/mc-ui/src/smart.rs:80
 msgid "Control Busy Time"
-msgstr "Waktu Sibuk Kontrol"
+msgstr "Waktu pengontrol sibuk"
 
 #: crates/mc-ui/src/smart.rs:84
 msgid "Warning Temperature"
@@ -2231,7 +2231,7 @@ msgstr "Terakhir Diperbarui:"
 
 #: crates/mc-ui/src/smart.rs:154
 msgid "Powered On:"
-msgstr "Hidup:"
+msgstr "Waktu beroperasi:"
 
 #: crates/mc-ui/src/smart.rs:157
 msgid "Drive Health:"
@@ -2279,7 +2279,7 @@ msgstr "Pra-Gagal"
 
 #: crates/mc-ui/src/smart.rs:230
 msgid "Old-Age"
-msgstr "Usia Tua"
+msgstr "Penuaan"
 
 #: crates/mc-ui/src/smart.rs:234
 msgid "Online"
@@ -2320,7 +2320,7 @@ msgstr "Gagal Mengeluarkan"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "Hentikan"
+msgstr "Akhiri paksa"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"
@@ -2328,7 +2328,7 @@ msgstr "Coba Lagi"
 
 #: crates/mc-ui/src/smart.rs:360
 msgid "Kill All"
-msgstr "Hentikan Semua"
+msgstr "Akhiri semua secara paksa"
 
 #: crates/mc-ui/src/smart.rs:385
 msgid "Operating System Information"
@@ -2491,7 +2491,7 @@ msgstr "Mulai Ulang"
 #: data/io.github.taskmanager.TaskManager.desktop.in:3
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:4
 msgid "Task Manager"
-msgstr "Task Manager"
+msgstr "Manajer Tugas"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:4
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:14

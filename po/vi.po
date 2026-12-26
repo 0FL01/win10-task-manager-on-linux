@@ -970,7 +970,7 @@ msgstr "Dung lượng:"
 
 #: crates/mc-ui/src/perf/battery.rs:479
 msgid "Power Input"
-msgstr "Nguồn điện vào"
+msgstr "Công suất đầu vào"
 
 #: crates/mc-ui/src/perf/battery.rs:492
 msgid "Battery Charge over past week"
@@ -1046,7 +1046,7 @@ msgstr "Cảm biến nóng nhất"
 
 #: crates/mc-ui/src/perf/cooling.rs:513 crates/mc-ui/src/perf/fan.rs:164
 msgid "Fan speed over "
-msgstr "Tốc độ quạt tăng lên "
+msgstr "Tốc độ quạt trong "
 
 #: crates/mc-ui/src/perf/cooling.rs:690
 #: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
@@ -1112,7 +1112,7 @@ msgstr "Nhiệt độ"
 
 #: crates/mc-ui/src/perf/cpu.rs:544
 msgid "Power Draw"
-msgstr "Power Draw"
+msgstr "Công suất tiêu thụ"
 
 #: crates/mc-ui/src/perf/cpu.rs:549
 msgid "Speed"
@@ -1172,7 +1172,7 @@ msgstr "Tùy chọn nguồn điện:"
 
 #: crates/mc-ui/src/perf/cpu.rs:579 crates/mc-ui/src/perf/gpu.rs:737
 msgid "Utilization over "
-msgstr "Đã hết thời gian sử dụng "
+msgstr "Mức sử dụng trong "
 
 #: crates/mc-ui/src/perf/cpu.rs:603 crates/mc-ui/src/perf/gpu.rs:344
 msgid "Power draw over "
@@ -1185,7 +1185,7 @@ msgstr "Tần số xung nhịp trong "
 #: crates/mc-ui/src/perf/cpu.rs:605 crates/mc-ui/src/perf/gpu.rs:346
 #: crates/mc-ui/src/perf/temperature.rs:155
 msgid "Temperature over "
-msgstr "Nhiệt độ tăng cao "
+msgstr "Nhiệt độ trong "
 
 #: crates/mc-ui/src/perf/cpu.rs:629
 msgid "Change _Top Graph To"
@@ -1340,11 +1340,11 @@ msgstr "Tốc độ quay"
 
 #: crates/mc-ui/src/perf/disk.rs:386
 msgid "Active time over "
-msgstr "Hết thời gian hoạt động "
+msgstr "Thời gian hoạt động trong "
 
 #: crates/mc-ui/src/perf/disk.rs:391 crates/mc-ui/src/perf/network.rs:284
 msgid "Throughput over "
-msgstr "Thông lượng vượt mức "
+msgstr "Thông lượng trong "
 
 #: crates/mc-ui/src/perf/disk.rs:413
 msgid "Eject Disk"
@@ -1868,11 +1868,11 @@ msgstr "RAM do hệ điều hành quản lý:"
 
 #: crates/mc-ui/src/perf/memory.rs:567
 msgid "Memory usage over "
-msgstr "Đã hết mức sử dụng bộ nhớ "
+msgstr "Mức sử dụng bộ nhớ trong "
 
 #: crates/mc-ui/src/perf/memory.rs:574
 msgid "Swap usage over "
-msgstr "Hoán đổi cách sử dụng "
+msgstr "Mức sử dụng bộ nhớ hoán đổi trong "
 
 #: crates/mc-ui/src/perf/memory.rs:597
 msgid "Show Swap Usage"
@@ -1938,11 +1938,11 @@ msgstr "Nhận"
 
 #: crates/mc-ui/src/perf/network.rs:248
 msgid "Total Sent"
-msgstr "Tổng số đã gửi"
+msgstr "Tổng dữ liệu đã gửi"
 
 #: crates/mc-ui/src/perf/network.rs:249
 msgid "Total Received"
-msgstr "Tổng số tiền đã nhận"
+msgstr "Tổng dữ liệu đã nhận"
 
 #: crates/mc-ui/src/perf/network.rs:254
 msgid "Interface name:"
@@ -1970,7 +1970,7 @@ msgstr "Tốc độ bit tối đa:"
 
 #: crates/mc-ui/src/perf/network.rs:273
 msgid "Frequency:"
-msgstr "Tần suất:"
+msgstr "Tần số:"
 
 #: crates/mc-ui/src/perf/network.rs:275
 msgid "Hardware address:"
@@ -2156,11 +2156,11 @@ msgstr "Giới hạn nguy cấp:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "Phần trăm được sử dụng"
+msgstr "Mức hao mòn ước tính"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
-msgstr "Có sẵn phụ tùng"
+msgstr "Dung lượng dự phòng còn lại"
 
 #: crates/mc-ui/src/smart.rs:52
 msgid "Spare Threshold"
@@ -2176,15 +2176,15 @@ msgstr "Tổng số dữ liệu được ghi"
 
 #: crates/mc-ui/src/smart.rs:68
 msgid "Warning Temp Time"
-msgstr "Cảnh báo thời gian nhiệt độ"
+msgstr "Thời gian ở mức nhiệt độ cảnh báo"
 
 #: crates/mc-ui/src/smart.rs:74
 msgid "Critical Temp Time"
-msgstr "Thời gian nhiệt độ quan trọng"
+msgstr "Thời gian ở mức nhiệt độ tới hạn"
 
 #: crates/mc-ui/src/smart.rs:80
 msgid "Control Busy Time"
-msgstr "Kiểm soát thời gian bận rộn"
+msgstr "Thời gian bộ điều khiển bận"
 
 #: crates/mc-ui/src/smart.rs:84
 msgid "Warning Temperature"
@@ -2234,7 +2234,7 @@ msgstr "Cập nhật lần cuối:"
 
 #: crates/mc-ui/src/smart.rs:154
 msgid "Powered On:"
-msgstr "Đã bật nguồn:"
+msgstr "Thời gian hoạt động:"
 
 #: crates/mc-ui/src/smart.rs:157
 msgid "Drive Health:"
@@ -2278,11 +2278,11 @@ msgstr "Đánh giá"
 
 #: crates/mc-ui/src/smart.rs:228
 msgid "Pre-Fail"
-msgstr "Thất bại trước"
+msgstr "Dấu hiệu sắp hỏng"
 
 #: crates/mc-ui/src/smart.rs:230
 msgid "Old-Age"
-msgstr "Tuổi già"
+msgstr "Lão hóa"
 
 #: crates/mc-ui/src/smart.rs:234
 msgid "Online"
@@ -2323,7 +2323,7 @@ msgstr "Không thể đẩy ra"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "Giết"
+msgstr "Buộc kết thúc"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"
@@ -2331,7 +2331,7 @@ msgstr "Thử lại"
 
 #: crates/mc-ui/src/smart.rs:360
 msgid "Kill All"
-msgstr "Kết thúc tất cả"
+msgstr "Buộc kết thúc tất cả"
 
 #: crates/mc-ui/src/smart.rs:385
 msgid "Operating System Information"
@@ -2493,7 +2493,7 @@ msgstr "Khởi động lại"
 #: data/io.github.taskmanager.TaskManager.desktop.in:3
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:4
 msgid "Task Manager"
-msgstr "Task Manager"
+msgstr "Trình quản lý tác vụ"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:4
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:14

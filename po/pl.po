@@ -1357,11 +1357,11 @@ msgstr "Prędkość obrotu"
 
 #: crates/mc-ui/src/perf/disk.rs:386
 msgid "Active time over "
-msgstr "Czas aktywności "
+msgstr "Czas aktywności w ciągu "
 
 #: crates/mc-ui/src/perf/disk.rs:391 crates/mc-ui/src/perf/network.rs:284
 msgid "Throughput over "
-msgstr "Przepustowość "
+msgstr "Przepustowość w ciągu "
 
 #: crates/mc-ui/src/perf/disk.rs:413
 msgid "Eject Disk"
@@ -1889,7 +1889,7 @@ msgstr "Zużycie pamięci przez "
 
 #: crates/mc-ui/src/perf/memory.rs:574
 msgid "Swap usage over "
-msgstr "Użycie stronnicowania przez "
+msgstr "Użycie przestrzeni wymiany w ciągu "
 
 #: crates/mc-ui/src/perf/memory.rs:597
 msgid "Show Swap Usage"
@@ -1983,7 +1983,7 @@ msgstr "Siła sygnału:"
 
 #: crates/mc-ui/src/perf/network.rs:270
 msgid "Maximum Bitrate:"
-msgstr "Maksymalna przepustowość:"
+msgstr "Maksymalna szybkość transmisji:"
 
 #: crates/mc-ui/src/perf/network.rs:273
 msgid "Frequency:"
@@ -2173,15 +2173,15 @@ msgstr "Granica krytyczna:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "Procent wykorzystania"
+msgstr "Szacowane zużycie nośnika"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
-msgstr "Dostępne zapasowe"
+msgstr "Dostępna pojemność rezerwowa"
 
 #: crates/mc-ui/src/smart.rs:52
 msgid "Spare Threshold"
-msgstr "Zapasowe progi"
+msgstr "Próg rezerwy"
 
 #: crates/mc-ui/src/smart.rs:56
 msgid "Total Data Read"
@@ -2299,7 +2299,7 @@ msgstr "Przed awarią"
 
 #: crates/mc-ui/src/smart.rs:230
 msgid "Old-Age"
-msgstr "Starość"
+msgstr "Starzenie"
 
 #: crates/mc-ui/src/smart.rs:234
 msgid "Online"

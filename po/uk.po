@@ -1123,7 +1123,7 @@ msgstr "Температура"
 
 #: crates/mc-ui/src/perf/cpu.rs:544
 msgid "Power Draw"
-msgstr "Енергоспоживання"
+msgstr "Споживана потужність"
 
 #: crates/mc-ui/src/perf/cpu.rs:549
 msgid "Speed"

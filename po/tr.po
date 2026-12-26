@@ -2158,15 +2158,15 @@ msgstr "Kritik sınır:"
 
 #: crates/mc-ui/src/smart.rs:44
 msgid "Percent Used"
-msgstr "Yüzde Kullanım"
+msgstr "Tahmini aşınma oranı"
 
 #: crates/mc-ui/src/smart.rs:48
 msgid "Available Spare"
-msgstr "Kullanılabilir Yedek"
+msgstr "Kullanılabilir yedek kapasite"
 
 #: crates/mc-ui/src/smart.rs:52
 msgid "Spare Threshold"
-msgstr "Yedek Eşik"
+msgstr "Yedek kapasite eşiği"
 
 #: crates/mc-ui/src/smart.rs:56
 msgid "Total Data Read"
@@ -2186,7 +2186,7 @@ msgstr "Kritik Sıcaklık Süresi"
 
 #: crates/mc-ui/src/smart.rs:80
 msgid "Control Busy Time"
-msgstr "Meşgul Denetim Süresi"
+msgstr "Denetleyicinin meşgul olduğu süre"
 
 #: crates/mc-ui/src/smart.rs:84
 msgid "Warning Temperature"
@@ -2280,11 +2280,11 @@ msgstr "Değerlendirme"
 
 #: crates/mc-ui/src/smart.rs:228
 msgid "Pre-Fail"
-msgstr "Ön-Başarısız"
+msgstr "Arıza öncesi"
 
 #: crates/mc-ui/src/smart.rs:230
 msgid "Old-Age"
-msgstr "Çok Eski"
+msgstr "Yaşlanma"
 
 #: crates/mc-ui/src/smart.rs:234
 msgid "Online"
@@ -2325,7 +2325,7 @@ msgstr "Çıkartılamadı"
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
 #: crates/mc-ui/src/win10/processes.rs:722
 msgid "Kill"
-msgstr "Sonlandır"
+msgstr "Zorla sonlandır"
 
 #: crates/mc-ui/src/smart.rs:355
 msgid "Retry"
