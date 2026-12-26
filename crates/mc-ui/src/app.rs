@@ -1887,6 +1887,131 @@ mod tests {
         std::fs::write(path, bytes).unwrap();
     }
 
+    fn all_visible_graph_history(
+        app: &mut App,
+    ) -> std::collections::BTreeMap<String, Vec<crate::perf::graph_evidence::Group>> {
+        use crate::perf::{PageView, battery, fan, graph_evidence, temperature};
+        use mc_core::sidebar::DeviceType;
+        use std::collections::BTreeMap;
+
+        fn panels(
+            result: &mut BTreeMap<String, Vec<graph_evidence::Group>>,
+            prefix: &str,
+            view: PageView<'_>,
+            min_panels: usize,
+        ) {
+            assert!(
+                view.panels.len() >= min_panels,
+                "unexercised page: {prefix}"
+            );
+            for (panel_index, panel) in view.panels.into_iter().enumerate() {
+                assert!(!panel.graphs.is_empty(), "unexercised panel: {prefix}");
+                for (graph_index, graph) in panel.graphs.into_iter().enumerate() {
+                    let samples = graph_evidence::graph(graph);
+                    assert!(!samples.is_empty(), "unexercised graph: {prefix}");
+                    assert!(
+                        result
+                            .insert(format!("{prefix}/{panel_index}/{graph_index}"), samples)
+                            .is_none()
+                    );
+                }
+            }
+        }
+
+        let config = app.config.clone();
+        let readings = app.last_displayed.as_ref().unwrap();
+        let battery_keys: Vec<_> = readings.batteries.iter().map(battery::page_name).collect();
+        let cooling_keys: Vec<_> = readings
+            .fans
+            .iter()
+            .map(fan::key)
+            .chain(readings.temperatures.iter().map(temperature::key))
+            .collect();
+        assert!(!battery_keys.is_empty());
+        assert!(!readings.fans.is_empty() && !readings.temperatures.is_empty());
+
+        let mut result = BTreeMap::new();
+        let mut covered = [false; 7];
+        for device in &mut app.perf.devices {
+            let name = device.name().to_owned();
+            result.insert(
+                format!("{name}/summary"),
+                graph_evidence::graph(&device.summary().graph),
+            );
+            match device.device_type() {
+                DeviceType::Cpu => {
+                    let mut cfg = config.clone();
+                    cfg.performance_page_cpu_graph_bottom = 2; // clock graph
+                    for selection in 1..=4 {
+                        cfg.performance_page_cpu_graph = selection;
+                        let view = device.win10_view(&cfg);
+                        if selection == 2 {
+                            assert_eq!(view.panels[0].graphs.len(), 8);
+                        }
+                        panels(&mut result, &format!("{name}/cpu-{selection}"), view, 2);
+                    }
+                    let _ = device.win10_view(&config);
+                    covered[0] = true;
+                }
+                DeviceType::Memory => {
+                    let mut cfg = config.clone();
+                    cfg.performance_page_memory_swap_visible = true;
+                    panels(&mut result, &name, device.win10_view(&cfg), 2);
+                    covered[1] = true;
+                }
+                DeviceType::Disk => {
+                    panels(&mut result, &name, device.win10_view(&config), 2);
+                    covered[2] = true;
+                }
+                DeviceType::Gpu => {
+                    let mut cfg = config.clone();
+                    cfg.performance_page_gpu_graph_middle = 3; // power
+                    cfg.performance_page_gpu_graph_bottom = 4; // clocks
+                    let discrete = name.contains("0000:01:00.0");
+                    panels(
+                        &mut result,
+                        &name,
+                        device.win10_view(&cfg),
+                        if discrete { 5 } else { 3 },
+                    );
+                    let _ = device.win10_view(&config);
+                    covered[3] = true;
+                }
+                DeviceType::Network { .. } => {
+                    panels(&mut result, &name, device.win10_view(&config), 1);
+                    covered[4] = true;
+                }
+                DeviceType::Cooling => {
+                    for key in &cooling_keys {
+                        let view = device
+                            .win10_cooling_view(&config, Some(key))
+                            .unwrap()
+                            .detail
+                            .unwrap();
+                        panels(&mut result, &format!("{name}/{key}"), view, 1);
+                    }
+                    covered[5] = true;
+                }
+                DeviceType::Battery => {
+                    for key in &battery_keys {
+                        let view = device
+                            .win10_batteries_view(&config, Some(key))
+                            .unwrap()
+                            .detail
+                            .unwrap();
+                        // Synthetic host battery has both a live power graph
+                        // and the initial historic charge series with X values.
+                        panels(&mut result, &format!("{name}/{key}"), view, 2);
+                    }
+                    covered[6] = true;
+                }
+                _ => {}
+            }
+        }
+        assert!(covered.into_iter().all(|page| page));
+        result
+    }
+
     #[test]
     fn paused_language_switch_reformats_without_new_samples_or_selection_loss() {
         use mc_core::i18n::LoadedLanguage;
@@ -1916,27 +2041,7 @@ mod tests {
         let device = app.perf.selected.clone();
         let count = app.stats.readings_applied;
         let offset = app.grid_offset;
-        let graph_data = |app: &App| {
-            app.perf
-                .devices
-                .iter()
-                .map(|d| {
-                    d.summary()
-                        .graph
-                        .groups()
-                        .iter()
-                        .flat_map(|g| g.datas.iter())
-                        .map(|data| {
-                            data.get_data()
-                                .iter()
-                                .map(|n| n.to_bits())
-                                .collect::<Vec<_>>()
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .collect::<Vec<_>>()
-        };
-        let history = graph_data(&app);
+        let history = all_visible_graph_history(&mut app);
         let cached = app.last_displayed.as_ref().unwrap();
         assert!(cached.running_processes.is_empty());
         assert_eq!(cached.running_processes.capacity(), 0);
@@ -1979,7 +2084,7 @@ mod tests {
         assert_eq!(app.perf.selected, device);
         assert_eq!(app.stats.readings_applied, count);
         assert_eq!(app.grid_offset, offset);
-        assert_eq!(graph_data(&app), history);
+        assert_eq!(all_visible_graph_history(&mut app), history);
         assert!(app.config.app_update_paused);
         assert_eq!(app.table_filter.as_deref(), Some("query"));
         app.request_language(LocaleChoice::English);
@@ -1990,7 +2095,7 @@ mod tests {
         }
         assert_eq!(app.config.language, "en");
         assert_eq!(app.apps.tree().nodes[0].name, "Apps");
-        assert_eq!(graph_data(&app), history);
+        assert_eq!(all_visible_graph_history(&mut app), history);
         LoadedLanguage::load(&root, LocaleChoice::English).activate();
         std::fs::remove_dir_all(root).unwrap();
     }

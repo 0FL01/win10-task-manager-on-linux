@@ -563,6 +563,62 @@ mod tests {
     }
 
     #[test]
+    fn missing_context_must_not_use_an_unrelated_unqualified_translation() {
+        // Real GNU MO lookup with contexts that disambiguate a memory slot
+        // from battery state, and a GPU engine from the clipboard action.
+        let messages = [
+            (
+                "",
+                "Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=2; plural=n != 1;\n",
+            ),
+            ("Copy", "Clipboard copy"),
+            ("Empty", "Battery empty"),
+            ("GPU engine\u{4}Copy", "Engine transfer"),
+            ("memory slot\u{4}Empty", "Unpopulated slot"),
+        ];
+        let count = messages.len() as u32;
+        let mut bytes = vec![];
+        for value in [0x950412deu32, 0, count, 28, 28 + count * 8, 0, 0] {
+            bytes.extend(value.to_le_bytes());
+        }
+        let mut strings = vec![];
+        for translated in [false, true] {
+            for (source, target) in messages {
+                let text = if translated { target } else { source };
+                bytes.extend((text.len() as u32).to_le_bytes());
+                bytes.extend((28 + count * 16 + strings.len() as u32).to_le_bytes());
+                strings.extend_from_slice(text.as_bytes());
+                strings.push(0);
+            }
+        }
+        bytes.extend(strings);
+        LoadedLanguage {
+            choice: LocaleChoice::Language("de"),
+            catalog: Some(Catalog::parse(std::io::Cursor::new(bytes)).unwrap()),
+            resolved_id: "de".into(),
+        }
+        .activate();
+        // Variables keep test-only contexts out of source extraction.
+        let empty = "Empty";
+        let copy = "Copy";
+        let memory_slot = "memory slot";
+        let gpu_engine = "GPU engine";
+        let missing = "other context";
+        assert_eq!(i18n(empty), "Battery empty");
+        assert_eq!(pi18n(memory_slot, empty), "Unpopulated slot");
+        assert_eq!(pi18n(missing, empty), empty);
+        assert_eq!(i18n(copy), "Clipboard copy");
+        assert_eq!(pi18n(gpu_engine, copy), "Engine transfer");
+        assert_eq!(pi18n(missing, copy), copy);
+        LoadedLanguage {
+            choice: LocaleChoice::English,
+            catalog: None,
+            resolved_id: "en".into(),
+        }
+        .activate();
+    }
+
+    #[test]
     fn positional_replacement() {
         assert_eq!(freplace("{} of {}".into(), &["1", "2"]), "1 of 2");
         assert_eq!(freplace("{} and {}".into(), &["a"]), "a and ");

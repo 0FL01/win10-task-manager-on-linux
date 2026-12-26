@@ -955,6 +955,73 @@ mod tests {
     }
 
     #[test]
+    fn relocalization_preserves_raw_engine_histories_and_all_gpu_graphs() {
+        use crate::perf::graph_evidence;
+        use std::collections::BTreeMap;
+
+        let (mut page, config, readings, mut snapshot) = setup();
+        feed(&mut page, &config, &readings, &snapshot);
+        let device = snapshot.devices.get_mut("test-adapter").unwrap();
+        device.sequence += 1;
+        device.engines[0].usage_percent = Some(12.);
+        feed(&mut page, &config, &readings, &snapshot);
+        assert!(page.histories.contains_key("render"));
+
+        let history = |page: &GpuPage| {
+            page.histories
+                .iter()
+                .map(|(key, group)| (key.clone(), graph_evidence::group(group)))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let graphs = |page: &GpuPage| {
+            page.slots
+                .iter()
+                .chain([
+                    &page.summary.graph,
+                    &page.dedicated,
+                    &page.shared,
+                    &page.middle,
+                    &page.bottom,
+                ])
+                .map(graph_evidence::graph)
+                .collect::<Vec<_>>()
+        };
+        let before_history = history(&page);
+        let before_graphs = graphs(&page);
+        let before_identity = (page.last_sample, page.repeated, page.selected.clone());
+        let normalized = |page: &GpuPage| {
+            let device = page.device.as_ref().unwrap();
+            (
+                device.epoch,
+                device.sequence,
+                device.usage.percent.map(f32::to_bits),
+                device.memory.dedicated_used_bytes,
+                device.memory.shared_used_bytes,
+                device
+                    .engines
+                    .iter()
+                    .map(|engine| (engine.id.clone(), engine.usage_percent.map(f32::to_bits)))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let before_telemetry = normalized(&page);
+        let presentation = UpdateEnv {
+            presentation_only: true,
+            ..UpdateEnv::new(&config)
+        };
+        for _ in 0..3 {
+            page.relocalize(&readings, &presentation);
+            assert_eq!(history(&page), before_history);
+            assert_eq!(graphs(&page), before_graphs);
+            assert_eq!(normalized(&page), before_telemetry);
+            assert_eq!(
+                (page.last_sample, page.repeated, page.selected.clone()),
+                before_identity
+            );
+        }
+    }
+
+    #[test]
     fn normalized_usage_and_unknown_capacity_are_preserved() {
         let (mut page, config, readings, snapshot) = setup();
         let values = page.summary.graph.groups()[0].datas[0].get_data();

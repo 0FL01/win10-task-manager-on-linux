@@ -144,6 +144,54 @@ pub trait DevicePage {
     fn set_index(&mut self, _index: Option<usize>) {}
 }
 
+/// Test-only witness of sample values, explicit-X plotting positions, dataset
+/// topology and scale. Do not compare geometry cache generations: presentation
+/// reformatting and choosing another existing graph may invalidate its paint.
+#[cfg(test)]
+pub(crate) mod graph_evidence {
+    use mc_graph::{DatasetGroup, Graph};
+
+    #[derive(Debug, PartialEq, Eq)]
+    pub(crate) struct Series {
+        used_data: usize,
+        raw_y: Vec<u32>,
+        plotted_xy: Vec<(u32, u32)>,
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    pub(crate) struct Group {
+        low: u32,
+        high: u32,
+        series: Vec<Series>,
+    }
+
+    pub(crate) fn group(group: &DatasetGroup) -> Group {
+        Group {
+            low: group.dataset_settings.low_watermark.to_bits(),
+            high: group.dataset_settings.high_watermark.to_bits(),
+            series: group
+                .datas
+                .iter()
+                .map(|data| Series {
+                    used_data: data.used_data,
+                    raw_y: data.get_data().iter().map(|n| n.to_bits()).collect(),
+                    // Battery history has explicit X samples. The public plot
+                    // projection is a witness for those X positions as well.
+                    plotted_xy: data
+                        .plot(1., 1., &group.dataset_settings, 1.)
+                        .iter()
+                        .map(|p| (p.x.to_bits(), p.y.to_bits()))
+                        .collect(),
+                })
+                .collect(),
+        }
+    }
+
+    pub(crate) fn graph(graph: &Graph) -> Vec<Group> {
+        graph.groups().iter().map(group).collect()
+    }
+}
+
 /// A captioned block of graphs on a Win10 performance page.
 pub struct GraphPanel<'a> {
     pub caption: String,

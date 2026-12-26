@@ -460,6 +460,44 @@ mod tests {
     use mc_magpie::magpie_types::disks::smart_data::{Ata, Data, Nvme, ata::Attribute};
 
     #[test]
+    fn presentation_refresh_retains_cached_endurance_without_appending_disk_samples() {
+        use crate::perf::graph_evidence;
+
+        let config = Config::default();
+        let mut readings = mc_magpie::synthetic_readings(0, 0);
+        let disk_id = readings.disks_info[0].id.clone();
+        let mut page = DiskPage::new(&readings.disks_info[0], &config);
+        readings.smart_data.insert(
+            disk_id,
+            mc_magpie::SmartData {
+                data: Some(Data::Nvme(Nvme {
+                    percent_used: Some(12),
+                    ..Default::default()
+                })),
+                ..Default::default()
+            },
+        );
+        assert!(page.update(&readings, &UpdateEnv::new(&config)));
+        assert_eq!(page.endurance, Some(88));
+        let history = |page: &DiskPage| {
+            [&page.summary.graph, &page.usage, &page.transfer].map(graph_evidence::graph)
+        };
+        let before = history(&page);
+        // App's last-display snapshot deliberately releases raw SMART data.
+        readings.smart_data.clear();
+        let presentation = UpdateEnv {
+            presentation_only: true,
+            ..UpdateEnv::new(&config)
+        };
+        page.relocalize(&readings, &presentation);
+        assert_eq!(page.endurance, Some(88));
+        assert_eq!(history(&page), before);
+        // A genuine new sample without SMART data still invalidates it.
+        assert!(page.update(&readings, &UpdateEnv::new(&config)));
+        assert_eq!(page.endurance, None);
+    }
+
+    #[test]
     fn endurance_uses_lifetime_semantics_not_spare_or_raw_attribute_id() {
         let mut data = mc_magpie::SmartData {
             data: Some(Data::Nvme(Nvme {
