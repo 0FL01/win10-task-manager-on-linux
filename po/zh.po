@@ -7,10 +7,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:10+0000\n"
+"POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-09-10 01:51+0000\n"
 "Last-Translator: ZhangPeng <scbeta@qq.com>\n"
-"Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/projects/mission-center/mission-center/zh_Hans/>\n"
+"Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
+"projects/mission-center/mission-center/zh_Hans/>\n"
 "Language: zh\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -155,7 +156,8 @@ msgid "Driver-reported allocation; residency is not available"
 msgstr "驱动报告的分配量，无法获取驻留量"
 
 #: crates/mc-core/src/i18n.rs:556 crates/mc-core/src/i18n.rs:561
-#: crates/mc-core/src/table.rs:479 crates/mc-ui/src/cx.rs:66
+#: crates/mc-core/src/table.rs:479 crates/mc-ui/src/app.rs:2027
+#: crates/mc-ui/src/app.rs:2033 crates/mc-ui/src/cx.rs:66
 #: crates/mc-ui/src/perf/cpu.rs:552 crates/mc-ui/src/table.rs:188
 msgid "Processes"
 msgstr "进程"
@@ -196,331 +198,339 @@ msgstr "用户服务"
 msgid "System Services"
 msgstr "系统服务"
 
-#: crates/mc-ui/src/app.rs:348
+#: crates/mc-ui/src/app.rs:462
 msgid "Launch shortcuts saved in the desktop settings."
 msgstr "启动快捷键已保存到桌面设置。"
 
-#: crates/mc-ui/src/app.rs:526
+#: crates/mc-ui/src/app.rs:651
 msgid "Hardware access enabled."
 msgstr "已启用硬件访问。"
 
-#: crates/mc-ui/src/app.rs:529
+#: crates/mc-ui/src/app.rs:654
 msgid "Local monitoring stopped; permanent access revoked."
 msgstr "本地监控已停止，永久访问权限已撤销。"
 
-#: crates/mc-ui/src/app.rs:723
+#: crates/mc-ui/src/app.rs:848
 msgid "Cancelling the pending operation before revoking access…"
 msgstr "正在取消待处理操作，然后撤销访问权限…"
 
-#: crates/mc-ui/src/app.rs:745
-msgid ""
-"Cancellation requested; waiting for the authorized operation to finish."
+#: crates/mc-ui/src/app.rs:870
+msgid "Cancellation requested; waiting for the authorized operation to finish."
 msgstr "已请求取消，等待获准操作完成。"
 
-#: crates/mc-ui/src/app.rs:804
+#: crates/mc-ui/src/app.rs:929
 msgid "The hardware request could not be queued. Try again."
 msgstr "硬件请求无法加入队列，请重试。"
 
-#: crates/mc-ui/src/app.rs:821
+#: crates/mc-ui/src/app.rs:946
 msgid "Waiting for hardware authorization…"
 msgstr "等待硬件访问授权…"
 
-#: crates/mc-ui/src/app.rs:823
+#: crates/mc-ui/src/app.rs:948
 msgid "Disabling hardware access…"
 msgstr "正在禁用硬件访问…"
 
-#: crates/mc-ui/src/app.rs:825
+#: crates/mc-ui/src/app.rs:950
 msgid "Waiting for service installation authorization…"
 msgstr "等待服务安装授权…"
 
-#: crates/mc-ui/src/app.rs:827 crates/mc-ui/src/perf/mem_slots.rs:339
+#: crates/mc-ui/src/app.rs:952 crates/mc-ui/src/perf/mem_slots.rs:339
 msgid "Reading SPD…"
 msgstr "正在读取 SPD…"
 
-#: crates/mc-ui/src/app.rs:897 crates/mc-ui/src/app.rs:1173
-#: crates/mc-ui/src/app.rs:2490 crates/mc-ui/src/app.rs:2499
-#: crates/mc-ui/src/app.rs:2528 crates/mc-ui/src/app.rs:2552
+#: crates/mc-ui/src/app.rs:1022 crates/mc-ui/src/app.rs:1301
+#: crates/mc-ui/src/app.rs:2689 crates/mc-ui/src/app.rs:2698
+#: crates/mc-ui/src/app.rs:2727 crates/mc-ui/src/app.rs:2751
 #: crates/mc-ui/src/dialogs.rs:497 crates/mc-ui/src/dialogs.rs:507
 msgid "Search"
 msgstr "搜索"
 
-#: crates/mc-ui/src/app.rs:904 crates/mc-ui/src/app.rs:1387
-#: crates/mc-ui/src/app.rs:1578 crates/mc-ui/src/perf/mem_slots.rs:350
+#: crates/mc-ui/src/app.rs:1030
+msgid ""
+"A font for the selected language was not found. Some characters may be "
+"missing."
+msgstr ""
+
+#: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
+#: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
 #: crates/mc-ui/src/smart.rs:278 crates/mc-ui/src/smart.rs:352
 msgid "Close"
 msgstr "关闭"
 
-#: crates/mc-ui/src/app.rs:1060
+#: crates/mc-ui/src/app.rs:1188
 msgid "Run new task"
 msgstr "运行新任务"
 
-#: crates/mc-ui/src/app.rs:1064
+#: crates/mc-ui/src/app.rs:1192
 msgid "Exit"
 msgstr "退出"
 
-#: crates/mc-ui/src/app.rs:1079
+#: crates/mc-ui/src/app.rs:1207
 msgid "Waiting for the window manager to confirm always on top."
 msgstr "等待窗口管理器确认置顶状态。"
 
-#: crates/mc-ui/src/app.rs:1084
+#: crates/mc-ui/src/app.rs:1212
 msgid "Always on top is unavailable on this desktop."
 msgstr "当前桌面不支持窗口置顶。"
 
-#: crates/mc-ui/src/app.rs:1087
+#: crates/mc-ui/src/app.rs:1215
 msgid "The window manager could not find the Task Manager window."
 msgstr "窗口管理器找不到任务管理器窗口。"
 
-#: crates/mc-ui/src/app.rs:1090
+#: crates/mc-ui/src/app.rs:1218
 msgid "The window manager could not identify a unique Task Manager window."
 msgstr "窗口管理器无法唯一确定任务管理器窗口。"
 
-#: crates/mc-ui/src/app.rs:1093
+#: crates/mc-ui/src/app.rs:1221
 msgid "The window manager did not apply the requested always-on-top state."
 msgstr "窗口管理器未应用所请求的置顶状态。"
 
-#: crates/mc-ui/src/app.rs:1096
+#: crates/mc-ui/src/app.rs:1224
 msgid "The window manager did not confirm always on top in time."
 msgstr "窗口管理器未及时确认置顶状态。"
 
-#: crates/mc-ui/src/app.rs:1099
+#: crates/mc-ui/src/app.rs:1227
 msgid "Could not communicate with the window manager to set always on top."
 msgstr "无法与窗口管理器通信以设置置顶。"
 
-#: crates/mc-ui/src/app.rs:1102
+#: crates/mc-ui/src/app.rs:1230
 msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
 msgstr "无法删除窗口管理器脚本，已禁止进一步更改置顶设置。"
 
-#: crates/mc-ui/src/app.rs:1108
+#: crates/mc-ui/src/app.rs:1236
 msgid "Always on top"
 msgstr "始终置顶"
 
-#: crates/mc-ui/src/app.rs:1116
+#: crates/mc-ui/src/app.rs:1244
 msgid "Language…"
 msgstr "语言…"
 
-#: crates/mc-ui/src/app.rs:1119 crates/mc-ui/src/dialogs.rs:518
+#: crates/mc-ui/src/app.rs:1247 crates/mc-ui/src/dialogs.rs:518
 msgid "Keyboard Shortcuts"
 msgstr "键盘快捷键"
 
-#: crates/mc-ui/src/app.rs:1138 crates/mc-ui/src/dialogs.rs:477
+#: crates/mc-ui/src/app.rs:1266 crates/mc-ui/src/dialogs.rs:477
 msgid "Show Keyboard Shortcuts"
 msgstr "显示键盘快捷键"
 
-#: crates/mc-ui/src/app.rs:1144 crates/mc-ui/src/app.rs:1551
+#: crates/mc-ui/src/app.rs:1272 crates/mc-ui/src/app.rs:1685
 msgid "Extended hardware monitoring"
 msgstr "扩展硬件监控"
 
-#: crates/mc-ui/src/app.rs:1155
+#: crates/mc-ui/src/app.rs:1283
 msgid "Install hardware monitoring service…"
 msgstr "安装硬件监控服务…"
 
-#: crates/mc-ui/src/app.rs:1164
+#: crates/mc-ui/src/app.rs:1292
 #, rust-format
 msgid "About {}"
 msgstr "关于 {}"
 
-#: crates/mc-ui/src/app.rs:1179
+#: crates/mc-ui/src/app.rs:1307
 msgid "Theme"
 msgstr "主题"
 
-#: crates/mc-ui/src/app.rs:1182
+#: crates/mc-ui/src/app.rs:1310
 msgid "Light"
 msgstr "浅色"
 
-#: crates/mc-ui/src/app.rs:1183
+#: crates/mc-ui/src/app.rs:1311
 msgid "Dark"
 msgstr "深色"
 
-#: crates/mc-ui/src/app.rs:1184 crates/mc-ui/src/perf/system.rs:54
+#: crates/mc-ui/src/app.rs:1312 crates/mc-ui/src/perf/system.rs:54
 #: crates/mc-ui/src/perf/system.rs:71 crates/mc-ui/src/perf/system.rs:141
 #: crates/mc-ui/src/perf/system.rs:271
 msgid "System"
 msgstr "系统"
 
-#: crates/mc-ui/src/app.rs:1192
+#: crates/mc-ui/src/app.rs:1320
 msgid "Refresh now"
 msgstr "立即刷新"
 
-#: crates/mc-ui/src/app.rs:1198
+#: crates/mc-ui/src/app.rs:1326
 msgid "Group by type"
 msgstr "按类型分组"
 
-#: crates/mc-ui/src/app.rs:1204
+#: crates/mc-ui/src/app.rs:1332
 msgid "Expand all"
 msgstr "全部展开"
 
-#: crates/mc-ui/src/app.rs:1207
+#: crates/mc-ui/src/app.rs:1335
 msgid "Collapse all"
 msgstr "全部折叠"
 
-#: crates/mc-ui/src/app.rs:1214
+#: crates/mc-ui/src/app.rs:1342
 msgid "Show virtual network adapters"
 msgstr "显示虚拟网络适配器"
 
-#: crates/mc-ui/src/app.rs:1223
+#: crates/mc-ui/src/app.rs:1351
 msgid "Animate fans"
 msgstr "显示风扇动画"
 
-#: crates/mc-ui/src/app.rs:1229
+#: crates/mc-ui/src/app.rs:1357
 msgid "Update speed"
 msgstr "更新速度"
 
-#: crates/mc-ui/src/app.rs:1230 crates/mc-ui/src/perf/cooling.rs:395
+#: crates/mc-ui/src/app.rs:1358 crates/mc-ui/src/perf/cooling.rs:395
 msgid "High"
 msgstr "高"
 
-#: crates/mc-ui/src/app.rs:1230
+#: crates/mc-ui/src/app.rs:1358
 msgid "Normal"
 msgstr "正常"
 
-#: crates/mc-ui/src/app.rs:1230
+#: crates/mc-ui/src/app.rs:1358
 msgid "Low"
 msgstr "低"
 
-#: crates/mc-ui/src/app.rs:1239
+#: crates/mc-ui/src/app.rs:1367
 msgid "Paused"
 msgstr "已暂停"
 
-#: crates/mc-ui/src/app.rs:1282
+#: crates/mc-ui/src/app.rs:1410
 msgid "Create new task"
 msgstr "创建新任务"
 
-#: crates/mc-ui/src/app.rs:1290
+#: crates/mc-ui/src/app.rs:1418
 msgid "Type the name of a program and Task Manager will start it."
 msgstr "输入程序名称，任务管理器将启动该程序。"
 
-#: crates/mc-ui/src/app.rs:1294
+#: crates/mc-ui/src/app.rs:1422
 msgid "Open:"
 msgstr "打开:"
 
-#: crates/mc-ui/src/app.rs:1307
+#: crates/mc-ui/src/app.rs:1435
 msgid "Cancel"
 msgstr "取消"
 
-#: crates/mc-ui/src/app.rs:1312
+#: crates/mc-ui/src/app.rs:1440
 msgid "OK"
 msgstr "确定"
 
-#: crates/mc-ui/src/app.rs:1336
+#: crates/mc-ui/src/app.rs:1465
 msgid "Language"
 msgstr "语言"
 
-#: crates/mc-ui/src/app.rs:1340
+#: crates/mc-ui/src/app.rs:1469
 msgid "Search languages"
 msgstr "搜索语言"
 
-#: crates/mc-ui/src/app.rs:1372
+#: crates/mc-ui/src/app.rs:1506
 msgid "System default"
 msgstr "系统默认"
 
-#: crates/mc-ui/src/app.rs:1381
+#: crates/mc-ui/src/app.rs:1515
 msgid "Applying language…"
 msgstr "正在应用语言…"
 
-#: crates/mc-ui/src/app.rs:1384
+#: crates/mc-ui/src/app.rs:1518
 msgid "The selected translation is unavailable; English is shown."
 msgstr "所选语言的翻译不可用；将显示英语。"
 
-#: crates/mc-ui/src/app.rs:1431
+#: crates/mc-ui/src/app.rs:1565
 msgid "File"
 msgstr "文件"
 
-#: crates/mc-ui/src/app.rs:1431
+#: crates/mc-ui/src/app.rs:1565
 msgid "Options"
 msgstr "选项"
 
-#: crates/mc-ui/src/app.rs:1431 crates/mc-ui/src/app.rs:2547
-#: crates/mc-ui/src/app.rs:2728 crates/mc-ui/src/win10/performance.rs:408
+#: crates/mc-ui/src/app.rs:1565 crates/mc-ui/src/app.rs:2746
+#: crates/mc-ui/src/app.rs:2927 crates/mc-ui/src/win10/performance.rs:408
 msgid "View"
 msgstr "查看"
 
-#: crates/mc-ui/src/app.rs:1454
+#: crates/mc-ui/src/app.rs:1588
 msgid "Fewer details"
 msgstr "简略信息"
 
-#: crates/mc-ui/src/app.rs:1456
+#: crates/mc-ui/src/app.rs:1590
 msgid "More details"
 msgstr "详细信息"
 
-#: crates/mc-ui/src/app.rs:1464 crates/mc-ui/src/app.rs:1527
+#: crates/mc-ui/src/app.rs:1598 crates/mc-ui/src/app.rs:1661
 #: crates/mc-ui/src/win10/details.rs:324
 #: crates/mc-ui/src/win10/processes.rs:718
 msgid "End task"
 msgstr "结束任务"
 
-#: crates/mc-ui/src/app.rs:1554
+#: crates/mc-ui/src/app.rs:1688
 msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
-msgstr "如果未安装服务，辅助程序仅运行至任务管理器关闭。安装服务可在重启后保持访问权限。"
+msgstr ""
+"如果未安装服务，辅助程序仅运行至任务管理器关闭。安装服务可在重启后保持访问权"
+"限。"
 
-#: crates/mc-ui/src/app.rs:1556
+#: crates/mc-ui/src/app.rs:1690
 msgid "Off"
 msgstr "关闭"
 
-#: crates/mc-ui/src/app.rs:1557
+#: crates/mc-ui/src/app.rs:1691
 msgid "Temporary"
 msgstr "临时"
 
-#: crates/mc-ui/src/app.rs:1558
+#: crates/mc-ui/src/app.rs:1692
 msgid "Persistent"
 msgstr "持久"
 
-#: crates/mc-ui/src/app.rs:1561
+#: crates/mc-ui/src/app.rs:1695
 msgid "Revoked"
 msgstr "已撤销"
 
-#: crates/mc-ui/src/app.rs:1562
+#: crates/mc-ui/src/app.rs:1696
 msgid "Granted"
 msgstr "已授权"
 
-#: crates/mc-ui/src/app.rs:1563
+#: crates/mc-ui/src/app.rs:1697
 msgid "Unconfirmed"
 msgstr "未确认"
 
-#: crates/mc-ui/src/app.rs:1565
+#: crates/mc-ui/src/app.rs:1699
 msgid "Access"
 msgstr "访问权限"
 
-#: crates/mc-ui/src/app.rs:1565
+#: crates/mc-ui/src/app.rs:1699
 msgid "Permanent grant"
 msgstr "永久授权"
 
-#: crates/mc-ui/src/app.rs:1567
+#: crates/mc-ui/src/app.rs:1701
 msgid ""
 "Without an installed helper, authorization runs administrator code embedded "
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
-msgstr "如果未安装辅助程序，授权将运行此版本内嵌的管理员代码。如果已安装辅助程序的授权被拒绝，则不会使用备用方案。"
+msgstr ""
+"如果未安装辅助程序，授权将运行此版本内嵌的管理员代码。如果已安装辅助程序的授"
+"权被拒绝，则不会使用备用方案。"
 
-#: crates/mc-ui/src/app.rs:1568
+#: crates/mc-ui/src/app.rs:1702
 msgid "Retry hardware access…"
 msgstr "重试硬件访问…"
 
-#: crates/mc-ui/src/app.rs:1571
+#: crates/mc-ui/src/app.rs:1705
 msgid "Revoke permanent access"
 msgstr "撤销永久访问权限"
 
-#: crates/mc-ui/src/app.rs:1574
+#: crates/mc-ui/src/app.rs:1708
 msgid "Cancel operation"
 msgstr "取消操作"
 
-#: crates/mc-ui/src/app.rs:1575
+#: crates/mc-ui/src/app.rs:1709
 msgid "Install service…"
 msgstr "安装服务…"
 
-#: crates/mc-ui/src/app.rs:2532 crates/mc-ui/src/dialogs.rs:215
+#: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265
-#: crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "名称"
 
-#: crates/mc-ui/src/app.rs:2685 crates/mc-ui/src/app.rs:2690
-#: crates/mc-ui/src/app.rs:2699 crates/mc-ui/src/app.rs:2720
+#: crates/mc-ui/src/app.rs:2884 crates/mc-ui/src/app.rs:2889
+#: crates/mc-ui/src/app.rs:2898 crates/mc-ui/src/app.rs:2919
 #: crates/mc-ui/src/perf/cpu.rs:548 crates/mc-ui/src/perf/gpu.rs:575
 #: crates/mc-ui/src/perf/gpu.rs:1009
 msgid "Utilization"
@@ -620,8 +630,8 @@ msgstr "文件位置"
 #: crates/mc-ui/src/perf/cpu.rs:248 crates/mc-ui/src/perf/cpu.rs:253
 #: crates/mc-ui/src/perf/disk.rs:159 crates/mc-ui/src/perf/disk.rs:163
 #: crates/mc-ui/src/perf/disk.rs:170 crates/mc-ui/src/perf/disk.rs:222
-#: crates/mc-ui/src/perf/disk.rs:278 crates/mc-ui/src/perf/disk.rs:285
-#: crates/mc-ui/src/perf/disk.rs:306 crates/mc-ui/src/perf/gpu.rs:98
+#: crates/mc-ui/src/perf/disk.rs:280 crates/mc-ui/src/perf/disk.rs:287
+#: crates/mc-ui/src/perf/disk.rs:308 crates/mc-ui/src/perf/gpu.rs:98
 #: crates/mc-ui/src/perf/gpu.rs:165 crates/mc-ui/src/perf/gpu.rs:454
 #: crates/mc-ui/src/perf/gpu.rs:856 crates/mc-ui/src/perf/mem_slots.rs:59
 #: crates/mc-ui/src/perf/memory.rs:149 crates/mc-ui/src/perf/memory.rs:210
@@ -716,8 +726,7 @@ msgid "Network"
 msgstr "网络"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271
-#: crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "显卡"
 
@@ -847,14 +856,14 @@ msgstr "系统信息"
 msgid "Copy All"
 msgstr "复制全部"
 
-#: crates/mc-ui/src/perf/batteries.rs:62
-#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
+#: crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "电池"
 
 #: crates/mc-ui/src/perf/batteries.rs:138 crates/mc-ui/src/perf/battery.rs:410
 #: crates/mc-ui/src/perf/battery.rs:493 crates/mc-ui/src/perf/cpu.rs:592
-#: crates/mc-ui/src/perf/disk.rs:387
+#: crates/mc-ui/src/perf/disk.rs:389
 msgid "100%"
 msgstr "100%"
 
@@ -896,13 +905,13 @@ msgstr "已充满"
 
 #: crates/mc-ui/src/perf/battery.rs:211 crates/mc-ui/src/perf/battery.rs:331
 #: crates/mc-ui/src/perf/battery.rs:377 crates/mc-ui/src/perf/cpu.rs:246
-#: crates/mc-ui/src/perf/disk.rs:166 crates/mc-ui/src/perf/disk.rs:281
+#: crates/mc-ui/src/perf/disk.rs:166 crates/mc-ui/src/perf/disk.rs:283
 msgid "Yes"
 msgstr "是"
 
 #: crates/mc-ui/src/perf/battery.rs:211 crates/mc-ui/src/perf/battery.rs:331
 #: crates/mc-ui/src/perf/battery.rs:379 crates/mc-ui/src/perf/cpu.rs:247
-#: crates/mc-ui/src/perf/disk.rs:168 crates/mc-ui/src/perf/disk.rs:283
+#: crates/mc-ui/src/perf/disk.rs:168 crates/mc-ui/src/perf/disk.rs:285
 msgid "No"
 msgstr "否"
 
@@ -935,16 +944,16 @@ msgstr "预计至 "
 msgid "Charge Cycles"
 msgstr "充电循环次数"
 
-#: crates/mc-ui/src/perf/battery.rs:469 crates/mc-ui/src/perf/disk.rs:365
+#: crates/mc-ui/src/perf/battery.rs:469 crates/mc-ui/src/perf/disk.rs:367
 msgid "Serial:"
 msgstr "序列号："
 
-#: crates/mc-ui/src/perf/battery.rs:470 crates/mc-ui/src/perf/disk.rs:359
+#: crates/mc-ui/src/perf/battery.rs:470 crates/mc-ui/src/perf/disk.rs:361
 #: crates/mc-ui/src/perf/memory.rs:548 crates/mc-ui/src/perf/mod.rs:839
 msgid "Type:"
 msgstr "类型："
 
-#: crates/mc-ui/src/perf/battery.rs:473 crates/mc-ui/src/perf/disk.rs:356
+#: crates/mc-ui/src/perf/battery.rs:473 crates/mc-ui/src/perf/disk.rs:358
 msgid "Capacity:"
 msgstr "容量："
 
@@ -992,7 +1001,7 @@ msgstr "PWM"
 msgid "Stopped ({})"
 msgstr "已停止 ({})"
 
-#: crates/mc-ui/src/perf/cooling.rs:366 crates/mc-ui/src/perf/disk.rs:310
+#: crates/mc-ui/src/perf/cooling.rs:366 crates/mc-ui/src/perf/disk.rs:312
 #: crates/mc-ui/src/perf/fan.rs:60 crates/mc-ui/src/perf/fan.rs:136
 #: crates/mc-ui/src/perf/fan.rs:156 crates/mc-ui/src/perf/fan.rs:197
 #, rust-format
@@ -1028,9 +1037,9 @@ msgstr "温度最高的传感器"
 msgid "Fan speed over "
 msgstr "风扇速度 - 最近 "
 
-#: crates/mc-ui/src/perf/cooling.rs:690
-#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
-#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
+#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
+#: crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1080,8 +1089,7 @@ msgstr "插槽"
 msgid "Core"
 msgstr "核心"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay
-#. narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "启动时间"
@@ -1247,11 +1255,11 @@ msgstr "软盘"
 msgid "Thumb Drive"
 msgstr "U 盘"
 
-#: crates/mc-ui/src/perf/disk.rs:180 crates/mc-ui/src/perf/disk.rs:287
+#: crates/mc-ui/src/perf/disk.rs:180 crates/mc-ui/src/perf/disk.rs:289
 msgid "Percentage of time the drive is processing read or write requests"
 msgstr "驱动器处理读写请求的时间占比"
 
-#: crates/mc-ui/src/perf/disk.rs:181 crates/mc-ui/src/perf/disk.rs:288
+#: crates/mc-ui/src/perf/disk.rs:181 crates/mc-ui/src/perf/disk.rs:290
 msgid "Read and write activity on this drive"
 msgstr "此驱动器的读写活动"
 
@@ -1274,63 +1282,63 @@ msgstr "驱动器"
 msgid "{} {} ({})"
 msgstr "{} {} ({})"
 
-#: crates/mc-ui/src/perf/disk.rs:343
+#: crates/mc-ui/src/perf/disk.rs:345
 msgid "Active time"
 msgstr "活动时间"
 
-#: crates/mc-ui/src/perf/disk.rs:344
+#: crates/mc-ui/src/perf/disk.rs:346
 msgid "Avg. response time"
 msgstr "平均响应时间"
 
-#: crates/mc-ui/src/perf/disk.rs:347
+#: crates/mc-ui/src/perf/disk.rs:349
 msgid "Read speed"
 msgstr "读取速度"
 
-#: crates/mc-ui/src/perf/disk.rs:348
+#: crates/mc-ui/src/perf/disk.rs:350
 msgid "Write speed"
 msgstr "写入速度"
 
-#: crates/mc-ui/src/perf/disk.rs:351
+#: crates/mc-ui/src/perf/disk.rs:353
 msgid "Total Read"
 msgstr "读取总计"
 
-#: crates/mc-ui/src/perf/disk.rs:352
+#: crates/mc-ui/src/perf/disk.rs:354
 msgid "Total Written"
 msgstr "写入总计"
 
-#: crates/mc-ui/src/perf/disk.rs:357
+#: crates/mc-ui/src/perf/disk.rs:359
 msgid "Formatted:"
 msgstr "格式化容量："
 
-#: crates/mc-ui/src/perf/disk.rs:358
+#: crates/mc-ui/src/perf/disk.rs:360
 msgid "System disk:"
 msgstr "系统磁盘："
 
-#: crates/mc-ui/src/perf/disk.rs:362
+#: crates/mc-ui/src/perf/disk.rs:364
 msgid "WWN:"
 msgstr "WWN："
 
-#: crates/mc-ui/src/perf/disk.rs:368
+#: crates/mc-ui/src/perf/disk.rs:370
 msgid "SSD endurance remaining:"
 msgstr "SSD 剩余耐久度:"
 
-#: crates/mc-ui/src/perf/disk.rs:371
+#: crates/mc-ui/src/perf/disk.rs:373
 msgid "Rotation Rate"
 msgstr "转速"
 
-#: crates/mc-ui/src/perf/disk.rs:386
+#: crates/mc-ui/src/perf/disk.rs:388
 msgid "Active time over "
 msgstr "活动时间 - 最近 "
 
-#: crates/mc-ui/src/perf/disk.rs:391 crates/mc-ui/src/perf/network.rs:284
+#: crates/mc-ui/src/perf/disk.rs:393 crates/mc-ui/src/perf/network.rs:284
 msgid "Throughput over "
 msgstr "吞吐量 - 最近 "
 
-#: crates/mc-ui/src/perf/disk.rs:413
+#: crates/mc-ui/src/perf/disk.rs:415
 msgid "Eject Disk"
 msgstr "弹出磁盘"
 
-#: crates/mc-ui/src/perf/disk.rs:416
+#: crates/mc-ui/src/perf/disk.rs:418
 msgid "Show SMART Data"
 msgstr "显示 SMART 数据"
 
@@ -1553,22 +1561,29 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
+"non-free sections together equal physically occupied RAM (MemTotal minus "
+"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
+"section of this bar."
 msgstr ""
 "其他 ({})\n"
 "\n"
-"程序、内核和缓存、共享及缓冲区之外的其他内存。四个非空闲部分之和等于实际占用的物理内存（MemTotal 减去 MemFree），而非主要的“使用中”数值。MemAvailable 是估算值，不是此条形图的组成部分。"
+"程序、内核和缓存、共享及缓冲区之外的其他内存。四个非空闲部分之和等于实际占用"
+"的物理内存（MemTotal 减去 MemFree），而非主要的“使用中”数值。MemAvailable 是"
+"估算值，不是此条形图的组成部分。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
+"SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "缓存 ({})\n"
 "\n"
-"不含共享内存的文件缓存，加上可回收 slab：max(Cached - Shmem, 0) + SReclaimable。此值不同于原始 Cached 计数器。"
+"不含共享内存的文件缓存，加上可回收 slab：max(Cached - Shmem, 0) + "
+"SReclaimable。此值不同于原始 Cached 计数器。"
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1597,7 +1612,8 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
+"memory."
 msgstr ""
 "空闲 ({})\n"
 "\n"
@@ -1609,11 +1625,11 @@ msgid ""
 "SReclaimable; overflow is saturated; Free, Shared, Buff, then Cache are "
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
-"经过调整的计数：若 Cached 小于 Shmem，在加上 SReclaimable "
-"前将差值视为零；溢出时取最大可表示值；空闲、共享、缓冲区、缓存依次受剩余总内存限制。所示数值是图中显示的各部分。"
+"经过调整的计数：若 Cached 小于 Shmem，在加上 SReclaimable 前将差值视为零；溢"
+"出时取最大可表示值；空闲、共享、缓冲区、缓存依次受剩余总内存限制。所示数值是"
+"图中显示的各部分。"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54
-#: crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "空"
@@ -1694,15 +1710,16 @@ msgstr "Rank 数 (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied"
-" timings."
+"JEDEC capabilities stored on the module; these are not the currently applied "
+"timings."
 msgstr "存储在内存模块上的 JEDEC 支持能力，不代表当前采用的时序。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:342
 msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
-msgstr "SPD 序列号无法唯一匹配。请在下方选择 EEPROM；总线地址不能确定物理插槽。"
+msgstr ""
+"SPD 序列号无法唯一匹配。请在下方选择 EEPROM；总线地址不能确定物理插槽。"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:366
 msgid "SPD source"
@@ -1781,7 +1798,8 @@ msgstr ""
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory inventory."
+"Installed capacity cannot be determined reliably from the available memory "
+"inventory."
 msgstr ""
 "操作系统管理的内存: {}\n"
 "\n"
@@ -1792,11 +1810,16 @@ msgstr ""
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
+"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
+"MemTotal, MemFree is used instead. Cached is shown separately and must not "
+"be added to In use."
 msgstr ""
 "使用中 ({})\n"
 "\n"
-"MemTotal 减去 MemAvailable。MemAvailable 是无需交换便可使用的内存估算量，包括可回收缓存和缓冲区。如果 MemAvailable 大于 MemTotal，则改用 MemFree。缓存单独显示，不应计入使用中数值。"
+"MemTotal 减去 MemAvailable。MemAvailable 是无需交换便可使用的内存估算量，包括"
+"可回收缓存和缓冲区。如果 MemAvailable 大于 MemTotal，则改用 MemFree。缓存单独"
+"显示，不应计入使用中数值。"
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -1970,11 +1993,13 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and "
+"zswap. This is not the amount written to disk."
 msgstr ""
 "交换空间使用量 ({} / {})\n"
 "\n"
-"使用中的逻辑交换槽，包括压缩存放于 zram 和 zswap 中的页面。这并非写入磁盘的数据量。"
+"使用中的逻辑交换槽，包括压缩存放于 zram 和 zswap 中的页面。这并非写入磁盘的数"
+"据量。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2002,7 +2027,8 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which "
+"includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2012,21 +2038,24 @@ msgstr ""
 "RAM 用量: {}\n"
 "已节省: {}\n"
 "\n"
-"压缩率为原存储数据量除以 RAM 用量（mem_used_total）；RAM 用量包括分配器开销和元数据。"
+"压缩率为原存储数据量除以 RAM 用量（mem_used_total）；RAM 用量包括分配器开销和"
+"元数据。"
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of "
+"swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"即将被换出的页面所用的压缩 RAM 缓存，位于交换空间之前的一层，并非额外的交换设备。\n"
+"即将被换出的页面所用的压缩 RAM 缓存，位于交换空间之前的一层，并非额外的交换设"
+"备。\n"
 "已存储: {}\n"
 "RAM 用量: {}\n"
 "已节省: {}"
@@ -2398,14 +2427,18 @@ msgstr "交换空间使用量"
 msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
-msgstr "各进程数值统计的是您所属进程的 TCP 流量，无法监测 UDP（例如 QUIC）和其他用户的进程。"
+msgstr ""
+"各进程数值统计的是您所属进程的 TCP 流量，无法监测 UDP（例如 QUIC）和其他用户"
+"的进程。"
 
 #. / Network column while the kernel's socket statistics cannot be read
 #: crates/mc-ui/src/win10/processes.rs:46
 msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
-msgstr "各进程网络使用量不可用：无法读取内核套接字统计数据。该列的总计显示所有网络接口的使用量。"
+msgstr ""
+"各进程网络使用量不可用：无法读取内核套接字统计数据。该列的总计显示所有网络接"
+"口的使用量。"
 
 #: crates/mc-ui/src/win10/processes.rs:49
 msgid ""
@@ -2463,12 +2496,12 @@ msgstr "监控进程、性能和服务"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
-" "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
-" Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
+"Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
-"任务管理器;资源监视器;系统监视器;处理器;进程管理;性能监视器;光盘;磁盘;硬盘;固态;内存;网络;占用;使用率;利用率;服务;服务管理器;服务列表;系统服务;用户服务;"
+"任务管理器;资源监视器;系统监视器;处理器;进程管理;性能监视器;光盘;磁盘;硬盘;固"
+"态;内存;网络;占用;使用率;利用率;服务;服务管理器;服务列表;系统服务;用户服务;"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
 msgid ""
@@ -2478,8 +2511,10 @@ msgid ""
 "network, GPU, fans and batteries, a flat process list with owners and "
 "states, and systemd services you can start, stop and restart."
 msgstr ""
-"任务管理器在熟悉的选项卡式界面中显示系统进程、性能、详情和服务：各进程的 CPU、内存、磁盘及网络使用量以热力配色显示；实时绘制 "
-"CPU、内存、磁盘、网络、GPU、风扇和电池图表；以平铺列表显示进程、所有者和状态，并支持启动、停止和重启 systemd 服务。"
+"任务管理器在熟悉的选项卡式界面中显示系统进程、性能、详情和服务：各进程的 "
+"CPU、内存、磁盘及网络使用量以热力配色显示；实时绘制 CPU、内存、磁盘、网络、"
+"GPU、风扇和电池图表；以平铺列表显示进程、所有者和状态，并支持启动、停止和重"
+"启 systemd 服务。"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:20
 msgid ""
@@ -2488,8 +2523,9 @@ msgid ""
 "Mission Center Developers (GPL-3.0-or-later). Its interface is written from "
 "scratch with egui."
 msgstr ""
-"任务管理器基于 Mission Center，使用 Mission Center Developers 开发的 Mission Center "
-"项目统计后端（magpie）和代码（GPL-3.0-or-later）。界面使用 egui 从头编写。"
+"任务管理器基于 Mission Center，使用 Mission Center Developers 开发的 Mission "
+"Center 项目统计后端（magpie）和代码（GPL-3.0-or-later）。界面使用 egui 从头编"
+"写。"
 
 #~ msgid "Fan"
 #~ msgstr "风扇"
@@ -2508,7 +2544,8 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by another process"
+#~ "Memory whose contents must be written to disk before it can be used by "
+#~ "another process"
 #~ msgstr ""
 #~ "已修改（{}）\n"
 #~ "\n"
@@ -2528,7 +2565,8 @@ msgstr ""
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first "
+#~ "when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "空闲（{}）\n"
 #~ "\n"

@@ -7,10 +7,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:10+0000\n"
+"POT-Creation-Date: 2026-12-26 16:16+0000\n"
 "PO-Revision-Date: 2026-09-07 15:13+0000\n"
 "Last-Translator: Cabbar Hayıroğlu <halil48efe@gmail.com>\n"
-"Language-Team: Turkish <https://hosted.weblate.org/projects/mission-center/mission-center/tr/>\n"
+"Language-Team: Turkish <https://hosted.weblate.org/projects/mission-center/"
+"mission-center/tr/>\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -165,7 +166,8 @@ msgstr ""
 "kullanılamıyor"
 
 #: crates/mc-core/src/i18n.rs:556 crates/mc-core/src/i18n.rs:561
-#: crates/mc-core/src/table.rs:479 crates/mc-ui/src/cx.rs:66
+#: crates/mc-core/src/table.rs:479 crates/mc-ui/src/app.rs:2027
+#: crates/mc-ui/src/app.rs:2033 crates/mc-ui/src/cx.rs:66
 #: crates/mc-ui/src/perf/cpu.rs:552 crates/mc-ui/src/table.rs:188
 msgid "Processes"
 msgstr "Süreçler"
@@ -206,99 +208,104 @@ msgstr "Kullanıcı Hizmetleri"
 msgid "System Services"
 msgstr "Sistem Hizmetleri"
 
-#: crates/mc-ui/src/app.rs:348
+#: crates/mc-ui/src/app.rs:462
 msgid "Launch shortcuts saved in the desktop settings."
 msgstr "Başlatma kısayolları masaüstü ayarlarına kaydedildi."
 
-#: crates/mc-ui/src/app.rs:526
+#: crates/mc-ui/src/app.rs:651
 msgid "Hardware access enabled."
 msgstr "Donanım erişimi etkinleştirildi."
 
-#: crates/mc-ui/src/app.rs:529
+#: crates/mc-ui/src/app.rs:654
 msgid "Local monitoring stopped; permanent access revoked."
 msgstr "Yerel izleme durduruldu; kalıcı erişim iptal edildi."
 
-#: crates/mc-ui/src/app.rs:723
+#: crates/mc-ui/src/app.rs:848
 msgid "Cancelling the pending operation before revoking access…"
 msgstr "Erişim iptal edilmeden önce bekleyen işlem iptal ediliyor…"
 
-#: crates/mc-ui/src/app.rs:745
-msgid ""
-"Cancellation requested; waiting for the authorized operation to finish."
+#: crates/mc-ui/src/app.rs:870
+msgid "Cancellation requested; waiting for the authorized operation to finish."
 msgstr "İptal istendi; yetkilendirilmiş işlemin tamamlanması bekleniyor."
 
-#: crates/mc-ui/src/app.rs:804
+#: crates/mc-ui/src/app.rs:929
 msgid "The hardware request could not be queued. Try again."
 msgstr "Donanım isteği kuyruğa alınamadı. Yeniden deneyin."
 
-#: crates/mc-ui/src/app.rs:821
+#: crates/mc-ui/src/app.rs:946
 msgid "Waiting for hardware authorization…"
 msgstr "Donanım erişimi için yetkilendirme bekleniyor…"
 
-#: crates/mc-ui/src/app.rs:823
+#: crates/mc-ui/src/app.rs:948
 msgid "Disabling hardware access…"
 msgstr "Donanım erişimi devre dışı bırakılıyor…"
 
-#: crates/mc-ui/src/app.rs:825
+#: crates/mc-ui/src/app.rs:950
 msgid "Waiting for service installation authorization…"
 msgstr "Hizmet kurulumu için yetkilendirme bekleniyor…"
 
-#: crates/mc-ui/src/app.rs:827 crates/mc-ui/src/perf/mem_slots.rs:339
+#: crates/mc-ui/src/app.rs:952 crates/mc-ui/src/perf/mem_slots.rs:339
 msgid "Reading SPD…"
 msgstr "SPD okunuyor…"
 
-#: crates/mc-ui/src/app.rs:897 crates/mc-ui/src/app.rs:1173
-#: crates/mc-ui/src/app.rs:2490 crates/mc-ui/src/app.rs:2499
-#: crates/mc-ui/src/app.rs:2528 crates/mc-ui/src/app.rs:2552
+#: crates/mc-ui/src/app.rs:1022 crates/mc-ui/src/app.rs:1301
+#: crates/mc-ui/src/app.rs:2689 crates/mc-ui/src/app.rs:2698
+#: crates/mc-ui/src/app.rs:2727 crates/mc-ui/src/app.rs:2751
 #: crates/mc-ui/src/dialogs.rs:497 crates/mc-ui/src/dialogs.rs:507
 msgid "Search"
 msgstr "Ara"
 
-#: crates/mc-ui/src/app.rs:904 crates/mc-ui/src/app.rs:1387
-#: crates/mc-ui/src/app.rs:1578 crates/mc-ui/src/perf/mem_slots.rs:350
+#: crates/mc-ui/src/app.rs:1030
+msgid ""
+"A font for the selected language was not found. Some characters may be "
+"missing."
+msgstr ""
+
+#: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
+#: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
 #: crates/mc-ui/src/smart.rs:278 crates/mc-ui/src/smart.rs:352
 msgid "Close"
 msgstr "Kapat"
 
-#: crates/mc-ui/src/app.rs:1060
+#: crates/mc-ui/src/app.rs:1188
 msgid "Run new task"
 msgstr "Yeni görev çalıştır"
 
-#: crates/mc-ui/src/app.rs:1064
+#: crates/mc-ui/src/app.rs:1192
 msgid "Exit"
 msgstr "Çıkış"
 
-#: crates/mc-ui/src/app.rs:1079
+#: crates/mc-ui/src/app.rs:1207
 msgid "Waiting for the window manager to confirm always on top."
 msgstr "Pencere yöneticisinin her zaman üstte durumunu onaylaması bekleniyor."
 
-#: crates/mc-ui/src/app.rs:1084
+#: crates/mc-ui/src/app.rs:1212
 msgid "Always on top is unavailable on this desktop."
 msgstr "Her zaman üstte özelliği bu masaüstünde kullanılamıyor."
 
-#: crates/mc-ui/src/app.rs:1087
+#: crates/mc-ui/src/app.rs:1215
 msgid "The window manager could not find the Task Manager window."
 msgstr "Pencere yöneticisi Görev Yöneticisi penceresini bulamadı."
 
-#: crates/mc-ui/src/app.rs:1090
+#: crates/mc-ui/src/app.rs:1218
 msgid "The window manager could not identify a unique Task Manager window."
 msgstr "Pencere yöneticisi tek bir Görev Yöneticisi penceresi belirleyemedi."
 
-#: crates/mc-ui/src/app.rs:1093
+#: crates/mc-ui/src/app.rs:1221
 msgid "The window manager did not apply the requested always-on-top state."
 msgstr "Pencere yöneticisi istenen her zaman üstte durumunu uygulamadı."
 
-#: crates/mc-ui/src/app.rs:1096
+#: crates/mc-ui/src/app.rs:1224
 msgid "The window manager did not confirm always on top in time."
 msgstr "Pencere yöneticisi her zaman üstte durumunu zamanında onaylamadı."
 
-#: crates/mc-ui/src/app.rs:1099
+#: crates/mc-ui/src/app.rs:1227
 msgid "Could not communicate with the window manager to set always on top."
 msgstr ""
 "Her zaman üstte durumunu ayarlamak için pencere yöneticisiyle iletişim "
 "kurulamadı."
 
-#: crates/mc-ui/src/app.rs:1102
+#: crates/mc-ui/src/app.rs:1230
 msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
@@ -306,241 +313,239 @@ msgstr ""
 "Pencere yöneticisi betiği kaldırılamadı. Her zaman üstte özelliğine ilişkin "
 "sonraki değişiklikler devre dışı bırakıldı."
 
-#: crates/mc-ui/src/app.rs:1108
+#: crates/mc-ui/src/app.rs:1236
 msgid "Always on top"
 msgstr "Her zaman üstte"
 
-#: crates/mc-ui/src/app.rs:1116
+#: crates/mc-ui/src/app.rs:1244
 msgid "Language…"
 msgstr "Dil…"
 
-#: crates/mc-ui/src/app.rs:1119 crates/mc-ui/src/dialogs.rs:518
+#: crates/mc-ui/src/app.rs:1247 crates/mc-ui/src/dialogs.rs:518
 msgid "Keyboard Shortcuts"
 msgstr "Klavye Kısayolları"
 
-#: crates/mc-ui/src/app.rs:1138 crates/mc-ui/src/dialogs.rs:477
+#: crates/mc-ui/src/app.rs:1266 crates/mc-ui/src/dialogs.rs:477
 msgid "Show Keyboard Shortcuts"
 msgstr "Klavye Kısayollarını Göster"
 
-#: crates/mc-ui/src/app.rs:1144 crates/mc-ui/src/app.rs:1551
+#: crates/mc-ui/src/app.rs:1272 crates/mc-ui/src/app.rs:1685
 msgid "Extended hardware monitoring"
 msgstr "Gelişmiş donanım izleme"
 
-#: crates/mc-ui/src/app.rs:1155
+#: crates/mc-ui/src/app.rs:1283
 msgid "Install hardware monitoring service…"
 msgstr "Donanım izleme hizmetini kur…"
 
-#: crates/mc-ui/src/app.rs:1164
+#: crates/mc-ui/src/app.rs:1292
 #, rust-format
 msgid "About {}"
 msgstr "{} hakkında"
 
-#: crates/mc-ui/src/app.rs:1179
+#: crates/mc-ui/src/app.rs:1307
 msgid "Theme"
 msgstr "Tema"
 
-#: crates/mc-ui/src/app.rs:1182
+#: crates/mc-ui/src/app.rs:1310
 msgid "Light"
 msgstr "Açık"
 
-#: crates/mc-ui/src/app.rs:1183
+#: crates/mc-ui/src/app.rs:1311
 msgid "Dark"
 msgstr "Koyu"
 
-#: crates/mc-ui/src/app.rs:1184 crates/mc-ui/src/perf/system.rs:54
+#: crates/mc-ui/src/app.rs:1312 crates/mc-ui/src/perf/system.rs:54
 #: crates/mc-ui/src/perf/system.rs:71 crates/mc-ui/src/perf/system.rs:141
 #: crates/mc-ui/src/perf/system.rs:271
 msgid "System"
 msgstr "Sistem"
 
-#: crates/mc-ui/src/app.rs:1192
+#: crates/mc-ui/src/app.rs:1320
 msgid "Refresh now"
 msgstr "Şimdi yenile"
 
-#: crates/mc-ui/src/app.rs:1198
+#: crates/mc-ui/src/app.rs:1326
 msgid "Group by type"
 msgstr "Türe göre grupla"
 
-#: crates/mc-ui/src/app.rs:1204
+#: crates/mc-ui/src/app.rs:1332
 msgid "Expand all"
 msgstr "Tümünü genişlet"
 
-#: crates/mc-ui/src/app.rs:1207
+#: crates/mc-ui/src/app.rs:1335
 msgid "Collapse all"
 msgstr "Tümünü daralt"
 
-#: crates/mc-ui/src/app.rs:1214
+#: crates/mc-ui/src/app.rs:1342
 msgid "Show virtual network adapters"
 msgstr "Sanal ağ bağdaştırıcılarını göster"
 
-#: crates/mc-ui/src/app.rs:1223
+#: crates/mc-ui/src/app.rs:1351
 msgid "Animate fans"
 msgstr "Fanları canlandır"
 
-#: crates/mc-ui/src/app.rs:1229
+#: crates/mc-ui/src/app.rs:1357
 msgid "Update speed"
 msgstr "Güncelleme hızı"
 
-#: crates/mc-ui/src/app.rs:1230 crates/mc-ui/src/perf/cooling.rs:395
+#: crates/mc-ui/src/app.rs:1358 crates/mc-ui/src/perf/cooling.rs:395
 msgid "High"
 msgstr "Yüksek"
 
-#: crates/mc-ui/src/app.rs:1230
+#: crates/mc-ui/src/app.rs:1358
 msgid "Normal"
 msgstr "Normal"
 
-#: crates/mc-ui/src/app.rs:1230
+#: crates/mc-ui/src/app.rs:1358
 msgid "Low"
 msgstr "Düşük"
 
-#: crates/mc-ui/src/app.rs:1239
+#: crates/mc-ui/src/app.rs:1367
 msgid "Paused"
 msgstr "Duraklatıldı"
 
-#: crates/mc-ui/src/app.rs:1282
+#: crates/mc-ui/src/app.rs:1410
 msgid "Create new task"
 msgstr "Yeni görev oluştur"
 
-#: crates/mc-ui/src/app.rs:1290
+#: crates/mc-ui/src/app.rs:1418
 msgid "Type the name of a program and Task Manager will start it."
 msgstr "Bir programın adını girin; Görev Yöneticisi programı başlatsın."
 
-#: crates/mc-ui/src/app.rs:1294
+#: crates/mc-ui/src/app.rs:1422
 msgid "Open:"
 msgstr "Aç:"
 
-#: crates/mc-ui/src/app.rs:1307
+#: crates/mc-ui/src/app.rs:1435
 msgid "Cancel"
 msgstr "İptal"
 
-#: crates/mc-ui/src/app.rs:1312
+#: crates/mc-ui/src/app.rs:1440
 msgid "OK"
 msgstr "Tamam"
 
-#: crates/mc-ui/src/app.rs:1336
+#: crates/mc-ui/src/app.rs:1465
 msgid "Language"
 msgstr "Dil"
 
-#: crates/mc-ui/src/app.rs:1340
+#: crates/mc-ui/src/app.rs:1469
 msgid "Search languages"
 msgstr "Dil ara"
 
-#: crates/mc-ui/src/app.rs:1372
+#: crates/mc-ui/src/app.rs:1506
 msgid "System default"
 msgstr "Sistem varsayılanı"
 
-#: crates/mc-ui/src/app.rs:1381
+#: crates/mc-ui/src/app.rs:1515
 msgid "Applying language…"
 msgstr "Dil uygulanıyor…"
 
-#: crates/mc-ui/src/app.rs:1384
+#: crates/mc-ui/src/app.rs:1518
 msgid "The selected translation is unavailable; English is shown."
 msgstr "Seçilen çeviri kullanılamıyor; İngilizce gösteriliyor."
 
-#: crates/mc-ui/src/app.rs:1431
+#: crates/mc-ui/src/app.rs:1565
 msgid "File"
 msgstr "Dosya"
 
-#: crates/mc-ui/src/app.rs:1431
+#: crates/mc-ui/src/app.rs:1565
 msgid "Options"
 msgstr "Seçenekler"
 
-#: crates/mc-ui/src/app.rs:1431 crates/mc-ui/src/app.rs:2547
-#: crates/mc-ui/src/app.rs:2728 crates/mc-ui/src/win10/performance.rs:408
+#: crates/mc-ui/src/app.rs:1565 crates/mc-ui/src/app.rs:2746
+#: crates/mc-ui/src/app.rs:2927 crates/mc-ui/src/win10/performance.rs:408
 msgid "View"
 msgstr "Görünüm"
 
-#: crates/mc-ui/src/app.rs:1454
+#: crates/mc-ui/src/app.rs:1588
 msgid "Fewer details"
 msgstr "Daha az ayrıntı"
 
-#: crates/mc-ui/src/app.rs:1456
+#: crates/mc-ui/src/app.rs:1590
 msgid "More details"
 msgstr "Daha fazla ayrıntı"
 
-#: crates/mc-ui/src/app.rs:1464 crates/mc-ui/src/app.rs:1527
+#: crates/mc-ui/src/app.rs:1598 crates/mc-ui/src/app.rs:1661
 #: crates/mc-ui/src/win10/details.rs:324
 #: crates/mc-ui/src/win10/processes.rs:718
 msgid "End task"
 msgstr "Görevi sonlandır"
 
-#: crates/mc-ui/src/app.rs:1554
+#: crates/mc-ui/src/app.rs:1688
 msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
 msgstr ""
 "Kurulu bir hizmet olmadan yardımcı program yalnızca Görev Yöneticisi "
-"kapanana dek çalışır. Yeniden başlatmalarda kalıcı erişim için hizmeti "
-"kurun."
+"kapanana dek çalışır. Yeniden başlatmalarda kalıcı erişim için hizmeti kurun."
 
-#: crates/mc-ui/src/app.rs:1556
+#: crates/mc-ui/src/app.rs:1690
 msgid "Off"
 msgstr "Kapalı"
 
-#: crates/mc-ui/src/app.rs:1557
+#: crates/mc-ui/src/app.rs:1691
 msgid "Temporary"
 msgstr "Geçici"
 
-#: crates/mc-ui/src/app.rs:1558
+#: crates/mc-ui/src/app.rs:1692
 msgid "Persistent"
 msgstr "Kalıcı"
 
-#: crates/mc-ui/src/app.rs:1561
+#: crates/mc-ui/src/app.rs:1695
 msgid "Revoked"
 msgstr "İptal edildi"
 
-#: crates/mc-ui/src/app.rs:1562
+#: crates/mc-ui/src/app.rs:1696
 msgid "Granted"
 msgstr "Verildi"
 
-#: crates/mc-ui/src/app.rs:1563
+#: crates/mc-ui/src/app.rs:1697
 msgid "Unconfirmed"
 msgstr "Onaylanmadı"
 
-#: crates/mc-ui/src/app.rs:1565
+#: crates/mc-ui/src/app.rs:1699
 msgid "Access"
 msgstr "Erişim"
 
-#: crates/mc-ui/src/app.rs:1565
+#: crates/mc-ui/src/app.rs:1699
 msgid "Permanent grant"
 msgstr "Kalıcı yetki"
 
-#: crates/mc-ui/src/app.rs:1567
+#: crates/mc-ui/src/app.rs:1701
 msgid ""
 "Without an installed helper, authorization runs administrator code embedded "
 "in this build. Installed-helper authorization does not fall back after "
 "denial."
 msgstr ""
-"Kurulu bir yardımcı program yoksa yetkilendirme bu derlemeye gömülü yönetici"
-" kodunu çalıştırır. Kurulu yardımcı program üzerinden yetkilendirme "
+"Kurulu bir yardımcı program yoksa yetkilendirme bu derlemeye gömülü yönetici "
+"kodunu çalıştırır. Kurulu yardımcı program üzerinden yetkilendirme "
 "reddedilirse yedek yönteme geçilmez."
 
-#: crates/mc-ui/src/app.rs:1568
+#: crates/mc-ui/src/app.rs:1702
 msgid "Retry hardware access…"
 msgstr "Donanım erişimini yeniden dene…"
 
-#: crates/mc-ui/src/app.rs:1571
+#: crates/mc-ui/src/app.rs:1705
 msgid "Revoke permanent access"
 msgstr "Kalıcı erişimi iptal et"
 
-#: crates/mc-ui/src/app.rs:1574
+#: crates/mc-ui/src/app.rs:1708
 msgid "Cancel operation"
 msgstr "İşlemi iptal et"
 
-#: crates/mc-ui/src/app.rs:1575
+#: crates/mc-ui/src/app.rs:1709
 msgid "Install service…"
 msgstr "Hizmeti kur…"
 
-#: crates/mc-ui/src/app.rs:2532 crates/mc-ui/src/dialogs.rs:215
+#: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
 #: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265
-#: crates/mc-ui/src/win10/processes.rs:78
+#: crates/mc-ui/src/win10/details.rs:265 crates/mc-ui/src/win10/processes.rs:78
 #: crates/mc-ui/src/win10/services.rs:202
 msgid "Name"
 msgstr "Ad"
 
-#: crates/mc-ui/src/app.rs:2685 crates/mc-ui/src/app.rs:2690
-#: crates/mc-ui/src/app.rs:2699 crates/mc-ui/src/app.rs:2720
+#: crates/mc-ui/src/app.rs:2884 crates/mc-ui/src/app.rs:2889
+#: crates/mc-ui/src/app.rs:2898 crates/mc-ui/src/app.rs:2919
 #: crates/mc-ui/src/perf/cpu.rs:548 crates/mc-ui/src/perf/gpu.rs:575
 #: crates/mc-ui/src/perf/gpu.rs:1009
 msgid "Utilization"
@@ -640,8 +645,8 @@ msgstr "Dosya yöneticisinde dosya konumunu göster"
 #: crates/mc-ui/src/perf/cpu.rs:248 crates/mc-ui/src/perf/cpu.rs:253
 #: crates/mc-ui/src/perf/disk.rs:159 crates/mc-ui/src/perf/disk.rs:163
 #: crates/mc-ui/src/perf/disk.rs:170 crates/mc-ui/src/perf/disk.rs:222
-#: crates/mc-ui/src/perf/disk.rs:278 crates/mc-ui/src/perf/disk.rs:285
-#: crates/mc-ui/src/perf/disk.rs:306 crates/mc-ui/src/perf/gpu.rs:98
+#: crates/mc-ui/src/perf/disk.rs:280 crates/mc-ui/src/perf/disk.rs:287
+#: crates/mc-ui/src/perf/disk.rs:308 crates/mc-ui/src/perf/gpu.rs:98
 #: crates/mc-ui/src/perf/gpu.rs:165 crates/mc-ui/src/perf/gpu.rs:454
 #: crates/mc-ui/src/perf/gpu.rs:856 crates/mc-ui/src/perf/mem_slots.rs:59
 #: crates/mc-ui/src/perf/memory.rs:149 crates/mc-ui/src/perf/memory.rs:210
@@ -736,8 +741,7 @@ msgid "Network"
 msgstr "Ağ"
 
 #: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271
-#: crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:85
 msgid "GPU"
 msgstr "GPU"
 
@@ -866,14 +870,14 @@ msgstr "Sistem bilgileri"
 msgid "Copy All"
 msgstr "Tümünü kopyala"
 
-#: crates/mc-ui/src/perf/batteries.rs:62
-#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
+#: crates/mc-ui/src/perf/mod.rs:807
 msgid "Batteries"
 msgstr "Piller"
 
 #: crates/mc-ui/src/perf/batteries.rs:138 crates/mc-ui/src/perf/battery.rs:410
 #: crates/mc-ui/src/perf/battery.rs:493 crates/mc-ui/src/perf/cpu.rs:592
-#: crates/mc-ui/src/perf/disk.rs:387
+#: crates/mc-ui/src/perf/disk.rs:389
 msgid "100%"
 msgstr "%100"
 
@@ -916,13 +920,13 @@ msgstr "Tam dolu"
 
 #: crates/mc-ui/src/perf/battery.rs:211 crates/mc-ui/src/perf/battery.rs:331
 #: crates/mc-ui/src/perf/battery.rs:377 crates/mc-ui/src/perf/cpu.rs:246
-#: crates/mc-ui/src/perf/disk.rs:166 crates/mc-ui/src/perf/disk.rs:281
+#: crates/mc-ui/src/perf/disk.rs:166 crates/mc-ui/src/perf/disk.rs:283
 msgid "Yes"
 msgstr "Evet"
 
 #: crates/mc-ui/src/perf/battery.rs:211 crates/mc-ui/src/perf/battery.rs:331
 #: crates/mc-ui/src/perf/battery.rs:379 crates/mc-ui/src/perf/cpu.rs:247
-#: crates/mc-ui/src/perf/disk.rs:168 crates/mc-ui/src/perf/disk.rs:283
+#: crates/mc-ui/src/perf/disk.rs:168 crates/mc-ui/src/perf/disk.rs:285
 msgid "No"
 msgstr "Hayır"
 
@@ -955,16 +959,16 @@ msgstr "Hedefe kalan süre: "
 msgid "Charge Cycles"
 msgstr "Şarj döngüleri"
 
-#: crates/mc-ui/src/perf/battery.rs:469 crates/mc-ui/src/perf/disk.rs:365
+#: crates/mc-ui/src/perf/battery.rs:469 crates/mc-ui/src/perf/disk.rs:367
 msgid "Serial:"
 msgstr "Seri numarası:"
 
-#: crates/mc-ui/src/perf/battery.rs:470 crates/mc-ui/src/perf/disk.rs:359
+#: crates/mc-ui/src/perf/battery.rs:470 crates/mc-ui/src/perf/disk.rs:361
 #: crates/mc-ui/src/perf/memory.rs:548 crates/mc-ui/src/perf/mod.rs:839
 msgid "Type:"
 msgstr "Tür:"
 
-#: crates/mc-ui/src/perf/battery.rs:473 crates/mc-ui/src/perf/disk.rs:356
+#: crates/mc-ui/src/perf/battery.rs:473 crates/mc-ui/src/perf/disk.rs:358
 msgid "Capacity:"
 msgstr "Kapasite:"
 
@@ -1012,7 +1016,7 @@ msgstr "PWM"
 msgid "Stopped ({})"
 msgstr "Durmuş ({})"
 
-#: crates/mc-ui/src/perf/cooling.rs:366 crates/mc-ui/src/perf/disk.rs:310
+#: crates/mc-ui/src/perf/cooling.rs:366 crates/mc-ui/src/perf/disk.rs:312
 #: crates/mc-ui/src/perf/fan.rs:60 crates/mc-ui/src/perf/fan.rs:136
 #: crates/mc-ui/src/perf/fan.rs:156 crates/mc-ui/src/perf/fan.rs:197
 #, rust-format
@@ -1050,9 +1054,9 @@ msgstr "En sıcak algılayıcı"
 msgid "Fan speed over "
 msgstr "Fan hızı · son "
 
-#: crates/mc-ui/src/perf/cooling.rs:690
-#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
-#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:690 crates/mc-ui/src/perf/temperature.rs:50
+#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
+#: crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
@@ -1102,8 +1106,7 @@ msgstr "Soket"
 msgid "Core"
 msgstr "Çekirdek"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay
-#. narrow
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
 #: crates/mc-ui/src/perf/cpu.rs:539
 msgid "Up time"
 msgstr "Çalışma süresi"
@@ -1269,11 +1272,11 @@ msgstr "Disket"
 msgid "Thumb Drive"
 msgstr "USB Bellek"
 
-#: crates/mc-ui/src/perf/disk.rs:180 crates/mc-ui/src/perf/disk.rs:287
+#: crates/mc-ui/src/perf/disk.rs:180 crates/mc-ui/src/perf/disk.rs:289
 msgid "Percentage of time the drive is processing read or write requests"
 msgstr "Sürücünün okuma veya yazma isteklerini işlediği sürenin yüzdesi"
 
-#: crates/mc-ui/src/perf/disk.rs:181 crates/mc-ui/src/perf/disk.rs:288
+#: crates/mc-ui/src/perf/disk.rs:181 crates/mc-ui/src/perf/disk.rs:290
 msgid "Read and write activity on this drive"
 msgstr "Bu sürücüdeki okuma ve yazma etkinliği"
 
@@ -1296,63 +1299,63 @@ msgstr "Sürücü"
 msgid "{} {} ({})"
 msgstr "{} {} ({})"
 
-#: crates/mc-ui/src/perf/disk.rs:343
+#: crates/mc-ui/src/perf/disk.rs:345
 msgid "Active time"
 msgstr "Aktif zaman"
 
-#: crates/mc-ui/src/perf/disk.rs:344
+#: crates/mc-ui/src/perf/disk.rs:346
 msgid "Avg. response time"
 msgstr "Ortalama yanıt zamanı"
 
-#: crates/mc-ui/src/perf/disk.rs:347
+#: crates/mc-ui/src/perf/disk.rs:349
 msgid "Read speed"
 msgstr "Okuma hızı"
 
-#: crates/mc-ui/src/perf/disk.rs:348
+#: crates/mc-ui/src/perf/disk.rs:350
 msgid "Write speed"
 msgstr "Yazma hızı"
 
-#: crates/mc-ui/src/perf/disk.rs:351
+#: crates/mc-ui/src/perf/disk.rs:353
 msgid "Total Read"
 msgstr "Toplam Okuma"
 
-#: crates/mc-ui/src/perf/disk.rs:352
+#: crates/mc-ui/src/perf/disk.rs:354
 msgid "Total Written"
 msgstr "Toplam Yazma"
 
-#: crates/mc-ui/src/perf/disk.rs:357
+#: crates/mc-ui/src/perf/disk.rs:359
 msgid "Formatted:"
 msgstr "Biçimlendirilmiş:"
 
-#: crates/mc-ui/src/perf/disk.rs:358
+#: crates/mc-ui/src/perf/disk.rs:360
 msgid "System disk:"
 msgstr "Sistem diski:"
 
-#: crates/mc-ui/src/perf/disk.rs:362
+#: crates/mc-ui/src/perf/disk.rs:364
 msgid "WWN:"
 msgstr "WWN:"
 
-#: crates/mc-ui/src/perf/disk.rs:368
+#: crates/mc-ui/src/perf/disk.rs:370
 msgid "SSD endurance remaining:"
 msgstr "Kalan SSD dayanıklılığı:"
 
-#: crates/mc-ui/src/perf/disk.rs:371
+#: crates/mc-ui/src/perf/disk.rs:373
 msgid "Rotation Rate"
 msgstr "Döndürme Oranı"
 
-#: crates/mc-ui/src/perf/disk.rs:386
+#: crates/mc-ui/src/perf/disk.rs:388
 msgid "Active time over "
 msgstr "Etkin süre · son "
 
-#: crates/mc-ui/src/perf/disk.rs:391 crates/mc-ui/src/perf/network.rs:284
+#: crates/mc-ui/src/perf/disk.rs:393 crates/mc-ui/src/perf/network.rs:284
 msgid "Throughput over "
 msgstr "Aktarım hızı · son "
 
-#: crates/mc-ui/src/perf/disk.rs:413
+#: crates/mc-ui/src/perf/disk.rs:415
 msgid "Eject Disk"
 msgstr "Diski Çıkart"
 
-#: crates/mc-ui/src/perf/disk.rs:416
+#: crates/mc-ui/src/perf/disk.rs:418
 msgid "Show SMART Data"
 msgstr "SMART Verilerini Göster"
 
@@ -1575,22 +1578,30 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
+"non-free sections together equal physically occupied RAM (MemTotal minus "
+"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
+"section of this bar."
 msgstr ""
 "Diğer ({})\n"
 "\n"
-"Önbellek, paylaşılan bellek ve arabellek dışındaki program, çekirdek ve diğer bellek. Boş olmayan dört bölüm birlikte fiziksel olarak dolu RAM'i (MemTotal eksi MemFree) gösterir; ana Kullanımda değeri değildir. MemAvailable bir tahmindir, bu çubuğun bölümü değildir."
+"Önbellek, paylaşılan bellek ve arabellek dışındaki program, çekirdek ve "
+"diğer bellek. Boş olmayan dört bölüm birlikte fiziksel olarak dolu RAM'i "
+"(MemTotal eksi MemFree) gösterir; ana Kullanımda değeri değildir. "
+"MemAvailable bir tahmindir, bu çubuğun bölümü değildir."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
+"SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "Önbellek ({})\n"
 "\n"
-"Paylaşılan bellek hariç dosya önbelleği ve geri kazanılabilir slab: max(Cached - Shmem, 0) + SReclaimable. Bu, ham Cached sayacı değildir."
+"Paylaşılan bellek hariç dosya önbelleği ve geri kazanılabilir slab: "
+"max(Cached - Shmem, 0) + SReclaimable. Bu, ham Cached sayacı değildir."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1619,11 +1630,13 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
+"memory."
 msgstr ""
 "Boş ({})\n"
 "\n"
-"Dolu olmayan fiziksel bellek (MemFree). ZFS ARC dahil önbellek, boş bellek değildir."
+"Dolu olmayan fiziksel bellek (MemFree). ZFS ARC dahil önbellek, boş bellek "
+"değildir."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1631,13 +1644,12 @@ msgid ""
 "SReclaimable; overflow is saturated; Free, Shared, Buff, then Cache are "
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
-"Düzeltilmiş sayaçlar: Cached, Shmem'den küçükse SReclaimable eklenmeden önce"
-" fark sıfır olarak alınır; taşma üst sınırda tutulur. Boş, paylaşılan, "
+"Düzeltilmiş sayaçlar: Cached, Shmem'den küçükse SReclaimable eklenmeden önce "
+"fark sıfır olarak alınır; taşma üst sınırda tutulur. Boş, paylaşılan, "
 "arabellek ve ardından önbellek kalan toplam bellekle sınırlandırılır. "
 "Gösterilen değerler görüntülenen bölümlerdir."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54
-#: crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:329
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "Boş"
@@ -1720,8 +1732,8 @@ msgstr "Rank'ler (SMBIOS)"
 
 #: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied"
-" timings."
+"JEDEC capabilities stored on the module; these are not the currently applied "
+"timings."
 msgstr ""
 "Modülde saklanan JEDEC özellikleri; bunlar şu anda uygulanan zamanlamalar "
 "değildir."
@@ -1804,29 +1816,38 @@ msgstr ""
 "İşletim sisteminin yönettiği RAM: {}\n"
 "İşletim sisteminin yönettiği RAM dışında: {}\n"
 "\n"
-"Fark, aygıt yazılımı için ayrılan ve çekirdeğin erken aşamada ayırdığı belleği içerir."
+"Fark, aygıt yazılımı için ayrılan ve çekirdeğin erken aşamada ayırdığı "
+"belleği içerir."
 
 #: crates/mc-ui/src/perf/memory.rs:463
 #, rust-format
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory inventory."
+"Installed capacity cannot be determined reliably from the available memory "
+"inventory."
 msgstr ""
 "İşletim sisteminin yönettiği RAM: {}\n"
 "\n"
-"Takılı kapasite, kullanılabilir bellek envanterinden güvenilir biçimde belirlenemiyor."
+"Takılı kapasite, kullanılabilir bellek envanterinden güvenilir biçimde "
+"belirlenemiyor."
 
 #: crates/mc-ui/src/perf/memory.rs:482
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
+"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
+"MemTotal, MemFree is used instead. Cached is shown separately and must not "
+"be added to In use."
 msgstr ""
 "Kullanımda ({})\n"
 "\n"
-"MemTotal eksi MemAvailable. MemAvailable, geri kazanılabilir önbellek ve arabellekler dahil, takas yapılmadan kullanılabilecek belleği tahmin eder. MemAvailable, MemTotal değerini aşarsa yerine MemFree kullanılır. Cached ayrı gösterilir ve Kullanımda değerine eklenmemelidir."
+"MemTotal eksi MemAvailable. MemAvailable, geri kazanılabilir önbellek ve "
+"arabellekler dahil, takas yapılmadan kullanılabilecek belleği tahmin eder. "
+"MemAvailable, MemTotal değerini aşarsa yerine MemFree kullanılır. Cached "
+"ayrı gösterilir ve Kullanımda değerine eklenmemelidir."
 
 #: crates/mc-ui/src/perf/memory.rs:536
 msgid "In use"
@@ -2000,11 +2021,13 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and "
+"zswap. This is not the amount written to disk."
 msgstr ""
 "Takas kullanımı ({} / {})\n"
 "\n"
-"zram ve zswap içinde sıkıştırılmış sayfalar dahil kullanılan mantıksal takas yuvaları. Bu, diske yazılan veri miktarı değildir."
+"zram ve zswap içinde sıkıştırılmış sayfalar dahil kullanılan mantıksal takas "
+"yuvaları. Bu, diske yazılan veri miktarı değildir."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2032,7 +2055,8 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which "
+"includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2042,21 +2066,24 @@ msgstr ""
 "Kullanılan RAM: {}\n"
 "Tasarruf: {}\n"
 "\n"
-"Oran, saklanan verinin, ayırıcı ek yükünü ve üst verileri içeren kullanılan RAM'e (mem_used_total) bölünmesiyle hesaplanır."
+"Oran, saklanan verinin, ayırıcı ek yükünü ve üst verileri içeren kullanılan "
+"RAM'e (mem_used_total) bölünmesiyle hesaplanır."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of "
+"swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"Takasa gönderilen sayfalar için sıkıştırılmış RAM önbelleği; takasın önündeki bir katmandır, ek takas aygıtı değildir.\n"
+"Takasa gönderilen sayfalar için sıkıştırılmış RAM önbelleği; takasın "
+"önündeki bir katmandır, ek takas aygıtı değildir.\n"
 "Saklanan: {}\n"
 "Kullanılan RAM: {}\n"
 "Tasarruf: {}"
@@ -2066,8 +2093,8 @@ msgid ""
 "zswap is disabled; the remaining pool drains as pages are read back or "
 "written to swap."
 msgstr ""
-"zswap devre dışı; sayfalar geri okundukça veya takasa yazıldıkça kalan havuz"
-" boşalır."
+"zswap devre dışı; sayfalar geri okundukça veya takasa yazıldıkça kalan havuz "
+"boşalır."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:177
 msgid "zswap · Compressed cache"
@@ -2433,8 +2460,8 @@ msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
 msgstr ""
-"Süreç başına değerler süreçlerinizin TCP trafiğini sayar; UDP (QUIC gibi) ve"
-" diğer kullanıcıların süreçleri görülemez."
+"Süreç başına değerler süreçlerinizin TCP trafiğini sayar; UDP (QUIC gibi) ve "
+"diğer kullanıcıların süreçleri görülemez."
 
 #. / Network column while the kernel's socket statistics cannot be read
 #: crates/mc-ui/src/win10/processes.rs:46
@@ -2504,15 +2531,13 @@ msgstr "Süreçleri, performansı ve hizmetleri izleyin"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
-" "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
-" Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
+"Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
-"Görev yöneticisi;Kaynak izleyici;Sistem izleyici;İşlemci;İşlemler;Performans"
-" "
-"izleyici;CPU;GPU;Disk;Disk;Bellek;Ağ;Kullanım;Kullanım;Hizmet;Hizmetler;Hizmet"
-" Yöneticisi;Hizmet Listesi;Sistem Hizmetleri;Kullanıcı "
+"Görev yöneticisi;Kaynak izleyici;Sistem izleyici;İşlemci;İşlemler;Performans "
+"izleyici;CPU;GPU;Disk;Disk;Bellek;Ağ;Kullanım;Kullanım;Hizmet;Hizmetler;Hizmet "
+"Yöneticisi;Hizmet Listesi;Sistem Hizmetleri;Kullanıcı "
 "Hizmetleri;systemd;systemctl"
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:16
@@ -2559,11 +2584,13 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by another process"
+#~ "Memory whose contents must be written to disk before it can be used by "
+#~ "another process"
 #~ msgstr ""
 #~ "Değiştirilmiş ({})\n"
 #~ "\n"
-#~ "Başka bir işlem tarafından kullanılmadan önce içeriğinin diske yazılması gereken bellek"
+#~ "Başka bir işlem tarafından kullanılmadan önce içeriğinin diske yazılması "
+#~ "gereken bellek"
 
 #, rust-format
 #~ msgid ""
@@ -2573,17 +2600,20 @@ msgstr ""
 #~ msgstr ""
 #~ "Beklemede ({})\n"
 #~ "\n"
-#~ "Önbelleğe alınmış verileri ve aktif olarak kullanılmayan kodu içeren bellek"
+#~ "Önbelleğe alınmış verileri ve aktif olarak kullanılmayan kodu içeren "
+#~ "bellek"
 
 #, rust-format
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first "
+#~ "when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "Boş ({})\n"
 #~ "\n"
-#~ "Kullanımda olmayan ve işletim sistemi, sürücüler ya da uygulamalar daha fazla belleğe ihtiyaç duyduğunda ilk olarak yeniden kullanılacak bellek"
+#~ "Kullanımda olmayan ve işletim sistemi, sürücüler ya da uygulamalar daha "
+#~ "fazla belleğe ihtiyaç duyduğunda ilk olarak yeniden kullanılacak bellek"
 
 #~ msgid "Swap used"
 #~ msgstr "Kullanılan takas"
