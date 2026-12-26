@@ -244,6 +244,9 @@ def close_owned(process, window):
 
 def launch(args, plan, locale, tag, reuse_config=None):
     value = plan["locales"][locale]
+    # Restart intentionally changes the environment locale, but the saved
+    # explicit selection determines the visible menu geometry.
+    preparation = plan["locales"][plan["start"]] if reuse_config else value
     env = os.environ.copy()
     env.update(LANG=value["lang"], LC_ALL=value["lang"], LC_MESSAGES=value["lang"],
                MC_LOCALEDIR=str(args.locale_root), RUST_LOG="warn",
@@ -269,10 +272,12 @@ def launch(args, plan, locale, tag, reuse_config=None):
         window = find_window(process, plan.get("window_pattern", "^Task Manager$"))
         # Wait for the first paint, not merely _NET_WM_NAME.
         time.sleep(1.0)
-        for pair in value.get("prepare_clicks", []):
+        # A click alone does not grant X11 keyboard focus in bare Xvfb.
+        command("xdotool", "windowfocus", "--sync", window)
+        for pair in preparation.get("prepare_clicks", []):
             click(window, pair)
             time.sleep(0.4)
-        prepare_steps(window, value.get("prepare_steps", []))
+        prepare_steps(window, preparation.get("prepare_steps", []))
         return process, window
     except BaseException:
         close_owned(process, window)
@@ -438,10 +443,6 @@ def main():
                 not value.get("config_id") or value["config_id"] == "system"
                 for value in plan["locales"].values()):
             parser.error("--persist needs explicit config_id for each locale, no app_args/reference-only")
-        if any(value.get("prepare_clicks") != plan["locales"][plan["start"]].get("prepare_clicks")
-               or value.get("prepare_steps", []) != plan["locales"][plan["start"]].get("prepare_steps", [])
-               for value in plan["locales"].values()):
-            parser.error("--persist restart needs language-independent preparation coordinates")
     if args.inner:
         if os.environ.get("TM_PRIVATE_X11") != "1" or not os.environ.get("DISPLAY"):
             parser.error("inner mode requires the isolated runner")
