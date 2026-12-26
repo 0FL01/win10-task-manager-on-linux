@@ -54,22 +54,24 @@
           program = "${taskmanager}/bin/taskmanager";
         };
       };
-      # Maintenance-only tools. The existing lock pins GNU gettext 1.0,
-      # which supports Rust extraction and validates rust-format entries.
-      devShells.${system}.i18n = pkgs.mkShell {
-        packages = [ pkgs.gettext (pkgs.python3.withPackages (ps: [ ps.polib ])) ];
-        GETTEXTDATADIRS = "${pkgs.gettext}/share/gettext-${pkgs.gettext.version}";
-      };
-      devShells.${system}.smoke = pkgs.mkShell {
-        packages = with pkgs; [ bash coreutils binutils python3 gettext dbus xvfb-run desktop-file-utils mesa libglvnd vulkan-loader ];
-        # Test-only software-rendering settings. Never force these on end users.
-        # GLVND on non-NixOS needs the Mesa vendor library directory, not just
-        # DRI/ICD paths. The verifier applies this only to the GUI process.
-        TM_NIX_SMOKE_MESA_LIB = "${pkgs.mesa}/lib";
-        LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
-        __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
-        VK_DRIVER_FILES = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";
-        VK_ICD_FILENAMES = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";
+      devShells.${system} = {
+        # Maintenance-only tools. The existing lock pins GNU gettext 1.0,
+        # which supports Rust extraction and validates rust-format entries.
+        i18n = pkgs.mkShell {
+          packages = [ pkgs.gettext (pkgs.python3.withPackages (ps: [ ps.polib ])) ];
+          GETTEXTDATADIRS = "${pkgs.gettext}/share/gettext-${pkgs.gettext.version}";
+        };
+        smoke = pkgs.mkShell {
+          packages = with pkgs; [ bash coreutils binutils python3 gettext dbus xvfb-run desktop-file-utils mesa libglvnd vulkan-loader ];
+          # Test-only software-rendering settings. Never force these on end users.
+          # GLVND on non-NixOS needs the Mesa vendor library directory, not just
+          # DRI/ICD paths. The verifier applies this only to the GUI process.
+          TM_NIX_SMOKE_MESA_LIB = "${pkgs.mesa}/lib";
+          LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
+          __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+          VK_DRIVER_FILES = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";
+          VK_ICD_FILENAMES = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";
+        };
       };
     };
 }
