@@ -72,6 +72,12 @@ this document, never the screenshots.
   progress/result; errors remain visible. "Install hardware monitoring service…" invokes permanent
   installation through authorization; the status modal also offers "Install service…". It explains
   temporary versus persistent access, without terminal setup instructions.
+- Options → Language picker (own design): a centered 396-point content-width modal with
+  full-width search, bordered listbox and an always-reserved 14-point scrollbar at the right;
+  contiguous ≥24-point rows are full-width selection targets, wrapping labels when needed.
+  Eleven standard rows at rest, fewer in a small viewport, with the same bounded list height
+  when filtered; a capped scrollable notice cannot cover the separated right-aligned Close button.
+  Use the existing light/dark palette and the script-specific picker font families.
 - Memory places compact vertical slot outlines beside Speed/Slots used/Form factor/Type,
   or directly below that metadata column when horizontal room is limited, without moving graphs.
   Own geometry: 52 px cells, 10 px gap, 18 px section heading above the stats label line.

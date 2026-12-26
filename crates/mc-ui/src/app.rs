@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use egui::{Align, Context, Key, KeyboardShortcut, Layout, Modifiers, RichText, Ui};
 use mc_core::config::{Config, ConfigWriter};
 use mc_core::i18n::n_;
-use mc_core::i18n::{LANGUAGES, LoadedLanguage, LocaleChoice, LocaleLoader, StatusText, i18n};
+use mc_core::i18n::{LoadedLanguage, LocaleChoice, LocaleLoader, StatusText, i18n};
 use mc_magpie::profile::{self, Counter, Phase, Span};
 use mc_magpie::{
     Event, HardwareOperation, HardwareStatus, INTERVAL_STEP, Icon, MagpieClient, Readings, Request,
@@ -1455,77 +1455,34 @@ impl App {
         let installing_fonts = self.language_stage.is_some();
         let pending = self.language_pending.map(|(_, choice)| choice);
         let selected = pending.unwrap_or_else(|| LocaleChoice::from_id(&self.config.language));
-        let mut chosen = None;
-        let mut close = false;
-        let dialog = egui::Modal::new(egui::Id::new("taskmanager-language")).show(ctx, |ui| {
-            ui.set_width(420.);
-            ui.heading(i18n("Language"));
-            ui.add(
-                egui::TextEdit::singleline(search)
-                    .id(egui::Id::new("language-search"))
-                    .hint_text(i18n("Search languages")),
+        let mut notices = Vec::new();
+        if pending.is_some() {
+            notices.push(i18n("Applying language…"));
+        } else if self.language_unavailable {
+            notices.push(i18n(
+                "The selected translation is unavailable; English is shown.",
+            ));
+        }
+        if self.language_font_missing && pending.is_none() {
+            let warning = n_(
+                "A font for the selected language was not found. Some characters may be missing.",
             );
-            let query = search.trim().to_lowercase();
-            ui.add_space(4.);
-            egui::ScrollArea::vertical()
-                .id_salt("language-list")
-                .max_height(280.)
-                .show(ui, |ui| {
-                    let mut row = |choice, title: &str, english: &str| {
-                        let id = LocaleChoice::id(choice);
-                        if !query.is_empty()
-                            && !title.to_lowercase().contains(&query)
-                            && !english.to_lowercase().contains(&query)
-                            && !id.to_lowercase().contains(&query)
-                        {
-                            return;
-                        }
-                        let label = match choice {
-                            LocaleChoice::Language(id) => {
-                                self.language_fonts.picker_label(id, title, english)
-                            }
-                            _ => egui::RichText::new(title),
-                        };
-                        if ui
-                            .push_id(id, |ui| {
-                                ui.add_enabled_ui(!installing_fonts, |ui| {
-                                    ui.selectable_label(selected == choice, label)
-                                })
-                                .inner
-                            })
-                            .inner
-                            .clicked()
-                        {
-                            chosen = Some(choice);
-                        }
-                    };
-                    row(
-                        LocaleChoice::System,
-                        &i18n("System default"),
-                        "System default",
-                    );
-                    row(LocaleChoice::English, "English", "English");
-                    for &(id, native, english) in LANGUAGES {
-                        row(LocaleChoice::Language(id), native, english);
-                    }
-                });
-            if pending.is_some() {
-                ui.label(i18n("Applying language…"));
-            } else if self.language_unavailable {
-                ui.label(i18n(
-                    "The selected translation is unavailable; English is shown.",
-                ));
+            let translated = i18n(warning);
+            if translated != warning {
+                notices.push(translated);
             }
-            if self.language_font_missing && pending.is_none() {
-                let warning = n_("A font for the selected language was not found. Some characters may be missing.");
-                let translated = i18n(warning);
-                ui.label(&translated);
-                if translated != warning {
-                    ui.label(warning);
-                }
-            }
-            close = ui.button(i18n("Close")).clicked();
-        });
+            notices.push(warning.to_owned());
+        }
+        let dialog = crate::win10::language_picker::show(
+            ctx,
+            search,
+            &self.language_fonts,
+            selected,
+            installing_fonts,
+            &notices,
+        );
+        let chosen = dialog.inner.chosen;
+        let close = dialog.inner.close;
         if let Some(choice) = chosen
             && (choice != selected || self.language_unavailable)
         {

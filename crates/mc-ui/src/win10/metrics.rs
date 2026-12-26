@@ -91,6 +91,17 @@ pub const TABLE_FILTER_H: f32 = 30.;
 pub const TABLE_FILTER_PAD: f32 = 5.;
 pub const TABLE_FILTER_W: f32 = 260.;
 
+/// Own language picker: one compact, bounded listbox with a fixed footer.
+pub const LANGUAGE_DIALOG_W: f32 = 396.;
+pub const LANGUAGE_DIALOG_PAD: i8 = 10;
+pub const LANGUAGE_DIALOG_GUTTER: f32 = 8.;
+pub const LANGUAGE_DIALOG_GAP: f32 = 6.;
+pub const LANGUAGE_ROW_H: f32 = 24.;
+pub const LANGUAGE_LIST_ROWS: f32 = 11.;
+pub const LANGUAGE_NOTICE_MAX_H: f32 = 90.;
+pub const LANGUAGE_CLOSE_W: f32 = 75.;
+pub const LANGUAGE_CLOSE_H: f32 = 23.;
+
 /// Footer: the line sits `FOOTER_H` points above the window bottom edge (y 655 at 705)
 pub const FOOTER_H: f32 = 50.;
 pub const FOOTER_ICON_X: f32 = 9.;
