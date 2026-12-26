@@ -13,7 +13,7 @@ use crate::{
 use egui::{Align, Rect, Ui, vec2};
 use mc_core::{
     format::{DataType, to_human_readable_nice},
-    i18n::{i18n, n_},
+    i18n::{i18n, n_, pi18n},
     spd::{SpdModule, decode, match_slot},
 };
 use mc_magpie::{MemoryDevice, Readings, SpdEeprom};
@@ -51,7 +51,7 @@ pub(super) fn inventory_complete(slots: &[MemoryDevice], max_devices: u64) -> bo
 
 pub(super) fn capacity_label(slot: &MemoryDevice) -> String {
     match known_capacity(slot) {
-        Some(0) => i18n("Empty"),
+        Some(0) => pi18n("memory slot", "Empty"),
         Some(size) if size.is_multiple_of(1024 * 1024 * 1024) => {
             format!("{} GiB", size / (1024 * 1024 * 1024))
         }
@@ -326,7 +326,7 @@ impl MemorySlots {
             egui::ScrollArea::vertical().max_height(m::SPD_SCROLL_MAX_H).show(ui, |ui| {
                 let Some(slot) = self.slots.get(index) else { return; };
                 ui.heading(if slot.locator.is_empty() {i18n("Memory module")} else {slot.locator.clone()});
-                if slot_is_empty(slot) { ui.label(i18n("Empty")); return; }
+                if slot_is_empty(slot) { ui.label(pi18n("memory slot", "Empty")); return; }
                 metadata(ui, n_("Capacity"), &capacity_label(slot));
                 for (label,value) in [(n_("Form factor"),Some(&slot.form_factor)),(n_("Type"),Some(&slot.ram_type)),(n_("Manufacturer"),slot.manufacturer.as_ref()),(n_("Part number"),slot.part_number.as_ref()),(n_("Serial number"),slot.serial_number.as_ref())] {
                     if let Some(value) = value.filter(|s| !s.is_empty()) {metadata(ui,label,value);}
