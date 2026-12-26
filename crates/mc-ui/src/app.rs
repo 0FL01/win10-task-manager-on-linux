@@ -1525,11 +1525,11 @@ impl App {
             }
             close = ui.button(i18n("Close")).clicked();
         });
-        if let Some(choice) = chosen {
-            if choice != selected || self.language_unavailable {
-                self.request_language(choice);
-                ctx.request_repaint_after(Duration::from_millis(1));
-            }
+        if let Some(choice) = chosen
+            && (choice != selected || self.language_unavailable)
+        {
+            self.request_language(choice);
+            ctx.request_repaint_after(Duration::from_millis(1));
         }
         if close || dialog.should_close() {
             self.language_search = None;
