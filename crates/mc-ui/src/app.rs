@@ -2101,6 +2101,68 @@ mod tests {
     }
 
     #[test]
+    fn locale_switch_before_first_sample_and_unavailable_locale_fallback() {
+        let ctx = Context::default();
+        let root =
+            std::env::temp_dir().join(format!("tm-i18n-no-data-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        language_fixture(&root.join("de/LC_MESSAGES/taskmanager.mo"));
+        LoadedLanguage::load(&root, LocaleChoice::English).activate();
+        let mut app = readings_app(&ctx, false);
+        let _ = ctx.run_ui(RawInput::default(), |_| {});
+        let selected = app.perf.selected.clone();
+        assert!(!app.have_readings());
+        assert!(app.perf.devices.is_empty());
+        assert_eq!(app.stats.readings_applied, 0);
+
+        app.enable_language_selection(&ctx, root.clone(), false, "en");
+        let wait_for_locale = |app: &mut App| {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while app.language_pending.is_some() && Instant::now() < deadline {
+                app.poll_language(&ctx);
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert!(
+                app.language_pending.is_none(),
+                "latest load did not complete"
+            );
+        };
+        app.request_language(LocaleChoice::Language("de"));
+        wait_for_locale(&mut app);
+        assert_eq!(MainPage::Processes.label(), "Prozesse");
+        assert_eq!(app.config.language, "de");
+        assert_eq!(app.perf.selected, selected);
+        assert!(!app.have_readings());
+        assert!(app.perf.devices.is_empty());
+        assert_eq!(app.stats.readings_applied, 0);
+
+        app.ingest_readings(Some(mc_magpie::synthetic_readings(0, 4)), false);
+        assert!(app.have_readings());
+        assert_eq!(app.stats.readings_applied, 1);
+        assert_eq!(app.perf.selected, selected);
+        let index = app.perf.device_index("memory").unwrap();
+        assert_eq!(app.perf.devices[index].summary().heading, "Arbeitsspeicher");
+
+        let history = all_visible_graph_history(&mut app);
+        let offset = app.grid_offset;
+        app.config.app_update_paused = true;
+        // The fixture only ships German. Explicit Portuguese-Brazil must
+        // fall back to source English rather than displaying stale German.
+        app.request_language(LocaleChoice::Language("pt_BR"));
+        wait_for_locale(&mut app);
+        assert!(app.language_unavailable);
+        assert_eq!(MainPage::Processes.label(), "Processes");
+        assert_eq!(app.perf.devices[index].summary().heading, "Memory");
+        assert_eq!(app.perf.selected, selected);
+        assert_eq!(app.stats.readings_applied, 1);
+        assert_eq!(app.grid_offset, offset);
+        assert!(app.config.app_update_paused);
+        assert_eq!(all_visible_graph_history(&mut app), history);
+        LoadedLanguage::load(&root, LocaleChoice::English).activate();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn staged_catalog_waits_for_real_font_pass_not_hidden_logic() {
         let ctx = Context::default();
         let root = std::env::temp_dir().join(format!("tm-i18n-staged-font-{}", std::process::id()));
