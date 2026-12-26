@@ -13,6 +13,7 @@ ARG BUILDER_UID=1000
 ARG BUILDER_GID=1000
 
 COPY support/ci/setup-native.sh /usr/local/bin/setup-native
+COPY support/ci/refresh-opensuse.sh /usr/local/bin/refresh-opensuse.sh
 RUN chmod 0755 /usr/local/bin/setup-native \
     && /usr/local/bin/setup-native "${NATIVE_DISTRO}" \
     && groupadd --gid "${BUILDER_GID}" taskmanager \

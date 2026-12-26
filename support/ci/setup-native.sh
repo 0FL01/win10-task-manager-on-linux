@@ -18,12 +18,8 @@ case $distro in
             vulkan-loader-devel wayland-devel
         ;;
     opensuse-tumbleweed)
-        # Rolling mirrors can briefly advertise metadata they have not synced yet.
-        if ! zypper --non-interactive refresh --force; then
-            printf 'Repository refresh failed; retrying in 15 seconds.\n' >&2
-            sleep 15
-            zypper --non-interactive refresh --force
-        fi
+        source "$(dirname -- "${BASH_SOURCE[0]}")/refresh-opensuse.sh"
+        refresh_opensuse_repositories
         zypper --non-interactive --no-refresh install --no-recommends \
             binutils cmake curl dbus-1-devel desktop-file-utils dirmngr gcc gcc-c++ gettext-tools git gpg2 \
             hicolor-icon-theme libX11-devel libXcursor-devel libXi-devel libdrm-devel libgbm-devel libxcb-devel \

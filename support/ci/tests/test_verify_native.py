@@ -101,13 +101,60 @@ class VerifyNativeTests(unittest.TestCase):
         self.assertIn("xvfb-run", result["args"])
         self.assertNotIn("--allow-unsigned-rpm", result["args"])
 
-    def test_opensuse_refresh_retries_once_and_requires_complete_metadata(self):
+    def test_opensuse_refresh_falls_back_to_signed_origin_only_if_needed(self):
+        default = (
+            "[repo-oss]\nname=openSUSE-Tumbleweed-Oss\nenabled=1\n"
+            "autorefresh=1\ngpgcheck=1\nrepo_gpgcheck=1\n"
+            "baseurl=http://download.opensuse.org/tumbleweed/repo/oss/\n"
+            "gpgkey=https://download.opensuse.org/tumbleweed/repo/oss/repodata/repomd.xml.key\n"
+        )
+        origin = default.replace(
+            "baseurl=http://download.opensuse.org/",
+            "baseurl=https://downloadcontent.opensuse.org/",
+        )
+        unrelated = "[repo-non-oss]\nbaseurl=http://download.opensuse.org/tumbleweed/repo/non-oss/\ngpgcheck=1\n"
+        refresh = ["zypper", "--non-interactive", "refresh", "--force"]
+        cases = (
+            ("normal", 0, default, False, False, 79, [refresh], default),
+            ("retry", 1, default, False, False, 79, [refresh, ["sleep", "15"], refresh], default),
+            ("origin", 2, default, False, False, 79, [refresh, ["sleep", "15"], refresh, refresh], origin),
+            ("origin-fails", 3, default, False, False, 4, [refresh, ["sleep", "15"], refresh, refresh], origin),
+            ("custom-url", 2, default.replace("baseurl=http://download.opensuse.org/", "baseurl=https://custom.example/"), False, False, 1, [refresh, ["sleep", "15"], refresh], None),
+            ("duplicate-repo", 2, default, True, False, 1, [refresh, ["sleep", "15"], refresh], default),
+            ("symlink", 2, default, False, True, 1, [refresh, ["sleep", "15"], refresh], default),
+            ("multiple-sections", 2, default + unrelated, False, False, 1, [refresh, ["sleep", "15"], refresh], None),
+            ("alternate-mirror", 2, default + "mirrorlist=https://custom.example/mirrors\n", False, False, 1, [refresh, ["sleep", "15"], refresh], None),
+            ("duplicate-baseurl", 2, default + "baseurl=https://custom.example/\n", False, False, 1, [refresh, ["sleep", "15"], refresh], None),
+            ("missing-repo", 2, unrelated, False, False, 1, [refresh, ["sleep", "15"], refresh], unrelated),
+        )
         for name in ("setup-native.sh", "verify-native.sh"):
             script = (ROOT / "support/ci" / name).read_text()
             start = script.index("    opensuse-tumbleweed)")
             branch = script[start:script.index("\n        ;;", start) + len("\n        ;;")]
-            for failures in (1, 2):
-                with self.subTest(script=name, refresh_failures=failures):
+            # Execute the real production branch with an isolated repo directory
+            # and the very same helper that is copied into the builder image.
+            branch = branch.replace(
+                'source "$(dirname -- "${BASH_SOURCE[0]}")/refresh-opensuse.sh"',
+                'source "$VERIFY_TEST_HELPER"',
+            ).replace("refresh_opensuse_repositories\n", 'refresh_opensuse_repositories "$VERIFY_TEST_REPOS"\n')
+            self.assertIn('source "$VERIFY_TEST_HELPER"', branch)
+            self.assertIn('refresh_opensuse_repositories "$VERIFY_TEST_REPOS"', branch)
+            for case, failures, content, duplicate, symlink, status, expected, final in cases:
+                with self.subTest(script=name, case=case), tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    repos = root / "repos.d"
+                    repos.mkdir()
+                    repo = repos / "repo-oss.repo"
+                    if symlink:
+                        target = root / "external.repo"
+                        target.write_text(content)
+                        repo.symlink_to(target)
+                    else:
+                        repo.write_text(content)
+                    other = repos / "repo-non-oss.repo"
+                    other.write_text(unrelated)
+                    if duplicate:
+                        (repos / "duplicate.repo").write_text(content)
                     result = subprocess.run(
                         ["bash", "-c", """
 set -euo pipefail
@@ -132,18 +179,27 @@ version=1.2.7
 case $distro in
 """ + branch + "\nesac"],
                         env={**os.environ, "VERIFY_TEST_PYTHON": sys.executable,
-                             "VERIFY_TEST_REFRESH_FAILURES": str(failures)},
+                             "VERIFY_TEST_REFRESH_FAILURES": str(failures),
+                             "VERIFY_TEST_HELPER": str(ROOT / "support/ci/refresh-opensuse.sh"),
+                             "VERIFY_TEST_REPOS": str(repos)},
                         capture_output=True, text=True,
                     )
-                    self.assertEqual(result.returncode, 79 if failures == 1 else 4, result.stderr)
+                    self.assertEqual(result.returncode, status, result.stderr)
                     commands = [json.loads(line) for line in result.stdout.splitlines()]
-                    refresh = ["zypper", "--non-interactive", "refresh", "--force"]
-                    self.assertEqual(commands[:3], [refresh, ["sleep", "15"], refresh])
-                    if failures == 1:
-                        self.assertEqual(len(commands), 4)
-                        self.assertEqual(commands[3][:4], ["zypper", "--non-interactive", "--no-refresh", "install"])
+                    self.assertEqual(commands[:len(expected)], expected)
+                    if status == 79:
+                        self.assertEqual(len(commands), len(expected) + 1)
+                        self.assertEqual(commands[-1][:4], ["zypper", "--non-interactive", "--no-refresh", "install"])
                     else:
-                        self.assertEqual(len(commands), 3)
+                        self.assertEqual(commands, expected)
+                    self.assertEqual(repo.read_text(), content if final is None else final)
+                    self.assertEqual(other.read_text(), unrelated)
+                    if duplicate:
+                        self.assertEqual((repos / "duplicate.repo").read_text(), content)
+                    if symlink:
+                        self.assertTrue(repo.is_symlink())
+                        self.assertEqual(target.read_text(), content)
+                    self.assertNotIn("--no-gpg-checks", result.stdout)
 
     def test_optional_hardware_prerequisites_are_checked_before_smoke_dependencies(self):
         script = (ROOT / "support/ci/verify-native.sh").read_text()

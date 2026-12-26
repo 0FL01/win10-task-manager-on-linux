@@ -22,12 +22,8 @@ case $distro in
         expected_version="${version}-1.fc45"
         ;;
     opensuse-tumbleweed)
-        # Rolling mirrors can briefly advertise metadata they have not synced yet.
-        if ! zypper --non-interactive refresh --force; then
-            printf 'Repository refresh failed; retrying in 15 seconds.\n' >&2
-            sleep 15
-            zypper --non-interactive refresh --force
-        fi
+        source "$(dirname -- "${BASH_SOURCE[0]}")/refresh-opensuse.sh"
+        refresh_opensuse_repositories
         # Tumbleweed splits pkexec from polkit; do not rely on image recommendation policy.
         zypper --non-interactive --no-refresh install --allow-unsigned-rpm "$package" polkit pkexec
         package_version=$(rpm -q --qf '%{VERSION}-%{RELEASE}' taskmanager)
