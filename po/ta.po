@@ -1804,6 +1804,10 @@ msgstr "உறுதியானது"
 msgid "Cached"
 msgstr "தற்காலிகமாக"
 
+#: crates/mc-ui/src/perf/memory.rs:572
+msgid "Current speed:"
+msgstr ""
+
 #: crates/mc-ui/src/perf/memory.rs:545
 msgid "Speed:"
 msgstr "வேகம்:"
@@ -1926,6 +1930,23 @@ msgstr "இணைப்பு வகை:"
 #, fuzzy
 msgid "Connection status:"
 msgstr "இணைப்பு வகை:"
+
+#: crates/mc-ui/src/perf/network.rs:43
+#, rust-format
+msgid "{} Mbps"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:286
+msgid "Channel:"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:287
+msgid "PHY RX:"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:288
+msgid "PHY TX:"
+msgstr ""
 
 #: crates/mc-ui/src/perf/network.rs:259
 msgid "SSID:"

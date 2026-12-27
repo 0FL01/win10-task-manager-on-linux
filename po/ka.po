@@ -1794,6 +1794,10 @@ msgstr "კომიტი დასრულებულია"
 msgid "Cached"
 msgstr "დაქეშილი"
 
+#: crates/mc-ui/src/perf/memory.rs:572
+msgid "Current speed:"
+msgstr ""
+
 #: crates/mc-ui/src/perf/memory.rs:545
 msgid "Speed:"
 msgstr "სიჩქარე:"
@@ -1916,6 +1920,23 @@ msgstr "შეერთების ტიპი:"
 #, fuzzy
 msgid "Connection status:"
 msgstr "შეერთების ტიპი:"
+
+#: crates/mc-ui/src/perf/network.rs:43
+#, rust-format
+msgid "{} Mbps"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:286
+msgid "Channel:"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:287
+msgid "PHY RX:"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:288
+msgid "PHY TX:"
+msgstr ""
 
 #: crates/mc-ui/src/perf/network.rs:259
 msgid "SSID:"

@@ -1794,6 +1794,10 @@ msgstr "Jaotatud"
 msgid "Cached"
 msgstr "Puhverdatud"
 
+#: crates/mc-ui/src/perf/memory.rs:572
+msgid "Current speed:"
+msgstr ""
+
 #: crates/mc-ui/src/perf/memory.rs:545
 msgid "Speed:"
 msgstr "Kiirus:"
@@ -1911,6 +1915,23 @@ msgstr "Ühenduse tüüp:"
 #: crates/mc-ui/src/perf/network.rs:256
 msgid "Connection status:"
 msgstr "Ühenduse seisund:"
+
+#: crates/mc-ui/src/perf/network.rs:43
+#, rust-format
+msgid "{} Mbps"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:286
+msgid "Channel:"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:287
+msgid "PHY RX:"
+msgstr ""
+
+#: crates/mc-ui/src/perf/network.rs:288
+msgid "PHY TX:"
+msgstr ""
 
 #: crates/mc-ui/src/perf/network.rs:259
 msgid "SSID:"
