@@ -51,6 +51,17 @@ pub fn base() -> Option<u64> {
     None
 }
 
+// Heterogeneous CPUs can expose a different maximum for each cluster. The
+// scaling maximum is a mutable policy limit, not the hardware capability.
+pub fn maximum() -> Option<u64> {
+    glob::glob("/sys/devices/system/cpu/cpufreq/policy*/cpuinfo_max_freq")
+        .ok()?
+        .flatten()
+        .filter_map(|path| read_u64(path.to_str()?, "maximum frequency"))
+        .filter(|&khz| khz != 0)
+        .max()
+}
+
 // Adapted from `sysinfo` crate, linux/cpu.rs:415
 pub fn current() -> u64 {
     #[inline(always)]

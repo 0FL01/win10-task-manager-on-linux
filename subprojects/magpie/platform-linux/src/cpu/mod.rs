@@ -58,6 +58,9 @@ impl CpuCache {
         };
         info.socket_count = cpu::socket_count();
         info.base_freq_khz = cpufreq::base();
+        if info.base_freq_khz.is_none() {
+            info.max_freq_khz = cpufreq::maximum();
+        }
         info.virtualization_technology = virt::technology();
         info.is_virtual_machine = virt::is_virtual_machine();
 

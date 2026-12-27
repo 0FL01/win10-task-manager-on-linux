@@ -79,7 +79,8 @@ pub struct CpuPage {
     has_power: bool,
     has_temperature: bool,
 
-    base_speed: String,
+    maximum_speed: bool,
+    reference_speed: String,
     sockets: String,
     virt_proc: String,
     virtualization: String,
@@ -138,7 +139,8 @@ impl CpuPage {
             is_bogomips: false,
             has_power: false,
             has_temperature: false,
-            base_speed: String::new(),
+            maximum_speed: false,
+            reference_speed: String::new(),
             sockets: String::new(),
             virt_proc: String::new(),
             virtualization: String::new(),
@@ -219,9 +221,10 @@ impl CpuPage {
         let cpu = &readings.cpu;
         self.cpu_name = cpu.name.clone().unwrap_or_else(|| i18n("Unknown"));
         self.is_bogomips = cpu.frequency_driver.as_deref() == Some("bogomips");
-        self.base_speed = match cpu.base_freq_khz {
+        self.maximum_speed = cpu.base_freq_khz.is_none() && cpu.max_freq_khz.is_some();
+        self.reference_speed = match cpu.base_freq_khz.or(cpu.max_freq_khz) {
             Some(khz) => {
-                if self.is_bogomips {
+                if self.is_bogomips && !self.maximum_speed {
                     let freq = khz as f32 / 1000.;
                     if sample {
                         self.bottom.set_dataset_max_scale(CLOCK_DATASET, freq);
@@ -556,7 +559,14 @@ impl DevicePage for CpuPage {
             third,
         ];
         let mut info = vec![
-            (i18n("Base Speed:"), self.base_speed.clone()),
+            (
+                if self.maximum_speed {
+                    i18n("Maximum speed:")
+                } else {
+                    i18n("Base Speed:")
+                },
+                self.reference_speed.clone(),
+            ),
             (i18n("Sockets:"), self.sockets.clone()),
             (i18n("Virtual processors:"), self.virt_proc.clone()),
             (i18n("Virtualization:"), self.virtualization.clone()),
@@ -685,7 +695,7 @@ impl DevicePage for CpuPage {
 
     {}
 
-    Base speed:         {}
+    {:<20}{}
     Sockets:            {}
     Virtual processors: {}
     Virtualization:     {}
@@ -705,7 +715,12 @@ impl DevicePage for CpuPage {
     Up time:     {}
     Temperature: {}"#,
             self.cpu_name,
-            self.base_speed,
+            if self.maximum_speed {
+                "Maximum speed:"
+            } else {
+                "Base speed:"
+            },
+            self.reference_speed,
             self.sockets,
             self.virt_proc,
             self.virtualization,
@@ -757,6 +772,22 @@ mod tests {
         assert!(s.contains("    Virtual processors: 4\n"));
         assert_eq!(page.summary.info1, "Test CPU");
         assert!(page.summary.info2.starts_with("42% "));
+    }
+
+    #[test]
+    fn cpu_policy_limit_is_never_labelled_as_base_speed() {
+        let mut r = mc_magpie::synthetic_readings(0, 0);
+        r.cpu.max_freq_khz = Some(4_464_000);
+        let config = Config::default();
+        let mut page = CpuPage::new(&r, &config);
+        assert_eq!(page.win10_view(&config).info[0].0, "Base Speed:");
+        r.cpu.base_freq_khz = None;
+        let mut page = CpuPage::new(&r, &config);
+        assert_eq!(
+            page.win10_view(&config).info[0],
+            ("Maximum speed:".into(), "4.46 GHz".into())
+        );
+        assert!(!page.data_summary().contains("Base speed:"));
     }
 
     #[test]

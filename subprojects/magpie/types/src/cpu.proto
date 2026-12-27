@@ -50,6 +50,8 @@ message Cpu {
   repeated LogicalCpu logical_cpus = 24;
   optional float voltage_v = 25;
   optional float bclk_mhz = 26;
+  // Highest hardware limit across cpufreq policies, not the nominal frequency.
+  optional uint64 max_freq_khz = 27;
 }
 
 message LogicalCpu {
