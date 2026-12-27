@@ -109,6 +109,15 @@ impl Handle {
         };
         Self::start(worker, speed, events, waker)
     }
+    fn wake(&self) {
+        if let Some(thread) = &self.thread {
+            thread.thread().unpark();
+        }
+    }
+    pub fn set_reduced(&self, reduced: bool) {
+        self.control.reduced.store(reduced, Ordering::Release);
+        self.wake();
+    }
     pub fn submit(&self, id: u64, operation: HardwareOperation) -> bool {
         if id == 0
             || !self.control.running.load(Ordering::Acquire)
@@ -129,6 +138,7 @@ impl Handle {
             self.control.active.store(0, Ordering::Release);
             return false;
         }
+        self.wake();
         true
     }
     pub fn cancel(&self, id: u64) -> bool {
@@ -136,6 +146,7 @@ impl Handle {
             return false;
         }
         self.control.cancelled.store(id, Ordering::Release);
+        self.wake();
         true
     }
 }
@@ -144,6 +155,7 @@ impl Drop for Handle {
     fn drop(&mut self) {
         self.control.running.store(false, Ordering::Release);
         if let Some(thread) = self.thread.take() {
+            thread.thread().unpark();
             let deadline = Instant::now() + IO_TIMEOUT + TICK;
             while !thread.is_finished() && Instant::now() < deadline {
                 std::thread::sleep(TICK);
@@ -547,10 +559,10 @@ impl Worker {
                     Err(TrySendError::Disconnected(_)) => break,
                 }
             }
-            if self.status.sampling
+            let sampling = self.status.sampling
                 && self.control.sampling.load(Ordering::Acquire)
-                && Instant::now() >= self.next_sample
-            {
+                && !self.control.reduced.load(Ordering::Acquire);
+            if sampling && Instant::now() >= self.next_sample {
                 self.sample();
                 waker();
                 self.next_sample = Instant::now()
@@ -558,7 +570,17 @@ impl Worker {
                         speed.load(Ordering::Relaxed).max(1) as f64 * INTERVAL_STEP,
                     );
             }
-            std::thread::sleep(TICK);
+            // Poll only work that actually needs it. Requests, visibility
+            // changes and shutdown unpark us even if they race this wait.
+            if self.pending.is_some() || self.notification.is_some() || !self.access.reap() {
+                std::thread::park_timeout(TICK);
+            } else if sampling {
+                std::thread::park_timeout(
+                    self.next_sample.saturating_duration_since(Instant::now()),
+                );
+            } else {
+                std::thread::park();
+            }
         }
         // Drop the pending child before Access, closing every lifetime pipe; no blocking wait.
         self.pending = None;

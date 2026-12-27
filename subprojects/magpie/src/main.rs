@@ -36,7 +36,7 @@ const _: () = assert!(
     "production releases must statically cap logging at Warn"
 );
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -73,45 +73,6 @@ mod services;
 fn data_cache() -> &'static DataCache<DataCacheTypes> {
     static DATA_CACHE: OnceLock<DataCache<DataCacheTypes>> = OnceLock::new();
     DATA_CACHE.get_or_init(DataCache::new)
-}
-
-fn os_signals_listen(flag: Arc<AtomicBool>) {
-    const SIGTERM_U: usize = SIGTERM as usize;
-    const SIGINT_U: usize = SIGINT as usize;
-    const SIGQUIT_U: usize = SIGQUIT as usize;
-
-    let term = Arc::new(AtomicUsize::new(0));
-
-    signal_flag::register_usize(SIGTERM, Arc::clone(&term), SIGTERM_U)
-        .expect("Failed to register TERM signal");
-    signal_flag::register_usize(SIGINT, Arc::clone(&term), SIGINT_U)
-        .expect("Failed to register INT signal");
-    signal_flag::register_usize(SIGQUIT, Arc::clone(&term), SIGQUIT_U)
-        .expect("Failed to register QUIT signal");
-
-    loop {
-        match term.load(Ordering::Relaxed) {
-            0 => {
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            SIGTERM_U => {
-                log::debug!("Caught TERM signal, stopping...");
-                flag.store(true, Ordering::Relaxed);
-                break;
-            }
-            SIGINT_U => {
-                log::debug!("Caught INT signal, stopping...");
-                flag.store(true, Ordering::Relaxed);
-                break;
-            }
-            SIGQUIT_U => {
-                log::debug!("Caught QUIT signal, stopping...");
-                flag.store(true, Ordering::Relaxed);
-                break;
-            }
-            _ => unreachable!(),
-        }
-    }
 }
 
 fn handle_request(request_data: &[u8], socket: nng::nng_socket) {
@@ -243,7 +204,7 @@ fn bind(socket_addr: &str) -> magpie_platform::Result<nng::nng_socket> {
         }
     }
 
-    let res = unsafe { nng::nng_setopt_ms(socket, nng::NNG_OPT_RECVTIMEO.as_ptr() as _, 100) };
+    let res = unsafe { nng::nng_setopt_ms(socket, nng::NNG_OPT_RECVTIMEO.as_ptr() as _, 500) };
     match res {
         nng::NNG_OK => {}
         nng::NNG_ECLOSED => {
@@ -328,10 +289,12 @@ fn bind(socket_addr: &str) -> magpie_platform::Result<nng::nng_socket> {
 }
 
 fn serve(socket: nng::nng_socket, stop_requested: Arc<AtomicBool>) -> magpie_platform::Result<()> {
-    std::thread::spawn({
-        let stop_requested = stop_requested.clone();
-        move || os_signals_listen(stop_requested)
-    });
+    // The receive timeout already bounds shutdown latency. No separate
+    // polling thread is needed to forward a signal to this same flag.
+    for signal in [SIGTERM, SIGINT, SIGQUIT] {
+        signal_flag::register(signal, Arc::clone(&stop_requested))
+            .expect("Failed to register shutdown signal");
+    }
 
     let mut trimmer = footprint::Trimmer::new();
     while !stop_requested.load(Ordering::Relaxed) {
@@ -350,11 +313,7 @@ fn serve(socket: nng::nng_socket, stop_requested: Arc<AtomicBool>) -> magpie_pla
         };
         match res {
             nng::NNG_OK => {}
-            nng::NNG_ETIMEDOUT => {
-                log::debug!("No message received for 100ms, waiting and trying again...");
-                std::thread::sleep(Duration::from_millis(10));
-                continue;
-            }
+            nng::NNG_ETIMEDOUT => continue,
             nng::NNG_EAGAIN => {
                 log::error!("Failed to read message: The operation would block, but NNG_FLAG_NONBLOCK was specified");
                 continue;

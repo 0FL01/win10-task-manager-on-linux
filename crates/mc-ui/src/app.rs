@@ -173,6 +173,7 @@ pub struct App {
     // Drop the bulky application/process maps: existing table rows own their
     // raw identities and can reformat without reconstructing the process tree.
     last_displayed: Option<Readings>,
+    awaiting_ui: bool,
     reduced: bool,
     /// Page shown before a switch made in this pass, and when (debug latency log)
     page_switch: Option<(MainPage, Instant)>,
@@ -299,6 +300,7 @@ impl App {
             language_pending: None,
             language_unavailable: false,
             last_displayed: None,
+            awaiting_ui: false,
             reduced: false,
             page_switch: None,
             stats: PerfStats::default(),
@@ -714,19 +716,13 @@ impl App {
 
         self.icons.poll(ctx);
 
-        // Reduced activity: minimized and not focused
-        let (minimized, focused) = ctx.input(|i| {
-            (
-                i.viewport().minimized.unwrap_or(false),
-                i.viewport().focused.unwrap_or(true),
-            )
-        });
-        let reduced = minimized && !focused;
-        if reduced != self.reduced {
-            self.reduced = reduced;
-            self.magpie.set_reduced_activity(reduced);
-            log::debug!(target: "TaskManager::Window", "Reduced activity: {reduced}");
+        // Wayland does not report minimization. When the compositor stops
+        // delivering frames, eframe runs logic without a following UI pass.
+        // A visible but unfocused window still paints and keeps live graphs.
+        if self.awaiting_ui || ctx.input(|i| i.viewport().visible() == Some(false)) {
+            self.set_reduced(true);
         }
+        self.awaiting_ui = true;
 
         self.update_window_geometry(ctx, output);
 
@@ -738,6 +734,14 @@ impl App {
 
         if self.quit {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    fn set_reduced(&mut self, reduced: bool) {
+        if reduced != self.reduced {
+            self.reduced = reduced;
+            self.magpie.set_reduced_activity(reduced);
+            log::debug!(target: "TaskManager::Window", "Reduced activity: {reduced}");
         }
     }
 
@@ -1496,6 +1500,8 @@ impl App {
 
     /// Draws the whole window.
     pub fn ui(&mut self, ui: &mut Ui) {
+        self.awaiting_ui = false;
+        self.set_reduced(false);
         let _profile = Span::new(Phase::Ui);
         let started = Instant::now();
         let ctx = ui.ctx().clone();
@@ -1802,6 +1808,35 @@ mod tests {
                 always_on_top_mode: AlwaysOnTopMode::Viewport,
             },
         )
+    }
+
+    #[test]
+    fn logic_only_wayland_frames_suspend_and_paint_resumes_sampling() {
+        let ctx = Context::default();
+        let mut app = readings_app(&ctx, false);
+        let mut input = egui::RawInput::default();
+        input
+            .viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .focused = Some(false);
+        let paint = |app: &mut App| {
+            ctx.run_ui(input.clone(), |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            })
+            .textures_delta
+            .clear();
+        };
+        paint(&mut app);
+        paint(&mut app);
+        assert!(!app.reduced);
+        for _ in 0..2 {
+            let _ = ctx.run_logic(&input, |ctx| app.logic(ctx));
+        }
+        assert!(app.reduced);
+        paint(&mut app);
+        assert!(!app.reduced);
     }
 
     fn pending_readings(step: usize) -> Readings {
