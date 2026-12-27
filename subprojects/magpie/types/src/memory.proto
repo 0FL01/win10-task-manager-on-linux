@@ -95,6 +95,8 @@ message Memory {
   optional float fclk_mhz = 66;
   optional float mclk_mhz = 67;
   optional float uclk_mhz = 68;
+  // Current per-pin data rate estimate in MT/s; absent for unavailable samples.
+  optional uint64 estimated_rate_mts = 69;
 }
 
 message ZramStats {
@@ -129,6 +131,8 @@ message MemoryDevice {
   optional bool present = 13;
   // Provenance of speed: true = configured, false = rated fallback, unset = unknown.
   optional bool speed_configured = 14;
+  // SoC peak in MT/s, separate from configured/rated SMBIOS module speed.
+  optional uint64 peak_rate_mts = 15;
 }
 
 message MemoryRequest {

@@ -68,6 +68,152 @@ fn speed_label(slot: &MemoryDevice) -> &'static str {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SlotIcon {
+    Empty,
+    Dimm,
+    SoDimm,
+    Chip,
+}
+
+fn slot_icon(slot: &MemoryDevice) -> SlotIcon {
+    if slot_is_empty(slot) || (slot.size == 0 && slot.present != Some(true)) {
+        return SlotIcon::Empty;
+    }
+    let mut form = slot.form_factor.to_ascii_uppercase();
+    form.retain(|c| !matches!(c, ' ' | '-' | '_'));
+    // Explicit module packaging takes precedence over the LPDDR heuristic:
+    // LPDDR5X is also available on replaceable LPCAMM2 modules.
+    if form.contains("SODIMM") {
+        SlotIcon::SoDimm
+    } else if form.contains("DIMM") || form.contains("CAMM") {
+        SlotIcon::Dimm
+    } else if matches!(form.as_str(), "ROWOFCHIPS" | "DIE")
+        || slot
+            .ram_type
+            .trim()
+            .to_ascii_uppercase()
+            .starts_with("LPDDR")
+    {
+        SlotIcon::Chip
+    } else {
+        SlotIcon::Dimm
+    }
+}
+
+/// Own schematic: a square package with four banks of leads and a pin-one mark.
+fn paint_chip(p: &egui::Painter, area: Rect) {
+    let side = area
+        .width()
+        .min(area.height())
+        .min(m::MEMORY_CHIP_SIZE)
+        .floor();
+    let x = (area.center().x - side / 2.).round();
+    let y = (area.center().y - side / 2.).round();
+    let package =
+        Rect::from_min_size(egui::pos2(x, y), vec2(side, side)).shrink(m::MEMORY_CHIP_LEAD);
+    let line = pal::MEMORY.line;
+    let (left, top) = (package.left(), package.top());
+    let (right, bottom) = (package.right() - 1., package.bottom() - 1.);
+    paint::fill(p, left, top, right, bottom, pal::MEMORY.fill);
+    paint::outline(p, left, top, right, bottom, line);
+    let inset = m::MEMORY_CHIP_INSET;
+    paint::outline(
+        p,
+        left + inset,
+        top + inset,
+        right - inset,
+        bottom - inset,
+        line,
+    );
+    let mark = m::MEMORY_CHIP_MARK;
+    paint::fill(
+        p,
+        left + mark,
+        top + mark,
+        left + mark + 1.,
+        top + mark + 1.,
+        line,
+    );
+    for i in 1..=m::MEMORY_CHIP_PINS {
+        let offset = (package.width() * i as f32 / (m::MEMORY_CHIP_PINS + 1) as f32).round() - 1.;
+        let px = left + offset;
+        let py = top + offset;
+        paint::fill(p, px, y, px + 1., top - 1., line);
+        paint::fill(p, px, bottom + 1., px + 1., y + side - 1., line);
+        paint::fill(p, x, py, left - 1., py + 1., line);
+        paint::fill(p, right + 1., py, x + side - 1., py + 1., line);
+    }
+}
+
+fn paint_slot(p: &egui::Painter, area: Rect, icon: SlotIcon) {
+    if icon == SlotIcon::Chip {
+        paint_chip(p, area);
+        return;
+    }
+    let occupied = icon != SlotIcon::Empty;
+    let height = area.height();
+    let drawing = Rect::from_center_size(area.center(), vec2(m::MEMORY_SLOT_DRAW_W, height));
+    paint::outline(
+        p,
+        drawing.left(),
+        drawing.top(),
+        drawing.right(),
+        drawing.bottom(),
+        if occupied {
+            pal::MEMORY.line
+        } else {
+            pal::LABEL
+        },
+    );
+    if occupied {
+        paint::fill(
+            p,
+            drawing.left() + 1.,
+            drawing.top() + 1.,
+            drawing.right() - 1.,
+            drawing.bottom() - 1.,
+            pal::MEMORY.fill,
+        );
+        let chips = if icon == SlotIcon::SoDimm { 4 } else { 8 };
+        let pitch = (height - 8.) / chips as f32;
+        for chip in 0..chips {
+            let y = drawing.top() + 4. + chip as f32 * pitch;
+            paint::outline(
+                p,
+                drawing.left() + 4.,
+                y,
+                drawing.right() - 4.,
+                y + pitch - 3.,
+                pal::MEMORY.line,
+            );
+        }
+        paint::vline(
+            p,
+            drawing.right() - 2.,
+            drawing.top() + 4.,
+            drawing.bottom() - 4.,
+            pal::MEMORY.line,
+        );
+        paint::hline(
+            p,
+            drawing.right() - 3.,
+            drawing.right(),
+            drawing.top() + height * 0.42,
+            pal::WHITE,
+        );
+    } else {
+        paint::fill(
+            p,
+            drawing.left() + 1.,
+            drawing.top() + 1.,
+            drawing.right() - 1.,
+            drawing.bottom() - 1.,
+            pal::MEMORY_EMPTY_FILL,
+        );
+    }
+}
+
 pub struct MemorySlots {
     slots: Vec<MemoryDevice>,
     total: u64,
@@ -92,12 +238,16 @@ impl MemorySlots {
             privileged: false,
         }
     }
-    pub fn update(&mut self, readings: &Readings) {
-        if self.slots != readings.mem_devices {
+    /// Returns whether the static inventory labels need refreshing.
+    pub fn update(&mut self, readings: &Readings) -> bool {
+        let changed = self.slots != readings.mem_devices;
+        if changed {
             self.slots.clone_from(&readings.mem_devices);
             self.selected = None;
         }
+        let total_changed = self.total != readings.mem_info.max_devices;
         self.total = readings.mem_info.max_devices;
+        changed || total_changed
     }
     pub fn clear_privileged_spd(&mut self) {
         if self.privileged {
@@ -191,77 +341,10 @@ impl MemorySlots {
                     } else {
                         slot.locator.clone()
                     };
-                    let occupied =
-                        !slot_is_empty(slot) && (slot.size > 0 || slot.present == Some(true));
-                    let so = slot
-                        .form_factor
-                        .to_ascii_uppercase()
-                        .replace('-', "")
-                        .contains("SODIMM");
                     let height = module_height;
-                    let drawing = Rect::from_min_size(
-                        cell.min + vec2((cell_width - m::MEMORY_SLOT_DRAW_W) / 2., 0.),
-                        vec2(m::MEMORY_SLOT_DRAW_W, height),
-                    );
+                    let area = Rect::from_min_size(cell.min, vec2(cell_width, height));
                     let p = ui.painter();
-                    paint::outline(
-                        p,
-                        drawing.left(),
-                        drawing.top(),
-                        drawing.right(),
-                        drawing.bottom(),
-                        if occupied {
-                            pal::MEMORY.line
-                        } else {
-                            pal::LABEL
-                        },
-                    );
-                    if occupied {
-                        paint::fill(
-                            p,
-                            drawing.left() + 1.,
-                            drawing.top() + 1.,
-                            drawing.right() - 1.,
-                            drawing.bottom() - 1.,
-                            pal::MEMORY.fill,
-                        );
-                        let chips = if so { 4 } else { 8 };
-                        let pitch = (height - 8.) / chips as f32;
-                        for chip in 0..chips {
-                            let y = drawing.top() + 4. + chip as f32 * pitch;
-                            paint::outline(
-                                p,
-                                drawing.left() + 4.,
-                                y,
-                                drawing.right() - 4.,
-                                y + pitch - 3.,
-                                pal::MEMORY.line,
-                            );
-                        }
-                        paint::vline(
-                            p,
-                            drawing.right() - 2.,
-                            drawing.top() + 4.,
-                            drawing.bottom() - 4.,
-                            pal::MEMORY.line,
-                        );
-                        paint::hline(
-                            p,
-                            drawing.right() - 3.,
-                            drawing.right(),
-                            drawing.top() + height * 0.42,
-                            pal::WHITE,
-                        );
-                    } else {
-                        paint::fill(
-                            p,
-                            drawing.left() + 1.,
-                            drawing.top() + 1.,
-                            drawing.right() - 1.,
-                            drawing.bottom() - 1.,
-                            pal::MEMORY_EMPTY_FILL,
-                        );
-                    }
+                    paint_slot(p, area, slot_icon(slot));
                     let compact = name
                         .rsplit_once("DIMM")
                         .map(|(_, suffix)| suffix)
@@ -331,7 +414,11 @@ impl MemorySlots {
                 for (label,value) in [(n_("Form factor"),Some(&slot.form_factor)),(n_("Type"),Some(&slot.ram_type)),(n_("Manufacturer"),slot.manufacturer.as_ref()),(n_("Part number"),slot.part_number.as_ref()),(n_("Serial number"),slot.serial_number.as_ref())] {
                     if let Some(value) = value.filter(|s| !s.is_empty()) {metadata(ui,label,value);}
                 }
-                if slot.speed > 0 { metadata(ui,speed_label(slot),&format!("{} MT/s",slot.speed)); }
+                if slot.speed > 0 {
+                    metadata(ui,speed_label(slot),&format!("{} MT/s",slot.speed));
+                } else if let Some(rate) = slot.peak_rate_mts {
+                    metadata(ui,n_("Maximum speed:"),&format!("{rate} MT/s"));
+                }
                 if let Some(v) = slot.configured_voltage_v {metadata(ui,n_("Configured voltage (SMBIOS)"),&format!("{v:.3} V"));}
                 if slot.rank > 0 {metadata(ui,n_("Ranks (SMBIOS)"),&slot.rank.to_string());}
                 ui.separator();
@@ -405,6 +492,23 @@ mod tests {
             !inventory_complete(&slots, 2),
             "missing slot and extra index"
         );
+    }
+
+    #[test]
+    fn soldered_memory_is_not_a_replaceable_lpddr_module() {
+        let mut slot = MemoryDevice {
+            size: 16 << 30,
+            form_factor: "Row Of Chips".into(),
+            ..Default::default()
+        };
+        assert!(slot_icon(&slot) == SlotIcon::Chip);
+        slot.form_factor.clear();
+        slot.ram_type = "LPDDR5X".into();
+        assert!(slot_icon(&slot) == SlotIcon::Chip);
+        slot.form_factor = "LPCAMM2".into();
+        assert!(slot_icon(&slot) == SlotIcon::Dimm);
+        slot.present = Some(false);
+        assert!(slot_icon(&slot) == SlotIcon::Empty);
     }
 
     #[test]

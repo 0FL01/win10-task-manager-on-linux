@@ -149,7 +149,7 @@ pub const METADATA_MORE_H: f32 = 17.;
 pub const METADATA_POPUP_MAX_H: f32 = 360.;
 pub const METADATA_COPY_MS: u64 = 650;
 
-/// Own DIMM/SO-DIMM diagram alongside the Memory statistics.
+/// Own module and soldered memory diagrams alongside the Memory statistics.
 pub const MEMORY_SLOT_W: f32 = 52.;
 pub const MEMORY_SLOT_LABEL_H: f32 = 38.;
 pub const MEMORY_SLOT_NAME_DY: f32 = 7.;
@@ -158,6 +158,11 @@ pub const MEMORY_SLOT_FOOTER_RESERVE: f32 = 14.;
 pub const MEMORY_SLOT_GAP: f32 = 10.;
 pub const MEMORY_SLOT_HEADER_H: f32 = 18.;
 pub const MEMORY_SLOT_DRAW_W: f32 = 28.;
+pub const MEMORY_CHIP_SIZE: f32 = 40.;
+pub const MEMORY_CHIP_LEAD: f32 = 5.;
+pub const MEMORY_CHIP_PINS: usize = 5;
+pub const MEMORY_CHIP_INSET: f32 = 6.;
+pub const MEMORY_CHIP_MARK: f32 = 3.;
 pub const MEMORY_SLOT_INFO_GAP: f32 = 16.;
 pub const MEMORY_MODULE_DIALOG_W: f32 = 500.;
 pub const SPD_SCROLL_MAX_H: f32 = 400.;

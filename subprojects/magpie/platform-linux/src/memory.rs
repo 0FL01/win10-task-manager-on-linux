@@ -19,7 +19,8 @@
  */
 
 use std::fs::OpenOptions;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
+use std::path::PathBuf;
 use std::process::Command;
 
 use glob::glob;
@@ -221,6 +222,25 @@ fn update_zfs_arc_usage_from_reader(memory: &mut Memory, mut arcstats_reader: im
 pub struct MemoryCache {
     memory: Memory,
     devices: Vec<MemoryDevice>,
+    dcs_rate_path: Option<PathBuf>,
+}
+
+fn apple_dcs_rate_path() -> Option<PathBuf> {
+    let mut paths =
+        glob("/sys/bus/platform/drivers/apple-sleep/*.sleep-controller/dcs_estimated_data_rate")
+            .ok()?;
+    let path = paths.next()?.ok()?;
+    // There is no rule for combining multiple controllers into one estimate.
+    paths.next().is_none().then_some(path)
+}
+
+fn read_dcs_rate_mts(mut reader: impl Read) -> Option<u64> {
+    // One sysfs read per sample. EAGAIN/ENODATA leave this sample unknown.
+    let mut buf = [0; 32];
+    let len = reader.read(&mut buf).ok()?;
+    let value = std::str::from_utf8(&buf[..len]).ok()?.trim();
+    let rate = value.parse::<u64>().ok()? / 1_000_000;
+    (rate > 0).then_some(rate)
 }
 
 fn refresh_memory(memory: &mut Memory) {
@@ -359,7 +379,37 @@ pub fn read_memory_device_info(devices: &mut Vec<MemoryDevice>) -> u64 {
         }
     };
 
-    parse_memory_devices(&cmd_output, devices)
+    let count = parse_memory_devices(&cmd_output, devices);
+    // Apple firmware describes one unified, on-package device, but older
+    // SMBIOS tables have neither a rated nor a configured speed.
+    if let [device] = devices.as_mut_slice() {
+        if device.speed == 0 && device.size > 0 && device.ram_type.starts_with("LPDDR") {
+            device.peak_rate_mts = glob("/sys/bus/platform/drivers/apple-pmp-report/*.pmp-report")
+                .into_iter()
+                .flatten()
+                .flatten()
+                .find_map(|path| apple_peak_rate(&path));
+        }
+    }
+    count
+}
+
+fn apple_peak_rate(report: &std::path::Path) -> Option<u64> {
+    if let Some(rate) = std::fs::read_to_string(report.join("dram/max_data_rate"))
+        .ok()
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .map(|rate| rate / 1_000_000)
+        .filter(|&rate| rate > 0)
+    {
+        return Some(rate);
+    }
+    // Pre-DRAM-report device trees: T8142 has a fixed LPDDR5-9600
+    // interface class across boards. See aurora-silicon/linux#8291.
+    let compatible = std::fs::read(report.join("of_node/compatible")).ok()?;
+    compatible
+        .split(|&b| b == 0)
+        .any(|id| id == b"apple,t8142-pmp-v2-report")
+        .then_some(9600)
 }
 
 fn parse_memory_devices(properties: &str, devices: &mut Vec<MemoryDevice>) -> u64 {
@@ -447,10 +497,19 @@ impl magpie_platform::memory::MemoryCache for MemoryCache {
             ..Memory::default()
         };
 
-        Self { memory, devices }
+        Self {
+            memory,
+            devices,
+            dcs_rate_path: apple_dcs_rate_path(),
+        }
     }
 
     fn refresh(&mut self) {
+        self.memory.estimated_rate_mts = self
+            .dcs_rate_path
+            .as_ref()
+            .and_then(|path| std::fs::File::open(path).ok())
+            .and_then(read_dcs_rate_mts);
         refresh_memory(&mut self.memory);
     }
 
@@ -468,6 +527,39 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
+
+    #[test]
+    fn dcs_rate_uses_one_sample_in_transfers_per_second_per_pin() {
+        let mut sample = Cursor::new(b"5466000000\n");
+        assert_eq!(read_dcs_rate_mts(&mut sample), Some(5466));
+        assert_eq!(read_dcs_rate_mts(&mut sample), None);
+        assert_eq!(read_dcs_rate_mts(&b"9600000000\n"[..]), Some(9600));
+        for invalid in [
+            "",
+            "0",
+            "-1",
+            "9600 MT/s",
+            "123\n456",
+            "18446744073709551616",
+        ] {
+            assert_eq!(read_dcs_rate_mts(invalid.as_bytes()), None);
+        }
+    }
+
+    #[test]
+    fn dcs_unavailable_is_neither_retried_nor_replaced_with_a_peak() {
+        struct Unavailable(Option<i32>);
+        impl Read for Unavailable {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::from_raw_os_error(
+                    self.0.take().expect("second read"),
+                ))
+            }
+        }
+        for errno in [libc::EAGAIN, libc::ENODATA, libc::EACCES] {
+            assert_eq!(read_dcs_rate_mts(Unavailable(Some(errno))), None);
+        }
+    }
 
     #[test]
     fn zfs_arc_adjusts_available_by_size_above_minimum_without_changing_free() {

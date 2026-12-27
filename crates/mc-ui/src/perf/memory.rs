@@ -63,7 +63,8 @@ pub struct MemoryPage {
     max_graph_ram: String,
     total_swap: String,
     has_swap: bool,
-    speed: String,
+    speed: Option<(&'static str, String)>,
+    estimated_speed: Option<String>,
     slots_used: String,
     form_factor: String,
     ram_type: String,
@@ -127,6 +128,7 @@ impl MemoryPage {
             total_swap: h(mem.swap_total),
             has_swap: mem.swap_total > 0,
             speed,
+            estimated_speed: estimated_speed(mem.estimated_rate_mts),
             slots_used,
             form_factor,
             ram_type,
@@ -138,7 +140,15 @@ impl MemoryPage {
     }
 }
 
-fn inventory_labels(readings: &Readings) -> (String, String, String, String, bool) {
+fn estimated_speed(rate_mts: Option<u64>) -> Option<String> {
+    rate_mts
+        .filter(|&rate| rate > 0)
+        .map(|rate| format!("≈{rate} MT/s"))
+}
+
+type InventoryLabels = (Option<(&'static str, String)>, String, String, String, bool);
+
+fn inventory_labels(readings: &Readings) -> InventoryLabels {
     let mem = &readings.mem_info;
     let occupied: Vec<_> = readings
         .mem_devices
@@ -149,9 +159,12 @@ fn inventory_labels(readings: &Readings) -> (String, String, String, String, boo
     let unknown = i18n("Unknown");
     let (speed, slots_used, form_factor, ram_type) = if let Some(first) = devices.first() {
         let speed = if first.speed != 0 {
-            format!("{} MT/s", first.speed)
+            Some((n_("Speed:"), format!("{} MT/s", first.speed)))
         } else {
-            unknown.clone()
+            first
+                .peak_rate_mts
+                .filter(|&rate| rate > 0)
+                .map(|rate| (n_("Maximum speed:"), format!("{rate} MT/s")))
         };
         let module_count = devices.len();
         let slots = if mem.max_devices > 0 {
@@ -174,7 +187,7 @@ fn inventory_labels(readings: &Readings) -> (String, String, String, String, boo
         };
         (speed, slots, ff, rt)
     } else {
-        (unknown.clone(), unknown.clone(), unknown.clone(), unknown)
+        (None, unknown.clone(), unknown.clone(), unknown)
     };
 
     (speed, slots_used, form_factor, ram_type, devices.is_empty())
@@ -240,20 +253,33 @@ fn module_model_label(modules: &[mc_magpie::MemoryDevice], max_devices: u64) -> 
         .filter(|m| !super::mem_slots::slot_is_empty(m))
         .collect();
     if occupied.is_empty()
-        || occupied.iter().any(|m| {
-            (m.size == 0 && m.present != Some(true))
-                || m.part_number.as_deref().is_none_or(|s| !known(s))
-        })
+        || occupied
+            .iter()
+            .any(|m| m.size == 0 && m.present != Some(true))
     {
         return i18n("Unknown");
     }
-    let models: std::collections::BTreeSet<_> = occupied
+    let parts: Vec<_> = occupied
         .iter()
         .filter_map(|m| m.part_number.as_deref().map(str::trim).filter(|s| known(s)))
         .collect();
-    if models.len() > 1 {
+    // On-package LPDDR often has no module part number. Use the reported
+    // technology only when it describes the entire populated inventory.
+    let technology = occupied[0].ram_type.trim();
+    let model = if parts.is_empty()
+        && technology.to_ascii_uppercase().starts_with("LPDDR")
+        && occupied
+            .iter()
+            .all(|m| m.ram_type.trim().eq_ignore_ascii_case(technology))
+    {
+        technology
+    } else if parts.len() != occupied.len() {
+        return i18n("Unknown");
+    } else if parts.iter().any(|part| *part != parts[0]) {
         return i18n("Mixed modules");
-    }
+    } else {
+        parts[0]
+    };
     let manufacturer = occupied[0]
         .manufacturer
         .as_deref()
@@ -262,7 +288,6 @@ fn module_model_label(modules: &[mc_magpie::MemoryDevice], max_devices: u64) -> 
     let consistent = occupied
         .iter()
         .all(|m| m.manufacturer.as_deref().map(str::trim).unwrap_or_default() == manufacturer);
-    let model = models.first().copied().unwrap_or_default();
     if consistent && known(manufacturer) {
         format!("{manufacturer} {model}")
     } else {
@@ -290,16 +315,17 @@ impl DevicePage for MemoryPage {
     fn update(&mut self, readings: &Readings, env: &UpdateEnv) -> bool {
         if env.presentation_only {
             self.summary.heading = i18n("Memory");
+        }
+        if env.presentation_only || self.slots.update(readings) {
             let (speed, slots_used, form_factor, ram_type, failed) = inventory_labels(readings);
             self.speed = speed;
             self.slots_used = slots_used;
             self.form_factor = form_factor;
             self.ram_type = ram_type;
             self.devices_failed = failed;
-        } else {
-            self.slots.update(readings);
         }
         let mem = &readings.mem_info;
+        self.estimated_speed = estimated_speed(mem.estimated_rate_mts);
         self.max_duration = env.max_duration.clone();
         let h = |v: u64| to_human_readable_nice(v as f32, &DataType::MemoryBytes);
 
@@ -541,12 +567,20 @@ impl DevicePage for MemoryPage {
                 (i18n("Cached"), l.cached.clone()),
             ],
         ];
-        let mut info = vec![
-            (i18n("Speed:"), self.speed.clone()),
+        let mut info = Vec::new();
+        if let Some(speed) = &self.estimated_speed {
+            info.push((i18n("Current speed:"), speed.clone()));
+        }
+        if let Some((label, speed)) = &self.speed {
+            info.push((i18n(label), speed.clone()));
+        } else if self.estimated_speed.is_none() {
+            info.push((i18n("Speed:"), i18n("Unknown")));
+        }
+        info.extend([
             (i18n("Slots used:"), self.slots_used.clone()),
             (i18n("Form factor:"), self.form_factor.clone()),
             (i18n("Type:"), self.ram_type.clone()),
-        ];
+        ]);
         if self.devices_failed {
             info.push((
                 i18n("Getting additional memory information failed"),
@@ -607,6 +641,15 @@ impl DevicePage for MemoryPage {
         let l = &self.labels;
         let na = i18n("N/A");
         let o = |v: &Option<String>| v.clone().unwrap_or_else(|| na.clone());
+        let mut speeds = String::new();
+        if let Some(speed) = &self.estimated_speed {
+            speeds.push_str(&format!("    Current speed: {speed}\n"));
+        }
+        if let Some((label, speed)) = &self.speed {
+            speeds.push_str(&format!("    {label:<13} {speed}\n"));
+        } else if speeds.is_empty() {
+            speeds.push_str(&format!("    Speed:       {}\n", i18n("Unknown")));
+        }
         format!(
             r#"Memory
 
@@ -623,8 +666,7 @@ impl DevicePage for MemoryPage {
     zram:           {}
     zswap:          {}
 
-    Speed:       {}
-    Slots used:  {}
+{speeds}    Slots used:  {}
     Form factor: {}
     Type:        {}"#,
             self.total_ram,
@@ -638,7 +680,6 @@ impl DevicePage for MemoryPage {
             o(&l.swap_free),
             o(&self.swap_compression.summary(Layer::Zram)),
             o(&self.swap_compression.summary(Layer::Zswap)),
-            self.speed,
             self.slots_used,
             self.form_factor,
             self.ram_type,
@@ -649,6 +690,58 @@ impl DevicePage for MemoryPage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn soc_peak_does_not_override_module_speed() {
+        let mut r = Readings::new();
+        r.mem_devices.push(mc_magpie::MemoryDevice {
+            size: 16 << 30,
+            peak_rate_mts: Some(9600),
+            ..Default::default()
+        });
+        assert_eq!(
+            inventory_labels(&r).0,
+            Some(("Maximum speed:", "9600 MT/s".into()))
+        );
+        r.mem_devices[0].speed = 8533;
+        assert_eq!(inventory_labels(&r).0, Some(("Speed:", "8533 MT/s".into())));
+    }
+
+    #[test]
+    fn current_estimate_tracks_samples_independently_of_inventory() {
+        let mut r = Readings::new();
+        let config = Config::default();
+        let env = UpdateEnv::new(&config);
+        let mut page = MemoryPage::new(&r, &config);
+        r.mem_info.estimated_rate_mts = Some(5466);
+        page.update(&r, &env);
+        assert_eq!(
+            page.win10_view(&config).info[0],
+            ("Current speed:".into(), "≈5466 MT/s".into())
+        );
+        r.mem_devices.push(mc_magpie::MemoryDevice {
+            size: 16 << 30,
+            peak_rate_mts: Some(9600),
+            ..Default::default()
+        });
+        for rate in [Some(8533), Some(9600), None, Some(0), Some(5466)] {
+            r.mem_info.estimated_rate_mts = rate;
+            page.update(&r, &env);
+            let info = page.win10_view(&config).info;
+            let summary = page.data_summary();
+            let peak = ("Maximum speed:".into(), "9600 MT/s".into());
+            assert!(summary.contains("Maximum speed: 9600 MT/s"));
+            if let Some(rate) = rate.filter(|&rate| rate > 0) {
+                assert_eq!(info[0], ("Current speed:".into(), format!("≈{rate} MT/s")));
+                assert_eq!(info[1], peak);
+                assert!(summary.contains(&format!("Current speed: ≈{rate} MT/s")));
+            } else {
+                assert_eq!(info[0], peak);
+                assert!(!info.iter().any(|(label, _)| label == "Current speed:"));
+                assert!(!summary.contains('≈'));
+            }
+        }
+    }
+
     #[test]
     fn memory_heading_identifies_package_and_technology_without_guessing() {
         let module = |form: &str, kind: &str| mc_magpie::MemoryDevice {
@@ -687,6 +780,29 @@ mod tests {
         );
         assert!(memory_kind_label(&[]).is_empty());
     }
+    #[test]
+    fn sidebar_identifies_lpddr_without_inventing_a_part_number() {
+        let mut r = Readings::new();
+        r.mem_info.max_devices = 1;
+        r.mem_devices.push(mc_magpie::MemoryDevice {
+            size: 16 << 30,
+            slot_index: Some(0),
+            manufacturer: Some("Micron".into()),
+            form_factor: "Row Of Chips".into(),
+            ram_type: "LPDDR5".into(),
+            part_number: Some("Not Specified".into()),
+            ..Default::default()
+        });
+        let config = Config::default();
+        let mut page = MemoryPage::new(&r, &config);
+        page.update(&r, &UpdateEnv::new(&config));
+        assert_eq!(page.summary.info1, "Micron LPDDR5");
+        r.mem_devices[0].manufacturer = None;
+        assert_eq!(module_model_label(&r.mem_devices, 1), "LPDDR5");
+        r.mem_devices[0].part_number = Some("Part-123".into());
+        assert_eq!(module_model_label(&r.mem_devices, 1), "Part-123");
+    }
+
     #[test]
     fn sidebar_memory_model_never_selects_an_arbitrary_module() {
         let module = |part: &str| mc_magpie::MemoryDevice {

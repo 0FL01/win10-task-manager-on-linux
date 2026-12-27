@@ -2622,6 +2622,45 @@ fn check_memory_slot_module(unknown_capacity: bool) {
 }
 
 #[test]
+fn memory_current_estimate_and_maximum_are_visible_together() {
+    let mut reading = mc_magpie::synthetic_readings(0, 1);
+    reading.mem_info.max_devices = 1;
+    reading.mem_info.estimated_rate_mts = Some(5466);
+    reading.mem_devices = vec![mc_magpie::MemoryDevice {
+        size: reading.mem_info.mem_total,
+        ram_type: "LPDDR5".into(),
+        form_factor: "Row Of Chips".into(),
+        peak_rate_mts: Some(9600),
+        ..Default::default()
+    }];
+    let mut h = performance_harness(
+        Config {
+            performance_selected_page: "memory".into(),
+            ..Default::default()
+        },
+        reading,
+        1.,
+    );
+    for label in [
+        "Current speed:",
+        "≈5466 MT/s",
+        "Maximum speed:",
+        "9600 MT/s",
+    ] {
+        assert!(h.output().shapes.iter().any(|shape| {
+            matches!(&shape.shape, egui::Shape::Text(text)
+                if text.galley.job.text == label && shape.clip_rect.contains_rect(text.visual_bounding_rect()))
+        }), "missing or clipped: {label}");
+    }
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    h.render()
+        .unwrap()
+        .save(out.join("win10-memory-dcs.png"))
+        .unwrap();
+}
+
+#[test]
 fn memory_slots_use_free_space_right_of_metadata_at_default_width() {
     let mut reading = mc_magpie::synthetic_readings(0, 1);
     reading.mem_devices = (0..4)
