@@ -54,6 +54,10 @@ message WirelessConnection {
   optional uint32 frequency_mhz = 2;
   optional uint32 bitrate_kbps = 3;
   optional uint32 signal_strength_percent = 4;
+  optional uint32 channel = 5;
+  // Current station PHY rates, independent of AP capabilities and traffic.
+  optional uint32 rx_bitrate_kbps = 6;
+  optional uint32 tx_bitrate_kbps = 7;
 }
 
 message Connection {

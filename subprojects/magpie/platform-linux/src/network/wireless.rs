@@ -23,7 +23,39 @@ use zbus::zvariant::OwnedObjectPath;
 use zbus::Proxy;
 
 use crate::sync;
-use magpie_platform::network::WirelessConnection;
+use magpie_platform::network::{Connection, ConnectionState, WirelessConnection};
+
+use super::nl80211;
+
+/// Runs on the metadata worker; driver requests must never hold up the IPC sampler.
+pub(super) fn refresh_link(connection: &mut Connection) {
+    if !matches!(
+        connection.state(),
+        ConnectionState::Connected | ConnectionState::Unknown
+    ) {
+        return;
+    }
+    let link = nl80211::link(&connection.id).unwrap_or_default();
+    let wireless = connection.wireless_connection.get_or_insert_default();
+    wireless.frequency_mhz = link.frequency_mhz.or(wireless.frequency_mhz);
+    wireless.rx_bitrate_kbps = link.rx_kbps;
+    wireless.tx_bitrate_kbps = link.tx_kbps;
+    wireless.channel = wireless.frequency_mhz.and_then(channel);
+}
+
+// Primary channel frequency, not the center of the whole bonded channel.
+fn channel(mhz: u32) -> Option<u32> {
+    match mhz {
+        2412..=2472 if (mhz - 2407).is_multiple_of(5) => Some((mhz - 2407) / 5),
+        2484 => Some(14),
+        4910..=4980 if mhz.is_multiple_of(5) => Some((mhz - 4000) / 5),
+        5005..=5925 if mhz.is_multiple_of(5) => Some((mhz - 5000) / 5),
+        5935 => Some(2),
+        5955..=7115 if mhz.is_multiple_of(5) => Some((mhz - 5950) / 5),
+        58320..=69120 if (mhz - 56160).is_multiple_of(2160) => Some((mhz - 56160) / 2160),
+        _ => None,
+    }
+}
 
 pub fn wireless_connection(
     if_name: &str,
@@ -122,6 +154,7 @@ pub fn wireless_connection(
             frequency_mhz,
             bitrate_kbps,
             signal_strength_percent,
+            ..Default::default()
         }),
         speed_bytes_ps,
     )
@@ -133,7 +166,28 @@ fn kbps_to_bytes_ps(kbps: u32) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::kbps_to_bytes_ps;
+    use super::{channel, kbps_to_bytes_ps};
+
+    #[test]
+    fn primary_channel_from_frequency() {
+        for (mhz, expected) in [
+            (2412, 1),
+            (2472, 13),
+            (2484, 14),
+            (4920, 184),
+            (5180, 36),
+            (5935, 2),
+            (5955, 1),
+            (7115, 233),
+            (58320, 1),
+            (69120, 6),
+        ] {
+            assert_eq!(channel(mhz), Some(expected));
+        }
+        for mhz in [0, 2413, 5000, 5181, 5950, 7125] {
+            assert_eq!(channel(mhz), None);
+        }
+    }
 
     #[test]
     fn wireless_bitrate_conversion() {

@@ -37,6 +37,13 @@ pub fn page_name(if_id: &str) -> String {
     format!("net-{if_id}")
 }
 
+// Station rates have 0.1 Mbps resolution even above 1 Gbps.
+fn phy_rate(kbps: Option<u32>) -> String {
+    kbps.filter(|&rate| rate > 0)
+        .map(|rate| i18n_f("{} Mbps", &[&format!("{:.1}", f64::from(rate) / 1000.)]))
+        .unwrap_or_else(|| i18n("N/A"))
+}
+
 fn state_label(state: ConnectionState) -> String {
     // translators: see NMDeviceState https://www.networkmanager.dev/docs/api/latest/nm-dbus-types.html#NMDeviceState
     i18n(match state {
@@ -62,6 +69,9 @@ struct Labels {
     status: String,
     ssid: String,
     signal: Option<u32>,
+    channel: String,
+    phy_rx: String,
+    phy_tx: String,
     max_bitrate: Option<String>,
     frequency: String,
     hw_address: String,
@@ -77,7 +87,6 @@ pub struct NetworkPage {
     summary: SummaryGraph,
     graph: Graph,
     device_name: String,
-    max_speed: Option<u64>,
     labels: Labels,
     max_duration: String,
 }
@@ -119,7 +128,6 @@ impl NetworkPage {
                 .device_name
                 .clone()
                 .unwrap_or_else(|| i18n("Unknown")),
-            max_speed: connection.max_speed_bytes_ps,
             labels: Labels::default(),
             max_duration: super::max_duration(config),
         };
@@ -178,7 +186,10 @@ impl DevicePage for NetworkPage {
             .unwrap_or(&self.if_id)
             .to_owned();
         self.summary.info1.clone_from(&self.device_name);
-        self.max_speed = c.max_speed_bytes_ps;
+        if self.kind != c.kind() {
+            self.kind = c.kind();
+            self.summary.heading = format!("{} ({})", self.kind.as_str_name(), self.if_id);
+        }
         let h = |v: f32, t: DataType| to_human_readable_nice(v, &t);
 
         if !env.presentation_only {
@@ -187,7 +198,10 @@ impl DevicePage for NetworkPage {
         }
         let unknown = i18n("Unknown");
         let na = i18n("N/A");
-        let wireless = c.wireless_connection.as_ref();
+        let wireless = c
+            .wireless_connection
+            .as_ref()
+            .filter(|_| c.state() == ConnectionState::Connected);
         let l = &mut self.labels;
         l.ssid = wireless
             .and_then(|w| w.ssid.clone())
@@ -195,13 +209,29 @@ impl DevicePage for NetworkPage {
         l.signal = wireless
             .and_then(|w| w.signal_strength_percent)
             .map(|p| p.min(100));
+        l.channel = wireless
+            .and_then(|w| w.channel)
+            .map(|channel| channel.to_string())
+            .unwrap_or_else(|| na.clone());
+        l.phy_rx = phy_rate(wireless.and_then(|w| w.rx_bitrate_kbps));
+        l.phy_tx = phy_rate(wireless.and_then(|w| w.tx_bitrate_kbps));
         l.frequency = wireless
             .and_then(|w| w.frequency_mhz)
             .map(|f| h(f as f32 * 1_000_000., DataType::Hertz))
             .unwrap_or_else(|| unknown.clone());
-        l.max_bitrate = c
-            .max_speed_bytes_ps
-            .map(|m| h(m as f32, DataType::NetworkBytesPerSecond));
+        // Some APs advertise a legacy maximum below the actual negotiated
+        // PHY rate. Do not present that as a ceiling for this connection.
+        l.max_bitrate = if self.kind == ConnectionKind::Wireless {
+            wireless
+                .and_then(|w| {
+                    let observed = w.rx_bitrate_kbps.max(w.tx_bitrate_kbps).unwrap_or(0);
+                    w.bitrate_kbps.filter(|&v| v > 0 && v >= observed)
+                })
+                .map(|v| h(v as f32 * 125., DataType::NetworkBytesPerSecond))
+        } else {
+            c.max_speed_bytes_ps
+                .map(|m| h(m as f32, DataType::NetworkBytesPerSecond))
+        };
         l.max_y = h(
             self.graph.dataset_max_scale(0),
             DataType::NetworkBytesPerSecond,
@@ -249,28 +279,26 @@ impl DevicePage for NetworkPage {
                 (i18n("Total Received"), l.total_recv.clone()),
             ],
         ];
-        let wireless = self.is_wireless();
-        let mut info = vec![
-            (i18n("Interface name:"), self.if_id.clone()),
-            (i18n("Connection type:"), self.kind.as_str_name().to_owned()),
-            (i18n("Connection status:"), l.status.clone()),
-        ];
-        if wireless {
+        let mut info = Vec::new();
+        if self.is_wireless() {
+            // Keep the link visible in the first column on narrow windows.
             info.push((i18n("SSID:"), l.ssid.clone()));
+            info.push((i18n("Channel:"), l.channel.clone()));
+            info.push((i18n("PHY RX:"), l.phy_rx.clone()));
+            info.push((i18n("PHY TX:"), l.phy_tx.clone()));
             info.push((
                 i18n("Signal strength:"),
                 l.signal
                     .map(|p| format!("{p}%"))
                     .unwrap_or_else(|| i18n("N/A")),
             ));
-        }
-        if let Some(max) = &l.max_bitrate
-            && (wireless || self.max_speed.is_some())
-        {
-            info.push((i18n("Maximum Bitrate:"), max.clone()));
-        }
-        if wireless {
             info.push((i18n("Frequency:"), l.frequency.clone()));
+        }
+        info.push((i18n("Interface name:"), self.if_id.clone()));
+        info.push((i18n("Connection type:"), self.kind.as_str_name().to_owned()));
+        info.push((i18n("Connection status:"), l.status.clone()));
+        if let Some(max) = &l.max_bitrate {
+            info.push((i18n("Maximum Bitrate:"), max.clone()));
         }
         info.push((i18n("Hardware address:"), l.hw_address.clone()));
         info.push((i18n("IPv4 address:"), l.ipv4.clone()));
@@ -303,8 +331,11 @@ impl DevicePage for NetworkPage {
         let l = &self.labels;
         let wireless = if self.is_wireless() {
             format!(
-                "\n\n    SSID:             {}\n    Signal strength:  {}\n    Max bitrate:      {}\n    Frequency:        {}",
+                "\n\n    SSID:             {}\n    Channel:          {}\n    PHY RX:           {}\n    PHY TX:           {}\n    Signal strength:  {}\n    Max bitrate:      {}\n    Frequency:        {}",
                 l.ssid,
+                l.channel,
+                l.phy_rx,
+                l.phy_tx,
                 l.signal
                     .map(|s| format!("{s}%"))
                     .unwrap_or_else(|| i18n("Unknown")),
@@ -338,5 +369,47 @@ impl DevicePage for NetworkPage {
             l.speed_send,
             l.speed_recv,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wireless_link_is_independent_of_traffic_and_clears_on_disconnect() {
+        let config = Config::default();
+        let env = UpdateEnv::new(&config);
+        let mut readings = mc_magpie::synthetic_readings(0, 1);
+        let c = readings.network_connections.get_mut("wlan0").unwrap();
+        c.rx_rate_bytes_ps = 0.;
+        c.tx_rate_bytes_ps = 0.;
+        let w = c.wireless_connection.as_mut().unwrap();
+        w.rx_bitrate_kbps = Some(2_402_000);
+        w.tx_bitrate_kbps = Some(1_921_500);
+        let mut page = NetworkPage::new(c, &config);
+        page.update(&readings, &env);
+        assert!(page.labels.max_bitrate.is_none());
+        let info = page.win10_view(&config).info;
+        for (key, value) in [
+            ("Channel:", "36"),
+            ("PHY RX:", "2402.0 Mbps"),
+            ("PHY TX:", "1921.5 Mbps"),
+        ] {
+            assert!(info.contains(&(key.into(), value.into())));
+            assert!(page.data_summary().contains(value));
+        }
+
+        let c = readings.network_connections.get_mut("wlan0").unwrap();
+        c.wireless_connection.as_mut().unwrap().tx_bitrate_kbps = None;
+        page.update(&readings, &env);
+        assert_eq!(page.labels.phy_rx, "2402.0 Mbps");
+        assert_eq!(page.labels.phy_tx, "N/A");
+
+        readings.network_connections.get_mut("wlan0").unwrap().state =
+            ConnectionState::Disconnected as i32;
+        page.update(&readings, &env);
+        assert_eq!(page.labels.channel, "N/A");
+        assert_eq!(page.labels.phy_rx, "N/A");
     }
 }

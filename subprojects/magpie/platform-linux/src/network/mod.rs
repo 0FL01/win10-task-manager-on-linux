@@ -20,7 +20,7 @@
 
 use std::collections::HashMap;
 
-use magpie_platform::network::Connection;
+use magpie_platform::network::{Connection, ConnectionKind};
 
 use crate::async_runtime;
 use crate::network::network_wrapper::NetworkWrapper;
@@ -35,6 +35,7 @@ mod ip;
 mod kernel;
 mod network_manager;
 mod network_wrapper;
+mod nl80211;
 mod stats;
 mod util;
 mod wireless;
@@ -101,12 +102,34 @@ impl magpie_platform::network::NetworkCache for NetworkCache {
             } else {
                 None
             };
-            if let (Some(mut wrapper), Some(bus)) = (wrapper, bus) {
+            let mut connection = if let (Some(mut wrapper), Some(bus)) = (wrapper, bus) {
                 wrapper.refresh(rt, bus);
-                connections.insert(if_name.to_string(), wrapper.connection.clone());
+                let connection = wrapper.connection.clone();
                 self.connection_wrappers
-                    .insert(if_name.into_owned(), wrapper);
+                    .insert(if_name.to_string(), wrapper);
+                connection
+            } else {
+                // Keep Wi-Fi available on systems without NetworkManager. The
+                // sampler still checks the MAC and connected state on every read.
+                let root = std::path::Path::new("/sys/class/net").join(&*if_name);
+                if !root.join("phy80211").exists() {
+                    continue;
+                }
+                let Ok(mac) = std::fs::read_to_string(root.join("address")) else {
+                    continue;
+                };
+                Connection {
+                    id: if_name.to_string(),
+                    hw_address: mac.trim().to_owned(),
+                    kind: ConnectionKind::Wireless as i32,
+                    state: magpie_platform::network::ConnectionState::Unknown as i32,
+                    ..Default::default()
+                }
+            };
+            if connection.kind() == ConnectionKind::Wireless {
+                wireless::refresh_link(&mut connection);
             }
+            connections.insert(if_name.into_owned(), connection);
         }
         self.connections = connections;
     }
