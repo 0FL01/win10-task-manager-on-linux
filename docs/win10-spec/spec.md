@@ -8,10 +8,14 @@ Only labels/accounting change; measured geometry and colours remain unchanged.
 Sidebar identities (own design): every device uses the existing three lines for
 type, model/identity, current readings. CPU and RAM gain model lines, network combines
 send/receive on its final line, battery groups list their device models. Mixed RAM
-part numbers show Mixed modules; incomplete identity shows Unknown, never an arbitrary
-single stick. Full unelided identity/readings are available on hover. The existing
+part numbers show Mixed modules. When no part numbers are reported for a complete,
+uniform LPDDR inventory, use its technology and common manufacturer if known.
+Otherwise incomplete identity shows Unknown, never an arbitrary single stick. Full unelided identity/readings are available on hover. The existing
 two-line (60 px) / three-line (66 px) row sizing rule is preserved; CPU, RAM and
 battery groups now normally use three lines. Fonts and colours remain unchanged.
+For SMC-derived CPU/GPU temperatures the hover text identifies the hottest sensor
+by label, reading and hwmon channel. Partial GPU coverage is explained separately
+on hover, not appended to the temperature; other status indicators stay visible.
 
 Memory capacity (own design): the top-right model line contains the
 installed capacity, or OS-managed capacity when the installed total is unknown,
@@ -78,12 +82,22 @@ this document, never the screenshots.
   Eleven standard rows at rest, fewer in a small viewport, with the same bounded list height
   when filtered; a capped scrollable notice cannot cover the separated right-aligned Close button.
   Use the existing light/dark palette and the script-specific picker font families.
+- Performance metadata (own design): where a CPU has no nominal speed, show the
+  highest hardware policy maximum as Maximum speed instead of labelling it Base Speed.
+  Wireless shows the primary channel and current receive/transmit PHY rates (decimal
+  Mbps) separately from the traffic graph and the access point's advertised ceiling.
 - Memory places compact vertical slot outlines beside Speed/Slots used/Form factor/Type,
   or directly below that metadata column when horizontal room is limited, without moving graphs.
   Own geometry: 52 px cells, 10 px gap, 18 px section heading above the stats label line.
   Module outlines are 28 px wide; their height spans from In use through the bottom stat value
   (compression details remain in the separate Swap block). DIMM/SO-DIMM use eight/four schematic chips at this shared
-  display height, not physical scale. Labels use 12 px body text and occupy 38 px below each drawing,
+  display height, not physical scale. On-board chips use a centered square package up to
+  40 px wide, with five leads per edge and a pin-one mark (own design). Explicit DIMM
+  and CAMM packaging takes priority over LPDDR. A known SoC peak rate is labelled
+  as a maximum if firmware has no module speed. When Apple DCS reports an estimate,
+  show Current speed (≈, MT/s) before the static speed. Missing samples omit the
+  current row. The four-row limit remains; overflow is available in More details.
+  Labels use 12 px body text and occupy 38 px below each drawing,
   with name/volume cap tops at +7/+23 px. Drawings reserve 14 px of their previous height for the
   larger labels, preserving graph/statistics geometry and avoiding clipping. The area scrolls for large
   inventories. Short slot suffixes (A1, B2) are shown; hover retains full firmware names.
