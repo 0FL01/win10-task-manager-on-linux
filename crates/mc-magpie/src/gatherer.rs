@@ -67,6 +67,11 @@ pub struct Readings {
     /// hwmon temperature channels, independent of fans
     #[serde(default)]
     pub temperatures: Vec<TemperatureSensor>,
+    /// Indices into this snapshot's temperatures, only for hwmon-derived readings.
+    #[serde(default)]
+    pub cpu_temperature_sensor: Option<usize>,
+    #[serde(default)]
+    pub gpu_temperature_sensors: HashMap<String, usize>,
     pub batteries: Vec<Battery>,
 
     pub running_apps: HashMap<String, App>,
@@ -105,6 +110,8 @@ impl Readings {
             gpus: HashMap::new(),
             fans: vec![],
             temperatures: vec![],
+            cpu_temperature_sensor: None,
+            gpu_temperature_sensors: HashMap::new(),
             batteries: vec![],
 
             running_apps: HashMap::new(),
@@ -717,6 +724,7 @@ fn gather_from_magpie(ctx: ThreadCtx) {
                 readings.inventories_pending |= cooling.ready == Some(false);
                 readings.fans = cooling.fans;
                 readings.temperatures = cooling.temperatures;
+                apply_apple_temperatures(&mut readings);
             }
             // A failed request keeps the inventory, but its values are no longer current
             None => mark_cooling_unknown(&mut readings),
@@ -796,6 +804,60 @@ fn gather_from_magpie(ctx: ThreadCtx) {
             Instant::now,
         ) {
             break;
+        }
+    }
+}
+
+/// Apple Silicon exposes cluster and GPU sensors on the SMC, not on the
+/// cpufreq/DRM devices. Reuse this cycle's cooling sample, never the SoC
+/// aggregate or the previous cycle. Native device readings take priority.
+fn apply_apple_temperatures(readings: &mut Readings) {
+    let mut cpu = None;
+    let mut gpu = None;
+    readings.cpu_temperature_sensor = None;
+    readings.gpu_temperature_sensors.clear();
+    for (position, sensor) in readings.temperatures.iter().enumerate() {
+        if sensor.chip.as_ref().and_then(|chip| chip.name.as_deref()) != Some("macsmc_hwmon") {
+            continue;
+        }
+        let (Some(label), Some(value)) = (&sensor.label, sensor.input_millicelsius) else {
+            continue;
+        };
+        let Some((group, index)) = label.rsplit_once(' ') else {
+            continue;
+        };
+        if index.parse::<u32>().is_err() {
+            continue;
+        }
+        let hottest = match group {
+            "CPU E-cluster Temperature" | "CPU P-cluster Temperature" => &mut cpu,
+            "GPU Temperature" => &mut gpu,
+            _ => continue,
+        };
+        // Keep the first channel on ties, before rounding to whole degrees.
+        if hottest.is_none_or(|(previous, _)| value > previous) {
+            *hottest = Some((value, position));
+        }
+    }
+    let celsius = |value: i32| value as f32 / 1000.;
+    if let (None, Some((value, position))) = (readings.cpu.temperature_celsius, cpu) {
+        readings.cpu.temperature_celsius = Some(celsius(value));
+        readings.cpu_temperature_sensor = Some(position);
+    }
+    if let Some((value, position)) = gpu {
+        for device in readings.gpus.values_mut() {
+            let driver = device.telemetry.as_ref().and_then(|t| t.driver.as_ref());
+            if device.temperature_c.is_none()
+                && matches!(
+                    driver.and_then(|d| d.kernel_driver.as_deref()),
+                    Some("drm_aurora" | "aurora" | "asahi")
+                )
+            {
+                device.temperature_c = Some(celsius(value));
+                readings
+                    .gpu_temperature_sensors
+                    .insert(device.id.clone(), position);
+            }
         }
     }
 }
@@ -1342,6 +1404,50 @@ mod tests {
             }),
             count,
         )
+    }
+
+    #[test]
+    fn smc_temperatures_keep_cpu_gpu_and_other_devices_separate() {
+        let mut r = crate::synthetic_readings(0, 0);
+        r.cpu.temperature_celsius = None;
+        for gpu in r.gpus.values_mut() {
+            gpu.temperature_c = None;
+        }
+        let apple = "0000:03:00.0";
+        let gpu = r.gpus.get_mut(apple).unwrap();
+        let driver = gpu.telemetry.as_mut().unwrap().driver.as_mut().unwrap();
+        driver.kernel_driver = Some("drm_aurora".into());
+        let sensor = |label: &str, value| TemperatureSensor {
+            label: Some(label.into()),
+            chip: Some(crate::HwmonChip {
+                name: Some("macsmc_hwmon".into()),
+                ..Default::default()
+            }),
+            input_millicelsius: value,
+            ..Default::default()
+        };
+        r.temperatures = vec![
+            sensor("CPU E-cluster Temperature 1", Some(41500)),
+            sensor("CPU P-cluster Temperature 10", Some(40250)),
+            sensor("GPU Temperature 1", Some(32000)),
+            sensor("GPU Temperature 2", Some(33750)),
+            sensor("GPU Temperature 3", None),
+            sensor("Battery Hotspot", Some(55000)),
+        ];
+        apply_apple_temperatures(&mut r);
+        assert_eq!(r.cpu.temperature_celsius, Some(41.5));
+        assert_eq!(r.gpus[apple].temperature_c, Some(33.75));
+        assert_eq!(r.cpu_temperature_sensor, Some(0));
+        assert_eq!(r.gpu_temperature_sensors[apple], 3);
+        assert_eq!(r.gpu_temperature_sensors.len(), 1);
+        assert_eq!(r.gpus["0000:01:00.0"].temperature_c, None);
+        r.cpu.temperature_celsius = Some(30.);
+        r.gpus.get_mut(apple).unwrap().temperature_c = Some(40.);
+        apply_apple_temperatures(&mut r);
+        assert_eq!(r.cpu.temperature_celsius, Some(30.));
+        assert_eq!(r.gpus[apple].temperature_c, Some(40.));
+        assert_eq!(r.cpu_temperature_sensor, None);
+        assert!(r.gpu_temperature_sensors.is_empty());
     }
 
     fn reading(total: f32) -> Readings {

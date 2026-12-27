@@ -507,6 +507,11 @@ impl DevicePage for CpuPage {
         }
         self.summary.info1.clone_from(&self.cpu_name);
         self.summary.info2 = info1;
+        self.summary.tooltip = cpu
+            .temperature_celsius
+            .and(readings.cpu_temperature_sensor)
+            .and_then(|index| readings.temperatures.get(index))
+            .and_then(super::temperature::source_tooltip);
 
         true
     }

@@ -32,6 +32,22 @@ pub fn celsius(millicelsius: Option<i32>) -> Option<f32> {
     millicelsius.map(|m| m as f32 / 1000.)
 }
 
+/// Describe the exact channel selected by the gatherer, not a sensor with
+/// a coincidentally similar rounded temperature.
+pub(super) fn source_tooltip(sensor: &TemperatureSensor) -> Option<String> {
+    let chip = sensor.chip.as_ref()?;
+    let value = celsius(sensor.input_millicelsius)?;
+    Some(format!(
+        "{}: {} · {}\n{} · hwmon{}/temp{}_input",
+        i18n("Hottest sensor"),
+        label(sensor),
+        temperature_label(Some(value)),
+        chip.name.as_deref()?,
+        chip.hwmon_index,
+        sensor.temp_index,
+    ))
+}
+
 /// A driver limit worth showing.
 pub fn limit(millicelsius: Option<i32>) -> Option<f32> {
     celsius(millicelsius).filter(|c| PLAUSIBLE_LIMIT.contains(c))

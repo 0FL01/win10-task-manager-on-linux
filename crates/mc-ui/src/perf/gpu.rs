@@ -501,7 +501,17 @@ impl DevicePage for GpuPage {
                 .info2
                 .push_str(&format!(" ({temperature:.0} °C)"));
         }
-        if state != TelemetryState::Available {
+        self.summary.tooltip = temperature
+            .and(readings.gpu_temperature_sensors.get(&gpu.id))
+            .and_then(|&index| readings.temperatures.get(index))
+            .and_then(super::temperature::source_tooltip);
+        if state == TelemetryState::Partial {
+            let reason = mc_core::gpu::state_reason(state);
+            self.summary.tooltip = Some(match self.summary.tooltip.take() {
+                Some(source) => format!("{source}\n\n{reason}"),
+                None => reason,
+            });
+        } else if state != TelemetryState::Available {
             self.summary
                 .info2
                 .push_str(&format!(" · {}", state_name(state)));
@@ -952,6 +962,41 @@ mod tests {
     fn feed(page: &mut GpuPage, config: &Config, readings: &Readings, snapshot: &GpuSnapshot) {
         page.update_gpu(snapshot);
         assert!(page.update(readings, &UpdateEnv::new(config)));
+    }
+
+    #[test]
+    fn partial_gpu_sidebar_keeps_the_sensor_and_coverage_in_hover_only() {
+        let (mut page, config, mut readings, mut snapshot) = setup();
+        let id = "test-adapter";
+        snapshot.devices.get_mut(id).unwrap().usage.state = TelemetryState::Partial;
+        readings.gpus.get_mut(id).unwrap().temperature_c = Some(41.25);
+        readings.gpu_temperature_sensors.insert(id.into(), 0);
+        readings.temperatures.push(mc_magpie::TemperatureSensor {
+            chip: Some(mc_magpie::HwmonChip {
+                hwmon_index: 6,
+                name: Some("macsmc_hwmon".into()),
+                ..Default::default()
+            }),
+            temp_index: 24,
+            label: Some("GPU Temperature 2".into()),
+            input_millicelsius: Some(41250),
+            ..Default::default()
+        });
+        feed(&mut page, &config, &readings, &snapshot);
+        assert_eq!(page.summary.info2, "37% (41 °C)");
+        let tip = page.summary.tooltip.as_deref().unwrap();
+        assert!(tip.contains("GPU Temperature 2"));
+        assert!(tip.contains("hwmon6/temp24_input"));
+        assert!(tip.contains(&mc_core::gpu::state_reason(TelemetryState::Partial)));
+        feed(&mut page, &config, &readings, &snapshot);
+        assert!(
+            !page
+                .summary
+                .tooltip
+                .as_deref()
+                .unwrap_or_default()
+                .contains("temp24")
+        );
     }
 
     #[test]
