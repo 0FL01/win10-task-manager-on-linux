@@ -231,8 +231,20 @@ fn collection_epoch() -> u64 {
         ^ serial
 }
 
-fn union_drm_devices(inventory: &mut HashMap<String, GpuDevice>) {
-    for drm in drm::enumerate() {
+fn union_drm_devices(
+    inventory: &mut HashMap<String, GpuDevice>,
+    devices: impl IntoIterator<Item = DrmDevice>,
+) {
+    for drm in devices {
+        // Apple Silicon exposes the display controller separately from the GPU.
+        // A missing render node alone does not rule out a GPU.
+        if drm.bus == drm::Bus::Platform
+            && drm.driver == "apple-drm"
+            && drm.sysname == "display-subsystem"
+            && drm.render_node.is_none()
+        {
+            continue;
+        }
         inventory
             .entry(drm.sysname.clone())
             .or_insert_with(|| GpuDevice {
@@ -799,7 +811,7 @@ impl magpie_platform::gpus::GpuCache for GpuCache {
             .cloned()
             .map(|device| (device.id.clone(), device))
             .collect::<HashMap<_, _>>();
-        union_drm_devices(&mut inventory);
+        union_drm_devices(&mut inventory, drm::enumerate());
         union_nvidia_pci_devices(&mut inventory, Path::new("/sys/bus/pci/devices"));
         let mut metadata = inventory
             .values()
@@ -925,7 +937,7 @@ impl magpie_platform::gpus::GpuCache for GpuCache {
             .cloned()
             .map(|device| (device.id.clone(), device))
             .collect::<HashMap<_, _>>();
-        union_drm_devices(&mut inventory);
+        union_drm_devices(&mut inventory, drm::enumerate());
         union_nvidia_pci_devices(&mut inventory, Path::new("/sys/bus/pci/devices"));
         self.gpus.retain(|id, _| inventory.contains_key(id));
         self.metadata.retain(|id, _| inventory.contains_key(id));
@@ -1666,6 +1678,27 @@ mod tests {
         ] {
             assert_eq!(native_telemetry_state(&missing, state), state);
         }
+    }
+
+    #[test]
+    fn drm_inventory_skips_only_the_apple_display_controller() {
+        let gpu = drm_device("582600000.gpu", Bus::Platform, "aurora", 0);
+        let mut display = drm_device("display-subsystem", Bus::Platform, "apple-drm", 1);
+        display.render_node = None;
+        display.render_dev = None;
+        let mut card_only = drm_device("1002000000.v3d", Bus::Platform, "v3d", 2);
+        card_only.render_node = None;
+        card_only.render_dev = None;
+
+        let mut inventory = HashMap::new();
+        union_drm_devices(&mut inventory, [gpu, display, card_only]);
+        assert!(inventory.contains_key("582600000.gpu"));
+        assert!(inventory.contains_key("1002000000.v3d"));
+        assert!(!inventory.contains_key("display-subsystem"));
+
+        let with_render = drm_device("display-subsystem", Bus::Platform, "apple-drm", 1);
+        union_drm_devices(&mut inventory, [with_render]);
+        assert!(inventory.contains_key("display-subsystem"));
     }
 
     #[test]
