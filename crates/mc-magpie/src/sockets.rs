@@ -599,6 +599,12 @@ impl SocketTraffic {
 mod tests {
     use super::*;
     use std::io::{Read, Write};
+    use std::sync::Mutex;
+
+    // Live fixtures are attributed to the whole test process (one PID), not
+    // just the sockets each test owns. Prevent parallel fixture traffic from
+    // contaminating another test's byte deltas in libtest's default mode.
+    static LIVE_SOCKET_TEST_LOCK: Mutex<()> = Mutex::new(());
 
     fn reply(inode: u32, uid: u32, acked: u64, received: u64) -> Vec<u8> {
         let mut info = vec![0u8; 140];
@@ -908,6 +914,9 @@ mod tests {
     /// once, for the client side (the accepting side is excluded).
     #[test]
     fn measures_own_loopback_traffic() {
+        let _fixture_guard = LIVE_SOCKET_TEST_LOCK
+            .lock()
+            .expect("live socket fixture lock poisoned");
         let pid = std::process::id();
         let mut processes = HashMap::new();
         processes.insert(
@@ -943,6 +952,9 @@ mod tests {
 
     #[test]
     fn retries_tcp_owner_after_process_inventory_arrives() {
+        let _fixture_guard = LIVE_SOCKET_TEST_LOCK
+            .lock()
+            .expect("live socket fixture lock poisoned");
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let mut client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (mut server, _) = listener.accept().unwrap();
@@ -983,6 +995,10 @@ mod tests {
         use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
         use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
         use std::os::unix::fs::MetadataExt;
+
+        let _fixture_guard = LIVE_SOCKET_TEST_LOCK
+            .lock()
+            .expect("live socket fixture lock poisoned");
 
         let ordinary =
             std::env::var_os("TM_REQUIRE_SOCK_DIAG_NONLOOPBACK").is_some_and(|v| v == "1");
