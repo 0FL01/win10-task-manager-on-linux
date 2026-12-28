@@ -32,7 +32,7 @@ case $distro in
         pacman -Syu --noconfirm
         pacman -S --needed --noconfirm \
             base-devel binutils cmake curl dbus desktop-file-utils gettext git hicolor-icon-theme \
-            gnupg libdrm libglvnd libx11 libxcb libxcursor libxi libxkbcommon libxkbcommon-x11 licenses mesa \
+            gnupg libdrm libglvnd libx11 libxcb libxcursor libxi libxrandr libxkbcommon libxkbcommon-x11 licenses mesa \
             patch pkgconf python python-pip shadow systemd-libs \
             vulkan-icd-loader wayland
         ;;

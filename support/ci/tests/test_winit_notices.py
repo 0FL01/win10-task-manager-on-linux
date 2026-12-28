@@ -76,3 +76,17 @@ class WinitNoticesTests(unittest.TestCase):
         self.assertIn('Requires:       libXrandr\n', rpm)
         nix = (ROOT / 'packaging/nix/package.nix').read_text()
         self.assertIn('libxrandr', nix.split('guiRunpath =', 1)[1].split(';', 1)[0])
+
+    def test_arch_builder_installs_randr_before_makepkg_dependency_check(self):
+        # makepkg runs as a non-root user without --syncdeps: each explicit
+        # runtime dependency must be present in the toolchain before packaging.
+        setup = (ROOT / 'support/ci/setup-native.sh').read_text()
+        arch_setup = setup.split('    arch)\n', 1)[1].split('        ;;', 1)[0]
+        install = arch_setup.split('pacman -S --needed --noconfirm', 1)[1]
+        self.assertIn('libxrandr', install.split())
+        dockerfile = (ROOT / 'support/ci/Dockerfile').read_text()
+        self.assertIn('COPY support/ci/setup-native.sh /usr/local/bin/setup-native', dockerfile)
+        self.assertIn('/usr/local/bin/setup-native "${NATIVE_DISTRO}"', dockerfile)
+        workflow = (ROOT / '.github/workflows/native-release.yml').read_text()
+        self.assertIn('--file support/ci/Dockerfile .', workflow)
+        self.assertIn('--build-arg "NATIVE_DISTRO=$DISTRO"', workflow)
