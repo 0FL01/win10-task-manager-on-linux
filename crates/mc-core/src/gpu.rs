@@ -369,7 +369,7 @@ impl GpuSnapshot {
             snapshot.usage.state = TelemetryState::Partial;
         }
         for &pid in readings.running_processes.keys() {
-            snapshot.processes.insert(pid, snapshot.aggregate([pid]));
+            snapshot.processes.insert(pid, snapshot.aggregate_pid(pid));
         }
         snapshot
     }
@@ -377,7 +377,23 @@ impl GpuSnapshot {
     pub fn aggregate(&self, pids: impl IntoIterator<Item = u32>) -> GpuStats {
         let pids: HashSet<_> = pids.into_iter().collect();
         let clients = self.clients_for_pids(&pids);
-        self.aggregate_clients(pids, clients)
+        self.aggregate_clients(pids.iter().copied(), clients)
+    }
+
+    /// The common per-process path has one known PID. Its client indices are
+    /// already unique and ordered: from_readings appends each client once per
+    /// owner, after deduplicating owner identities. Keep that exact order but
+    /// avoid building a one-element set and sorting another index vector.
+    fn aggregate_pid(&self, pid: u32) -> GpuStats {
+        self.aggregate_clients(std::iter::once(pid), self.clients_for_pid(pid))
+    }
+
+    fn clients_for_pid(&self, pid: u32) -> Vec<&Client> {
+        let Some(indices) = self.clients_by_pid.get(&pid) else {
+            return Vec::new();
+        };
+        debug_assert!(indices.windows(2).all(|pair| pair[0] < pair[1]));
+        indices.iter().map(|&index| &self.clients[index]).collect()
     }
 
     fn clients_for_pids(&self, pids: &HashSet<u32>) -> Vec<&Client> {
@@ -396,7 +412,11 @@ impl GpuSnapshot {
             .collect()
     }
 
-    fn aggregate_clients(&self, pids: HashSet<u32>, clients: Vec<&Client>) -> GpuStats {
+    fn aggregate_clients(
+        &self,
+        pids: impl ExactSizeIterator<Item = u32> + Clone,
+        clients: Vec<&Client>,
+    ) -> GpuStats {
         let mut loads: BTreeMap<(usize, String), (f32, Option<GpuEngine>, bool)> = BTreeMap::new();
         let mut incomplete = false;
         for client in &clients {
@@ -439,14 +459,14 @@ impl GpuSnapshot {
                 incomplete = true;
             }
         }
-        let mut idle = !pids.is_empty() && !self.devices.is_empty();
+        let mut idle = pids.len() != 0 && !self.devices.is_empty();
         let mut missing = TelemetryState::Unknown;
         let mut memory_incomplete = false;
         for device in self.devices.values() {
-            for pid in &pids {
+            for pid in pids.clone() {
                 let state = self
                     .observations
-                    .get(&(device.index, *pid))
+                    .get(&(device.index, pid))
                     .copied()
                     .unwrap_or(if usable(device.usage.state) {
                         TelemetryState::Unknown
@@ -735,21 +755,34 @@ mod tests {
         };
         assert_eq!(membership(&indexed), membership(&full_scan));
         // Keep PID iteration order equal, including missing-state precedence.
-        let actual = snapshot.aggregate_clients(pids.clone(), indexed);
-        let expected = snapshot.aggregate_clients(pids, full_scan);
+        let actual = snapshot.aggregate_clients(pids.iter().copied(), indexed);
+        let expected = snapshot.aggregate_clients(pids.iter().copied(), full_scan);
         assert_stats_eq(&actual, &expected);
     }
 
     fn checked_snapshot(readings: &Readings, indices: &mut GpuIndices) -> GpuSnapshot {
         let snapshot = GpuSnapshot::from_readings(readings, indices, 1000);
         for &pid in readings.running_processes.keys() {
-            let clients = snapshot
+            let clients: Vec<_> = snapshot
                 .clients
                 .iter()
                 .filter(|client| client.owners.contains(&pid))
                 .collect();
-            let expected = snapshot.aggregate_clients(HashSet::from([pid]), clients);
+            // The singleton index must preserve the independent full scan's
+            // exact client membership and order, including shared clients.
+            let indexed = snapshot.clients_for_pid(pid);
+            assert_eq!(indexed.len(), clients.len());
+            assert!(
+                indexed
+                    .iter()
+                    .zip(&clients)
+                    .all(|(a, b)| std::ptr::eq(*a, *b))
+            );
+            let pids = HashSet::from([pid]);
+            let expected = snapshot.aggregate_clients(pids.iter().copied(), clients);
             assert_stats_eq(&snapshot.processes[&pid], &expected);
+            assert_stats_eq(&snapshot.aggregate_pid(pid), &expected);
+            assert_stats_eq(&snapshot.aggregate([pid]), &expected);
             assert_stats_eq(&snapshot.aggregate([pid, pid]), &expected);
             assert_full_scan_parity(&snapshot, [pid, pid]);
         }
@@ -757,6 +790,10 @@ mod tests {
         assert_full_scan_parity(&snapshot, [10, 20, 10]);
         assert_full_scan_parity(&snapshot, [20, 10, 20]);
         assert_full_scan_parity(&snapshot, [u32::MAX]);
+        assert_stats_eq(
+            &snapshot.aggregate_pid(u32::MAX),
+            &snapshot.aggregate([u32::MAX]),
+        );
         let mut pids: Vec<_> = readings.running_processes.keys().copied().collect();
         pids.extend([10, 20, 10, u32::MAX]);
         assert_full_scan_parity(&snapshot, pids);
@@ -1090,6 +1127,35 @@ mod tests {
                 assert_eq!(group.memory_state, TelemetryState::Partial);
             }
             assert!(group.memory_is_resident);
+        }
+    }
+
+    #[test]
+    fn singleton_aggregation_preserves_unknown_idle_and_no_device_states() {
+        let mut r = mc_magpie::synthetic_readings(0, 128);
+        let mut indices = GpuIndices::default();
+        for gpu in r.gpus.values_mut() {
+            let telemetry = gpu.telemetry.as_mut().unwrap();
+            telemetry.clients.clear();
+        }
+        let idle = checked_snapshot(&r, &mut indices);
+        for (&pid, stats) in &idle.processes {
+            assert_eq!(stats.usage.percent, Some(0.), "observed idle PID {pid}");
+            assert_eq!(stats.memory, Some(0));
+            assert_eq!(stats.usage.state, TelemetryState::Available);
+        }
+        assert_eq!(idle.aggregate_pid(u32::MAX).usage.percent, None);
+        // Keep real process identities but no GPUs: activate the singleton
+        // path for every process, rather than testing an empty process map.
+        r.gpus.clear();
+        let unsupported = checked_snapshot(&r, &mut indices);
+        assert_eq!(unsupported.processes.len(), 128);
+        for stats in unsupported.processes.values() {
+            assert_eq!(stats.usage.percent, None);
+            assert_eq!(stats.usage.state, TelemetryState::Unsupported);
+            assert_eq!(stats.memory, None);
+            assert_eq!(stats.memory_state, TelemetryState::Unsupported);
+            assert!(!stats.memory_is_resident);
         }
     }
 
