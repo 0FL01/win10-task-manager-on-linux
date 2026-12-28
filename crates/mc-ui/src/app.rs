@@ -1994,6 +1994,45 @@ mod tests {
         assert!(!app.reduced);
     }
 
+    #[test]
+    fn native_occlusion_without_minimization_reduces_and_restores_activity() {
+        let ctx = Context::default();
+        let mut app = readings_app(&ctx, false);
+        let mut input = egui::RawInput::default();
+        let viewport = input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+        viewport.focused = Some(false);
+        viewport.minimized = Some(false);
+        viewport.occluded = Some(false);
+        let paint = |app: &mut App, input: &egui::RawInput| {
+            ctx.run_ui(input.clone(), |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            })
+            .textures_delta
+            .clear();
+        };
+        paint(&mut app, &input);
+        assert!(!app.reduced, "unfocused still visible");
+        input
+            .viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .occluded = Some(true);
+        // Explicit occlusion must reduce on the first logic-only wake,
+        // without waiting for the Wayland missed-frame fallback.
+        let _ = ctx.run_logic(&input, |ctx| app.logic(ctx));
+        assert!(app.reduced);
+        paint(&mut app, &input);
+        assert!(app.reduced, "incidental hidden UI pass cannot resume");
+        input
+            .viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .occluded = Some(false);
+        paint(&mut app, &input);
+        assert!(!app.reduced, "a real visible paint restores activity");
+    }
+
     fn pending_readings(step: usize) -> Readings {
         let mut readings = mc_magpie::synthetic_readings(step, 1);
         readings.inventories_pending = true;

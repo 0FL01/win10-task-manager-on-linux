@@ -28,6 +28,15 @@ The local changes are limited to:
   notifications do not trigger extra topology queries. X11 event subtype
   uses the Xlib RRNotify header only after matching the extension event type.
 
+- X11's VisibilityNotify covers viewable windows, not the transition to
+  unviewable on unmap. Forward a real own-window UnmapNotify as
+  WindowEvent::Occluded(true), preserving the app-requested visibility and
+  EWMH minimization states. Clear the separate map latch on a real visibility
+  event, not MapNotify (an ancestor may remain unmapped). One redraw request
+  wakes app logic; no recurring queries. Scope: explicit own-window unmap,
+  confirmed on Openbox workspace switches/minimize; ancestor-only hiding or
+  WM-specific offscreen placement is not inferred from desktop numbers.
+
 The root [patch.crates-io] makes every winit user share this single pinned
 crate, including eframe and egui-winit. No dependency/kernel/compositor
 upgrade. Remove this patch when equivalent upstream functionality is
