@@ -499,6 +499,18 @@ fn native_telemetry_state(gpu: &Gpu, fallback: TelemetryState) -> TelemetryState
     }
 }
 
+fn uses_nvml(vendor_id: u32, kernel_driver: Option<&str>) -> bool {
+    vendor_id == 0x10de || kernel_driver == Some("nvidia")
+}
+
+fn native_identities_required(
+    has_fdinfo_sample: bool,
+    vendor_id: u32,
+    kernel_driver: Option<&str>,
+) -> bool {
+    !has_fdinfo_sample || uses_nvml(vendor_id, kernel_driver)
+}
+
 fn native_clients(
     gpu: &mut Gpu,
     telemetry: &mut GpuTelemetry,
@@ -994,7 +1006,21 @@ impl magpie_platform::gpus::GpuCache for GpuCache {
         let mut fd_samples =
             self.fdinfo
                 .collect(Path::new("/proc"), &fd_devices, self.started.elapsed());
-        let native_identities = fdinfo::process_identities(Path::new("/proc"));
+        // Fdinfo already validates process identity before and after each scan.
+        // Only native/NVML paths consume the separate pre-query PID snapshot.
+        // Re-evaluate the freshly reconciled inventory on every refresh so
+        // hotplug (including NVIDIA without DRM) cannot bypass PID-reuse checks.
+        let native_identities = if inventory.keys().any(|id| {
+            native_identities_required(
+                fd_samples.contains_key(id),
+                self.gpus[id].vendor_id,
+                self.metadata[id].kernel_driver.as_deref(),
+            )
+        }) {
+            fdinfo::process_identities(Path::new("/proc"))
+        } else {
+            HashMap::new()
+        };
         drop(fdinfo_profile);
         // A machine with no GPU/driver at startup may acquire one later. Retry
         // the optional library on the existing collection path, without workers.
@@ -1247,7 +1273,7 @@ impl magpie_platform::gpus::GpuCache for GpuCache {
             } else {
                 TelemetryState::DriverUnavailable
             };
-            if gpu.vendor_id == 0x10de || driver.kernel_driver.as_deref() == Some("nvidia") {
+            if uses_nvml(gpu.vendor_id, driver.kernel_driver.as_deref()) {
                 // NVTOP's UMA fallback uses host MemTotal, and its v2 ABI version
                 // is incorrect in this pin. Only real NVML framebuffer data is
                 // accepted; a missing symbol or unsupported UMA stays absent.
@@ -1677,6 +1703,38 @@ mod tests {
             TelemetryState::PermissionDenied,
         ] {
             assert_eq!(native_telemetry_state(&missing, state), state);
+        }
+    }
+
+    #[test]
+    fn native_identity_snapshot_only_required_for_a_native_consumer() {
+        // AMD/Intel/virtual DRM paths own their before/after PID identities.
+        let fdinfo_only = [
+            (true, 0x1002, Some("amdgpu")),
+            (true, 0x8086, Some("i915")),
+            (true, 0x1234, Some("bochs-drm")),
+        ];
+        let needs_snapshot = |devices: &[(bool, u32, Option<&str>)]| {
+            devices.iter().copied().any(|(covered, vendor, driver)| {
+                native_identities_required(covered, vendor, driver)
+            })
+        };
+        assert!(!needs_snapshot(&[]));
+        assert!(!needs_snapshot(&fdinfo_only));
+
+        // Uncovered (including NVIDIA without DRM), NVIDIA vendor even with
+        // nouveau, and kernel-driver fallback all require pre-query identity.
+        for hotplugged in [
+            (false, 0x1002, None),
+            (false, 0x10de, None),
+            (true, 0x10de, Some("nouveau")),
+            (true, 0, Some("nvidia")),
+        ] {
+            let mut mixed = fdinfo_only.to_vec();
+            mixed.push(hotplugged);
+            assert!(needs_snapshot(&mixed));
+            mixed.pop();
+            assert!(!needs_snapshot(&mixed));
         }
     }
 
