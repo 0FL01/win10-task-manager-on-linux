@@ -62,6 +62,44 @@ pub fn maximum() -> Option<u64> {
         .max()
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum ProcSpeed {
+    Mhz(u64),
+    BogoMips(u64),
+}
+
+fn parse_proc_cpuinfo(cpuinfo: &str) -> Option<ProcSpeed> {
+    let mut mhz = 0u64;
+    let mut bogomips = 0u64;
+    for (key, value) in cpuinfo.lines().filter_map(|line| line.split_once(':')) {
+        let key = key.trim();
+        let target = if matches!(key, "cpu MHz" | "CPU MHz" | "clock") {
+            &mut mhz
+        } else if key.eq_ignore_ascii_case("bogomips") {
+            &mut bogomips
+        } else {
+            continue;
+        };
+        let value = value.trim().trim_end_matches("MHz").trim();
+        let Ok(value) = value.parse::<f64>() else {
+            continue;
+        };
+        if value.is_finite() && value > 0. {
+            *target = (*target).max(value as u64);
+        }
+    }
+
+    // Always prefer a genuine frequency to a delay-loop calibration value,
+    // regardless of the relative magnitudes.
+    if mhz > 0 {
+        Some(ProcSpeed::Mhz(mhz))
+    } else if bogomips > 0 {
+        Some(ProcSpeed::BogoMips(bogomips))
+    } else {
+        None
+    }
+}
+
 // Adapted from `sysinfo` crate, linux/cpu.rs:415
 pub fn current() -> u64 {
     #[inline(always)]
@@ -105,7 +143,7 @@ pub fn current() -> u64 {
     }
 
     #[inline(always)]
-    fn read_proc_cpuinfo() -> Option<u64> {
+    fn read_proc_cpuinfo() -> Option<ProcSpeed> {
         let cpuinfo = match std::fs::read_to_string("/proc/cpuinfo") {
             Ok(s) => s,
             Err(e) => {
@@ -114,51 +152,11 @@ pub fn current() -> u64 {
             }
         };
 
-        let mut result = 0;
-        for line in cpuinfo.split('\n').filter(|line| {
-            line.starts_with("cpu MHz\t")
-                || line.starts_with("CPU MHz\t")
-                || line.starts_with("clock\t")
-        }) {
-            let freq = line
-                .split(':')
-                .next_back()
-                .and_then(|val| val.replace("MHz", "").trim().parse::<f64>().ok())
-                .map(|speed| speed as u64)
-                .unwrap_or_default();
-            result = result.max(freq);
+        let speed = parse_proc_cpuinfo(&cpuinfo);
+        if speed.is_none() {
+            log::debug!("No CPU frequency or BogoMIPS information found in /proc/cpuinfo");
         }
-
-        if result > 0 {
-            return Some(result);
-        }
-
-        // Last resort fallback: Use raw BogoMIPS value when real frequency data is unavailable.
-        // This commonly occurs in VMs where the hypervisor doesn't expose CPU frequency scaling,
-        // containers, cloud instances, or embedded systems across all architectures.
-        // BogoMIPS is a delay loop calibration value, not a true frequency measurement.
-        let mut bogomips_result = 0.0_f64;
-        for line in cpuinfo
-            .split('\n')
-            .filter(|line| line.starts_with("BogoMIPS\t"))
-        {
-            if let Some(val) = line.split(':').next_back() {
-                if let Ok(bogo) = val.trim().parse::<f64>() {
-                    bogomips_result = bogomips_result.max(bogo);
-                }
-            }
-        }
-
-        if bogomips_result > 0.0 {
-            log::debug!(
-                "Using BogoMIPS value as frequency fallback: {:.2}",
-                bogomips_result
-            );
-            return Some(bogomips_result as u64);
-        }
-
-        log::debug!("No CPU frequency or BogoMIPS information found in /proc/cpuinfo");
-        None
+        speed
     }
 
     if let Some(freq) = read_sys_cpufreq() {
@@ -166,15 +164,21 @@ pub fn current() -> u64 {
         return freq;
     }
 
-    if let Some(freq) = read_proc_cpuinfo() {
-        // Check if we used BogoMIPS by seeing if the value is suspiciously low
-        // Real CPU frequencies are typically > 100 MHz, BogoMIPS values are typically < 100
-        USING_BOGOMIPS.store(freq < 100, Ordering::Relaxed);
-        return freq;
+    match read_proc_cpuinfo() {
+        Some(ProcSpeed::Mhz(freq)) => {
+            USING_BOGOMIPS.store(false, Ordering::Relaxed);
+            freq
+        }
+        Some(ProcSpeed::BogoMips(calibration)) => {
+            log::debug!("Using BogoMIPS value as frequency fallback: {calibration}");
+            USING_BOGOMIPS.store(true, Ordering::Relaxed);
+            calibration
+        }
+        None => {
+            USING_BOGOMIPS.store(false, Ordering::Relaxed);
+            0
+        }
     }
-
-    USING_BOGOMIPS.store(false, Ordering::Relaxed);
-    0
 }
 
 pub fn driver() -> Option<String> {
@@ -207,8 +211,43 @@ pub fn power_preference() -> Option<String> {
     ) {
         Ok(content) => Some(content.trim().to_string()),
         Err(e) => {
-            log::debug!("Could not read power preference from `/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference`: {e}");
+            log::debug!(
+                "Could not read power preference from `/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference`: {e}"
+            );
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_proc_cpuinfo, ProcSpeed};
+
+    #[test]
+    fn proc_cpuinfo_retains_the_actual_source_and_prefers_real_frequency() {
+        assert_eq!(
+            parse_proc_cpuinfo("BogoMIPS\t: 24.00"),
+            Some(ProcSpeed::BogoMips(24))
+        );
+        assert_eq!(
+            parse_proc_cpuinfo("bogomips\t: 5000.00"),
+            Some(ProcSpeed::BogoMips(5000))
+        );
+        assert_eq!(
+            parse_proc_cpuinfo("BogoMIPS\t: 5000.00\ncpu MHz\t: 80.50"),
+            Some(ProcSpeed::Mhz(80))
+        );
+        assert_eq!(
+            parse_proc_cpuinfo("CPU MHz : 1800\nclock : 3200.5MHz\nbogomips : 7600.0"),
+            Some(ProcSpeed::Mhz(3200))
+        );
+        assert_eq!(
+            parse_proc_cpuinfo("cpu MHz : 0\nBogoMIPS : 48\nBogoMIPS : 24"),
+            Some(ProcSpeed::BogoMips(48))
+        );
+        assert_eq!(
+            parse_proc_cpuinfo("cpu MHz : NaN\nclock : inf\nbogomips : -1"),
+            None
+        );
     }
 }

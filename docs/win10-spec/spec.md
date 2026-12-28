@@ -83,7 +83,10 @@ this document, never the screenshots.
   when filtered; a capped scrollable notice cannot cover the separated right-aligned Close button.
   Use the existing light/dark palette and the script-specific picker font families.
 - Performance metadata (own design): where a CPU has no nominal speed, show the
-  highest hardware policy maximum as Maximum speed instead of labelling it Base Speed.
+  highest hardware policy maximum as Maximum frequency instead of labelling it Base Speed.
+  The nominal/maximum frequency remains a frequency even when current-frequency data
+  is unavailable and the collector reports BogoMIPS. The clock graph uses only the
+  current source's unit; source changes discard only the old clock history.
   Wireless shows the primary channel and current receive/transmit PHY rates (decimal
   Mbps) separately from the traffic graph and the access point's advertised ceiling.
 - Memory places compact vertical slot outlines beside Speed/Slots used/Form factor/Type,
@@ -94,7 +97,7 @@ this document, never the screenshots.
   display height, not physical scale. On-board chips use a centered square package up to
   40 px wide, with five leads per edge and a pin-one mark (own design). Explicit DIMM
   and CAMM packaging takes priority over LPDDR. A known SoC peak rate is labelled
-  as a maximum if firmware has no module speed. When Apple DCS reports an estimate,
+  as Peak transfer rate if firmware has no module speed. When Apple DCS reports an estimate,
   show Current speed (≈, MT/s) before the static speed. Missing samples omit the
   current row. The four-row limit remains; overflow is available in More details.
   Labels use 12 px body text and occupy 38 px below each drawing,
