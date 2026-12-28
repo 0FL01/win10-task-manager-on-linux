@@ -90,3 +90,44 @@ class WinitNoticesTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/native-release.yml').read_text()
         self.assertIn('--file support/ci/Dockerfile .', workflow)
         self.assertIn('--build-arg "NATIVE_DISTRO=$DISTRO"', workflow)
+
+    def test_appimage_randr_resolves_extraction_root_and_runtime_soname(self):
+        script = (ROOT / 'support/ci/verify-appimage.sh').read_text()
+        extraction = script[script.index('extracted=$(realpath'):script.index('test -x "$extracted/AppRun"')]
+        library = script[script.index('bundled_library() {'):script.index('readelf -d "$xrandr"')]
+        for mode, expected in (
+            ('squashfs', True), ('dwarfs', True), ('outside-root', False),
+            ('dangling-soname', False), ('outside-soname', False), ('missing-soname', False),
+        ):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                temporary = root / 'extract'
+                temporary.mkdir()
+                compatibility = temporary / 'squashfs-root'
+                extracted = (compatibility if mode == 'squashfs' else
+                             root / 'outside' if mode == 'outside-root' else temporary / 'AppDir')
+                libraries = extracted / 'lib'
+                libraries.mkdir(parents=True)
+                if mode != 'squashfs':
+                    compatibility.symlink_to(extracted, target_is_directory=True)
+                # A fixture file is sufficient for the real path check; the
+                # subsequent production readelf/loader checks require actual ELF.
+                actual = libraries / 'libXrandr.so.2.2.0'
+                actual.write_bytes(b'fixture')
+                soname = libraries / 'libXrandr.so.2'
+                if mode == 'outside-soname':
+                    outside = root / 'outside-randr.so.2'
+                    outside.write_bytes(b'fixture')
+                    soname.symlink_to(outside)
+                elif mode == 'dangling-soname':
+                    soname.symlink_to('absent.so.2')
+                elif mode != 'missing-soname':
+                    soname.symlink_to(actual.name)
+                result = subprocess.run(
+                    ['bash', '-c', 'set -euo pipefail\ntmp=$1\n' + extraction + library +
+                     'printf "%s\\n" "$xrandr"\n', 'verify-randr-path', str(temporary)],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode == 0, expected, result.stderr)
+                if expected:
+                    self.assertEqual(result.stdout.strip(), str(actual.resolve()))

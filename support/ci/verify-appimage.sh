@@ -43,7 +43,14 @@ done
     cd "$tmp"
     "$appimage" --appimage-extract >/dev/null
 )
-extracted=$tmp/squashfs-root
+# Dwarfs uruntime extracts into AppDir and creates squashfs-root as a
+# compatibility symlink; traditional SquashFS creates a directory directly.
+# Canonicalize only the extraction root, and reject paths outside our temp dir.
+extracted=$(realpath -e "$tmp/squashfs-root")
+case "$extracted" in
+    "$(realpath -e "$tmp")"/*) ;;
+    *) printf 'AppImage extraction escaped its temporary directory\n' >&2; exit 1 ;;
+esac
 test -x "$extracted/AppRun"
 test -e "$extracted/.DirIcon"
 
@@ -58,11 +65,37 @@ grep -Fq 'Icon=io.github.taskmanager.TaskManager' "${desktops[0]}"
 
 test -x "$extracted/shared/bin/taskmanager"
 test -x "$extracted/shared/bin/missioncenter-magpie"
-# Check the actual bundle. The host may have RandR and mask a missing dlopen library.
-xrandr=$(find "$extracted" -name 'libXrandr.so.2*' -type f -print -quit)
-test -n "$xrandr"
+# Check the actual dlopen SONAME in sharun's library path, not an arbitrary
+# matching filename elsewhere in the tree or a symlink to a host library.
+bundled_library() {
+    local library
+    library=$(realpath -e "$extracted/lib/$1") || return 1
+    case "$library" in
+        "$extracted"/lib/*) ;;
+        *) printf 'Bundled library resolves outside AppImage/lib: %s\n' "$1" >&2; return 1 ;;
+    esac
+    test -f "$library" && test -s "$library" || return 1
+    printf '%s\n' "$library"
+}
+xrandr=$(bundled_library libXrandr.so.2)
 readelf -d "$xrandr" | grep -F '(SONAME)' | grep -F '[libXrandr.so.2]' >/dev/null
 readelf --dyn-syms -W "$xrandr" | grep -E 'GLOBAL +DEFAULT +[0-9]+ +XRRQueryExtension(@|$)' >/dev/null
+# Check the transitive ELF closure using the bundled loader and library path.
+# No host cache or host library may make a broken RandR bundle appear valid.
+loader=$(bundled_library ld-linux-x86-64.so.2)
+closure=$("$loader" --inhibit-cache --library-path "$extracted/lib" --list "$xrandr")
+while IFS= read -r line; do
+    case "$line" in
+        *' => '*)
+            dependency=${line#* => }
+            dependency=${dependency% (*}
+            case "$(realpath -e "$dependency")" in
+                "$extracted"/lib/*) ;;
+                *) printf 'RandR dependency outside AppImage/lib: %s\n' "$dependency" >&2; exit 1 ;;
+            esac
+            ;;
+    esac
+done <<< "$closure"
 test -s "$extracted/share/licenses/libxrandr/COPYING"
 test -s "$extracted/share/missioncenter/hw.db"
 test -s "$extracted/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xml"
