@@ -58,7 +58,7 @@ jobs:
             fontconfig fonts-noto-core fonts-noto-cjk \
             libdrm-dev libegl-dev libgbm-dev libgl-dev libudev-dev libvulkan-dev libwayland-dev libx11-dev \
             libxcb1-dev libxcursor-dev libxi-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            lld mesa-vulkan-drivers patchelf pkg-config python3-venv
+            iproute2 lld mesa-vulkan-drivers patchelf pkg-config python3-venv util-linux
       - name: Install Rust toolchain
         run: |
           rustup toolchain install 1.96.1 --profile minimal --component clippy --component rustfmt
@@ -79,6 +79,8 @@ jobs:
         env:
           RUST_TEST_THREADS: '1'
         run: cargo test --locked --workspace -- --test-threads=1
+      - name: Strict TCP diagnostics dual-family parity
+        run: bash support/ci/verify-sockdiag.sh
       - name: Installed language-picker glyph coverage
         run: >-
           cargo test --locked -p mc-ui --lib
