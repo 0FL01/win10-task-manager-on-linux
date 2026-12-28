@@ -221,11 +221,10 @@ impl eframe::App for Shell {
         let output = WindowOutput::Available;
         self.app.logic_on_output(ctx, output);
         self.submit_always_on_top();
-        // Checked on frames caused by new readings (every refresh interval); deliberately
-        // no timer of its own so benchmarks do not add frames.
-        if self.quit_at.is_some_and(|at| Instant::now() >= at) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        }
+        // A hidden window or a stalled telemetry source may not deliver a
+        // sample at the benchmark deadline. Use egui's deadline wake-up only
+        // for an active benchmark; ordinary runs do not acquire a polling timer.
+        handle_benchmark_deadline(ctx, self.quit_at, Instant::now());
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -241,6 +240,17 @@ impl eframe::App for Shell {
     #[cfg(not(feature = "glow"))]
     fn on_exit(&mut self) {
         self.write_stats();
+    }
+}
+
+fn handle_benchmark_deadline(ctx: &egui::Context, quit_at: Option<Instant>, now: Instant) {
+    if let Some(at) = quit_at {
+        let remaining = at.saturating_duration_since(now);
+        if remaining.is_zero() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else {
+            ctx.request_repaint_after(remaining);
+        }
     }
 }
 
@@ -528,6 +538,24 @@ fn main() -> eframe::Result {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn benchmark_deadline_closes_from_a_logic_only_pass() {
+        let ctx = egui::Context::default();
+        let input = egui::RawInput::default();
+        let now = Instant::now();
+        let deadline = now + Duration::from_secs(5);
+        let run = |quit_at, now| {
+            let output = ctx.run_logic(&input, |ctx| handle_benchmark_deadline(ctx, quit_at, now));
+            output
+                .viewport_commands
+                .get(&egui::ViewportId::ROOT)
+                .is_some_and(|commands| commands.contains(&egui::ViewportCommand::Close))
+        };
+        assert!(!run(None, now));
+        assert!(!run(Some(deadline), now));
+        assert!(run(Some(deadline), deadline));
+    }
 
     #[test]
     fn args_default_to_normal_launch() {

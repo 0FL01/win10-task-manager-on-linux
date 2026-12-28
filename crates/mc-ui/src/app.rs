@@ -719,7 +719,7 @@ impl App {
         // Wayland does not report minimization. When the compositor stops
         // delivering frames, eframe runs logic without a following UI pass.
         // A visible but unfocused window still paints and keeps live graphs.
-        if self.awaiting_ui || ctx.input(|i| i.viewport().visible() == Some(false)) {
+        if self.awaiting_ui || Self::explicitly_hidden(ctx) {
             self.set_reduced(true);
         }
         self.awaiting_ui = true;
@@ -735,6 +735,13 @@ impl App {
         if self.quit {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+    }
+
+    fn explicitly_hidden(ctx: &Context) -> bool {
+        ctx.input(|i| {
+            let viewport = i.viewport();
+            viewport.visible() == Some(false) || viewport.minimized == Some(true)
+        })
     }
 
     fn set_reduced(&mut self, reduced: bool) {
@@ -1501,7 +1508,9 @@ impl App {
     /// Draws the whole window.
     pub fn ui(&mut self, ui: &mut Ui) {
         self.awaiting_ui = false;
-        self.set_reduced(false);
+        // Eframe can paint a minimized window (e.g. to process its viewport
+        // commands). Such a pass does not mean the user can see it again.
+        self.set_reduced(Self::explicitly_hidden(ui.ctx()));
         let _profile = Span::new(Phase::Ui);
         let started = Instant::now();
         let ctx = ui.ctx().clone();
@@ -1811,7 +1820,7 @@ mod tests {
     }
 
     #[test]
-    fn logic_only_wayland_frames_suspend_and_paint_resumes_sampling() {
+    fn logic_only_wayland_frames_reduce_app_scans_and_paint_restores_them() {
         let ctx = Context::default();
         let mut app = readings_app(&ctx, false);
         let mut input = egui::RawInput::default();
@@ -1836,6 +1845,37 @@ mod tests {
         }
         assert!(app.reduced);
         paint(&mut app);
+        assert!(!app.reduced);
+    }
+
+    #[test]
+    fn full_passes_while_minimized_do_not_reenable_app_scans() {
+        let ctx = Context::default();
+        let mut app = readings_app(&ctx, false);
+        let mut input = egui::RawInput::default();
+        let viewport = input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+        viewport.focused = Some(false);
+        viewport.minimized = Some(true);
+        for _ in 0..2 {
+            ctx.run_ui(input.clone(), |ui| {
+                app.logic(ui.ctx());
+                app.ui(ui);
+            })
+            .textures_delta
+            .clear();
+            assert!(app.reduced);
+        }
+        input
+            .viewports
+            .get_mut(&egui::ViewportId::ROOT)
+            .unwrap()
+            .minimized = Some(false);
+        ctx.run_ui(input, |ui| {
+            app.logic(ui.ctx());
+            app.ui(ui);
+        })
+        .textures_delta
+        .clear();
         assert!(!app.reduced);
     }
 
@@ -2003,6 +2043,40 @@ mod tests {
         }
         assert!(covered.into_iter().all(|page| page));
         result
+    }
+
+    #[test]
+    fn hidden_reduced_readings_match_continuous_performance_history() {
+        let control_ctx = Context::default();
+        let hidden_ctx = Context::default();
+        let mut control = readings_app(&control_ctx, false);
+        let mut hidden = readings_app(&hidden_ctx, false);
+
+        for step in 0..4 {
+            let readings = mc_magpie::synthetic_readings(step, 4);
+            control.ingest_readings(Some(readings.clone()), false);
+            let mut readings = readings;
+            if (1..=2).contains(&step) {
+                hidden.set_reduced(true);
+                readings.includes_app_data = false;
+                readings.running_apps.clear();
+                readings.running_processes.clear();
+                readings.process_users.clear();
+                readings.user_services.clear();
+                readings.system_services.clear();
+            } else {
+                hidden.set_reduced(false);
+            }
+            hidden.ingest_readings(Some(readings), false);
+        }
+
+        assert_eq!(control.stats.readings_applied, 4);
+        assert_eq!(hidden.stats.readings_applied, 4);
+        assert_eq!(control.grid_offset, hidden.grid_offset);
+        assert_eq!(
+            all_visible_graph_history(&mut hidden),
+            all_visible_graph_history(&mut control)
+        );
     }
 
     #[test]

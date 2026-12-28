@@ -119,7 +119,6 @@ pub(crate) struct Control {
     pub active: AtomicU64,
     pub epoch: AtomicU64,
     pub sampling: AtomicBool,
-    pub reduced: AtomicBool,
 }
 
 impl Control {
@@ -130,7 +129,6 @@ impl Control {
             active: AtomicU64::new(0),
             epoch: AtomicU64::new(0),
             sampling: AtomicBool::new(false),
-            reduced: AtomicBool::new(false),
         }
     }
     pub fn check(&self, id: u64, deadline: Instant) -> Result<(), String> {

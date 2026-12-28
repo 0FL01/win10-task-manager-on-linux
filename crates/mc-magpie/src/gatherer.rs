@@ -326,7 +326,8 @@ pub struct MagpieClient {
 impl Drop for MagpieClient {
     fn drop(&mut self) {
         self.running.store(false, atomic::Ordering::Release);
-        // Wake a hidden gatherer. A full queue is already a wake-up.
+        // Wake a sleeping gatherer without waiting for the next sample.
+        // A full queue is already a wake-up.
         let _ = self.requests.try_send(Request::RefreshNow);
 
         if let Some(thread) = self.thread.take() {
@@ -426,15 +427,12 @@ impl MagpieClient {
         self.speed.store(speed.max(1), atomic::Ordering::Release);
     }
 
-    /// Suspend periodic live samples until the window paints again.
+    /// Omit process, application and service scans while hidden, but continue
+    /// sampling hardware and network counters at the configured cadence: the
+    /// performance graphs represent elapsed time, not just visible frames.
     pub fn set_reduced_activity(&self, reduced: bool) {
-        let was_reduced = self
-            .reduced_activity
-            .swap(reduced, atomic::Ordering::AcqRel);
-        self.hardware.set_reduced(reduced);
-        if was_reduced && !reduced {
-            let _ = self.requests.try_send(Request::RefreshNow);
-        }
+        self.reduced_activity
+            .store(reduced, atomic::Ordering::Release);
     }
 
     /// Queues a request without blocking. Returns `false` if it had to be dropped.
@@ -570,19 +568,14 @@ impl ThreadCtx {
             }
 
             let current = now();
-            // Hidden windows still handle commands and About retries, but a
-            // metrics deadline alone must not trigger another host scan.
-            let timeout = if self.reduced_activity.load(atomic::Ordering::Acquire) {
-                about.deadline().map_or(Duration::from_secs(60), |next| {
-                    next.saturating_duration_since(current)
-                })
-            } else {
-                if current >= deadline {
-                    return true;
-                }
-                let wake_at = about.deadline().map_or(deadline, |next| next.min(deadline));
-                wake_at.saturating_duration_since(current).min(SLICE)
-            };
+            // Never stop advancing graph history just because the window
+            // is hidden. Reduced activity changes the work in a sample, not
+            // its timing or the counter baselines.
+            if current >= deadline {
+                return true;
+            }
+            let wake_at = about.deadline().map_or(deadline, |next| next.min(deadline));
+            let timeout = wake_at.saturating_duration_since(current).min(SLICE);
             match self.requests.recv_timeout(timeout) {
                 Ok(Request::RefreshNow) => return true,
                 Ok(Request::AboutSystem) => about.request(now()),
@@ -1154,27 +1147,30 @@ mod about_delivery_tests {
     }
 
     #[test]
-    fn hidden_live_wait_ignores_expired_metrics_but_handles_actions_and_restore() {
+    fn hidden_live_wait_handles_actions_then_preserves_metrics_deadline() {
         let (ctx, requests, _events) = context();
         ctx.reduced_activity.store(true, atomic::Ordering::Release);
         requests
             .try_send(Request::SmartData("probe".into()))
             .unwrap();
+        // Queue a sentinel to make the failing implementation return rather
+        // than wait indefinitely after ignoring the metrics deadline.
         requests.try_send(Request::RefreshNow).unwrap();
-        let mut handled = false;
+        let handled = Cell::new(false);
         let start = Instant::now();
+        let deadline = start + Duration::from_millis(100);
         assert!(ctx.serve_magpie_until(
-            start,
+            deadline,
             &mut AboutDelivery::default(),
             || panic!("no About request"),
             |request| {
                 assert_eq!(request, Request::SmartData("probe".into()));
-                handled = true;
+                handled.set(true);
             },
-            || start,
+            || if handled.get() { deadline } else { start },
         ));
-        assert!(handled);
-        assert!(ctx.requests.try_recv().is_err());
+        assert!(handled.get());
+        assert_eq!(ctx.requests.try_recv().unwrap(), Request::RefreshNow);
     }
 
     #[test]
@@ -1524,14 +1520,29 @@ mod tests {
     }
 
     #[test]
-    fn reduced_activity_strips_app_data() {
+    fn reduced_activity_keeps_performance_samples_and_resumes_app_data() {
         let (waker, _) = counting_waker();
-        let client = MagpieClient::from_fixtures(vec![reading(10.)], HashMap::new(), waker);
+        let client =
+            MagpieClient::from_fixtures(vec![reading(10.), reading(20.)], HashMap::new(), waker);
         client.set_update_speed(1);
         client.set_reduced_activity(true);
 
-        let r = wait_for(|| client.take_readings().filter(|r| !r.includes_app_data));
-        assert!(r.running_processes.is_empty());
+        let first = wait_for(|| client.take_readings().filter(|r| !r.includes_app_data));
+        let second = wait_for(|| {
+            client.take_readings().filter(|r| {
+                !r.includes_app_data && r.cpu.total_usage_percent != first.cpu.total_usage_percent
+            })
+        });
+        assert!(first.running_processes.is_empty());
+        assert!(second.running_processes.is_empty());
+        assert_eq!(
+            first.cpu.total_usage_percent + second.cpu.total_usage_percent,
+            30.
+        );
+
+        client.set_reduced_activity(false);
+        let resumed = wait_for(|| client.take_readings().filter(|r| r.includes_app_data));
+        assert!(resumed.running_processes.contains_key(&1));
     }
 
     #[test]

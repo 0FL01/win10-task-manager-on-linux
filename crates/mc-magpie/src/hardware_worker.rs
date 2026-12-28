@@ -114,10 +114,6 @@ impl Handle {
             thread.thread().unpark();
         }
     }
-    pub fn set_reduced(&self, reduced: bool) {
-        self.control.reduced.store(reduced, Ordering::Release);
-        self.wake();
-    }
     pub fn submit(&self, id: u64, operation: HardwareOperation) -> bool {
         if id == 0
             || !self.control.running.load(Ordering::Acquire)
@@ -559,9 +555,7 @@ impl Worker {
                     Err(TrySendError::Disconnected(_)) => break,
                 }
             }
-            let sampling = self.status.sampling
-                && self.control.sampling.load(Ordering::Acquire)
-                && !self.control.reduced.load(Ordering::Acquire);
+            let sampling = self.status.sampling && self.control.sampling.load(Ordering::Acquire);
             if sampling && Instant::now() >= self.next_sample {
                 self.sample();
                 waker();
@@ -570,8 +564,8 @@ impl Worker {
                         speed.load(Ordering::Relaxed).max(1) as f64 * INTERVAL_STEP,
                     );
             }
-            // Poll only work that actually needs it. Requests, visibility
-            // changes and shutdown unpark us even if they race this wait.
+            // Poll only work that actually needs it. Requests, cancellation
+            // and shutdown unpark us even if they race this wait.
             if self.pending.is_some() || self.notification.is_some() || !self.access.reap() {
                 std::thread::park_timeout(TICK);
             } else if sampling {
