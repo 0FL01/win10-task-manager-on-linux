@@ -305,12 +305,13 @@ pub(super) fn starttime_from_stat(text: &str) -> Option<u64> {
     text[end + 1..].split_whitespace().nth(19)?.parse().ok()
 }
 
-fn identity(root: &Path, pid: u32) -> std::io::Result<Option<u64>> {
-    let text =
-        std::fs::read_to_string(root.join(pid.to_string()).join("stat")).inspect_err(|error| {
+fn identity(root: &Path, pid: u32, text_buffer: &mut Vec<u8>) -> io::Result<Option<u64>> {
+    let text = std::fs::File::open(root.join(pid.to_string()).join("stat"))
+        .and_then(|mut file| read_text(&mut file, text_buffer))
+        .inspect_err(|error| {
             magpie_platform::profile::proc_io_error(error);
         })?;
-    let identity = starttime_from_stat(&text);
+    let identity = starttime_from_stat(text);
     if identity.is_none() {
         magpie_platform::profile::proc_error(magpie_platform::profile::ProcError::Invalid);
     }
@@ -318,6 +319,7 @@ fn identity(root: &Path, pid: u32) -> std::io::Result<Option<u64>> {
 }
 
 pub(super) fn process_identities(root: &Path) -> HashMap<u32, u64> {
+    let mut buffer = Vec::new();
     std::fs::read_dir(root)
         .inspect_err(|_| {
             magpie_platform::profile::proc_error(magpie_platform::profile::ProcError::Root);
@@ -327,7 +329,7 @@ pub(super) fn process_identities(root: &Path) -> HashMap<u32, u64> {
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let pid = entry.file_name().to_string_lossy().parse().ok()?;
-            Some((pid, identity(root, pid).ok().flatten()?))
+            Some((pid, identity(root, pid, &mut buffer).ok().flatten()?))
         })
         .collect()
 }
@@ -549,7 +551,7 @@ impl Collector {
             let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
                 continue;
             };
-            let start = match identity(proc_root, pid) {
+            let start = match identity(proc_root, pid, &mut text_buffer) {
                 Ok(Some(start)) => start,
                 Ok(None) => continue,
                 Err(error) => {
@@ -648,7 +650,7 @@ impl Collector {
                 }
             }
             // Processes can exit or PIDs can be recycled during the scan.
-            if identity(proc_root, pid).ok().flatten() != Some(start) {
+            if identity(proc_root, pid, &mut text_buffer).ok().flatten() != Some(start) {
                 for group in groups.values_mut() {
                     group.owners.remove(&(pid, start));
                 }
@@ -1196,6 +1198,28 @@ mod tests {
             sum_regions(&BTreeMap::from([("system0".into(), 8192)]), false),
             Some(8192)
         );
+    }
+
+    #[test]
+    fn identity_buffer_never_reuses_previous_pid_on_failed_stat_read() {
+        let root = Fixture::new();
+        root.process(11, 900, &[]);
+        let mut buffer = Vec::new();
+        assert_eq!(identity(&root.0, 11, &mut buffer).unwrap(), Some(900));
+        std::fs::write(root.0.join("11/stat"), b"\xff").unwrap();
+        assert_eq!(
+            identity(&root.0, 11, &mut buffer).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        std::fs::write(root.0.join("11/stat"), "").unwrap();
+        assert_eq!(identity(&root.0, 11, &mut buffer).unwrap(), None);
+        std::fs::remove_file(root.0.join("11/stat")).unwrap();
+        assert_eq!(
+            identity(&root.0, 11, &mut buffer).unwrap_err().kind(),
+            io::ErrorKind::NotFound
+        );
+        root.process(11, 901, &[]);
+        assert_eq!(identity(&root.0, 11, &mut buffer).unwrap(), Some(901));
     }
 
     #[test]
