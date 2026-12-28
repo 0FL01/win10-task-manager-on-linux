@@ -1513,7 +1513,9 @@ fn window_size_survives_restart() {
         let mut h = app_harness(path.clone());
         wait_ready(&mut h);
         h.set_size(egui::vec2(1200., 800.));
-        h.run_steps(3);
+        // 30 × 1/60s advances the synthetic clock past the 350ms settling
+        // interval, just as a completed native resize would.
+        h.run_steps(30);
         // A size below the minimum (e.g. while minimized) is not stored
         h.set_size(egui::vec2(100., 50.));
         h.run_steps(3);

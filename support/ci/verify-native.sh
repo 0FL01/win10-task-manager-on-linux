@@ -86,7 +86,7 @@ test -f "${translations[0]}"
 test -d /usr/share/licenses/taskmanager || test -d /usr/share/doc/taskmanager
 
 # Check the app's dlopen dependencies before installing extra smoke-test libraries.
-for soname in libX11.so.6 libXcursor.so.1 libX11-xcb.so.1 libXi.so.6 libxcb.so.1 \
+for soname in libX11.so.6 libXcursor.so.1 libX11-xcb.so.1 libXi.so.6 libxcb.so.1 libXrandr.so.2 \
     libxkbcommon.so.0 libxkbcommon-x11.so.0 libwayland-client.so.0 libwayland-egl.so.1 \
     libGL.so.1 libEGL.so.1 libvulkan.so.1; do
     # With pipefail, grep -q may stop early and turn ldconfig's SIGPIPE into a false miss.
@@ -116,6 +116,7 @@ esac
 # The verifier's distro gettext compiles a fresh source reference; never
 # use another package's catalogs as the oracle. All LINGUAS are required.
 python3 "$root_dir/support/ci/verify-locales.py" /usr/share/locale
+bash "$root_dir/support/ci/verify-winit-notices.sh" /usr/share/licenses/taskmanager
 
 python3 /workspace/support/bundle-gpu-libs.py \
     --verify --dest /usr/lib/taskmanager/gpu --binary /usr/bin/missioncenter-magpie

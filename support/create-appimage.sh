@@ -14,7 +14,7 @@ SHARUN_REV=${SHARUN_REV:-"28139f2e61103d1336ac7db60c44f65adcc55a5b"}
 SHARUN="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/$SHARUN_REV/useful-tools/quick-sharun.sh"
 EXTRA_PACKAGES="https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/$SHARUN_REV/useful-tools/get-debloated-pkgs.sh"
 
-pacman -Syu --noconfirm base-devel zsync wget python patchelf libxkbcommon wayland libglvnd vulkan-icd-loader mesa
+pacman -Syu --noconfirm base-devel zsync wget python patchelf libxkbcommon libxrandr wayland libglvnd vulkan-icd-loader mesa
 
 wget "$SHARUN" -O ./quick-sharun
 chmod +x ./quick-sharun
@@ -42,7 +42,10 @@ python3 "$SRC_PATH/support/bundle-gpu-libs.py" --verify --dest "$GPU_LIBS" \
     --binary /usr/bin/missioncenter-magpie
 # Explicit library arguments include the dlopened AMD ABI and its full closure.
 # Passing the directory also carries license notices and the source manifest.
-./quick-sharun /usr/bin/taskmanager /usr/bin/missioncenter-magpie "$GPU_LIBS"/*.so.* "$GPU_LIBS"
+# Winit dynamically loads libXrandr to register RandR events. It will not
+# appear in ldd, and the stage is not installed through the package manager.
+test -s /usr/lib/libXrandr.so.2
+./quick-sharun /usr/bin/taskmanager /usr/bin/missioncenter-magpie /usr/lib/libXrandr.so.2 "$GPU_LIBS"/*.so.* "$GPU_LIBS"
 # sharun relocates the real binaries into shared/bin (shared/lib -> ../lib).
 # Reapply private RUNPATHs and verify build IDs, ABI and notices after relocation.
 python3 "$SRC_PATH/support/bundle-gpu-libs.py" --relocate-manifest "$GPU_LIBS/manifest.json" \
@@ -64,6 +67,14 @@ for mo in /usr/share/locale/*/LC_MESSAGES/taskmanager.mo; do
     rel=${mo#/usr/share/locale/}
     install -Dm644 "$mo" "$APPDIR/share/locale/$rel"
 done
+# Ship the license and modification provenance of the statically linked Winit fork.
+for notice in Winit-Apache-2.0.txt Winit-BACKPORT.md Winit-W3C-NOTICE.txt; do
+    install -Dm644 "/usr/share/licenses/taskmanager/$notice" \
+        "$APPDIR/share/licenses/taskmanager/$notice"
+done
+# libXrandr is now explicitly bundled, so retain its distribution notice too.
+install -Dm644 /usr/share/licenses/libxrandr/COPYING \
+    "$APPDIR/share/licenses/libxrandr/COPYING"
 # Use sharun's runtime directory rather than the build-time paths patched into
 # the binaries. This works for both mounted and extracted AppImages.
 printf '%s\n' 'MC_LOCALEDIR=${SHARUN_DIR}/share/locale' \

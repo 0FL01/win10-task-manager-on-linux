@@ -37,9 +37,15 @@ location=Path(output('flatpak','--user','info','--show-location',app))
 # silently accept a missing catalog as a locale-filtered installation.
 run(sys.executable, str(Path(__file__).with_name("verify-locales.py")),
     str(location/'files/share/locale'))
+run('bash', str(Path(__file__).with_name('verify-winit-notices.sh')),
+    str(location/'files/share/licenses/taskmanager'))
 daemon=str(location/'files/bin/missioncenter-magpie')
 assert Path(daemon).is_file()
 args=['flatpak','run','--no-documents-portal','--no-a11y-bus']
+# Test runtime visibility inside the installed application, not the host/SDK.
+run(*args, '--command=sh', app, '-ec',
+    'for library in /usr/lib/libXrandr.so.2 /usr/lib64/libXrandr.so.2 /usr/lib/*/libXrandr.so.2; do '
+    '[ -r "$library" ] && exit 0; done; exit 1')
 run(*args,'--command=flatpak-spawn',app,'--host','--watch-bus',daemon,'--test')
 denied=sp.run([*args,'--no-talk-name=org.freedesktop.Flatpak','--command=flatpak-spawn',app,'--host','--watch-bus',daemon,'--test'],env=env,text=True,capture_output=True)
 assert denied.returncode != 0, 'bridge should not work with permission removed'

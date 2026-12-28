@@ -45,20 +45,14 @@ use crate::win10::performance::PerformanceView;
 use crate::win10::processes::ProcessesPage;
 use crate::win10::services::ServicesView;
 use crate::win10::{chrome, menu, metrics};
+use crate::window_geometry::Geometry;
+pub use crate::window_geometry::WindowOutput;
 use crate::{AlwaysOnTopError, AlwaysOnTopMode, AlwaysOnTopRequest, AlwaysOnTopResult};
 
 pub enum DataSource {
     Magpie,
     Synthetic(usize),
     Fixture(Vec<Readings>, HashMap<String, Icon>),
-}
-
-/// Native shell's observation for this pass; backends without output tracking use `Available`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum WindowOutput {
-    Available,
-    Unavailable,
-    Reconnected,
 }
 
 pub struct AppOptions {
@@ -148,8 +142,15 @@ pub struct App {
     focus_table_filter: bool,
     dialogs: Dialogs,
 
-    full_size: Option<egui::Vec2>,
-    restore_on_output_return: bool,
+    geometry: Geometry,
+    geometry_monitor: Option<egui::Vec2>,
+    native_non_normal: Option<bool>,
+    native_state_pending: bool,
+    native_user_resizing: bool,
+    native_resize_active: bool,
+    native_resize_disarmed: bool,
+    last_normal_geometry: Option<egui::Vec2>,
+    maximize_intent: Option<(bool, f64)>,
 
     grid_offset: u32,
     stashed: Option<Readings>,
@@ -284,8 +285,15 @@ impl App {
             table_filter: None,
             focus_table_filter: false,
             dialogs: Dialogs::default(),
-            full_size: None,
-            restore_on_output_return: false,
+            geometry: Geometry::default(),
+            geometry_monitor: None,
+            native_non_normal: None,
+            native_state_pending: false,
+            native_user_resizing: false,
+            native_resize_active: false,
+            native_resize_disarmed: false,
+            last_normal_geometry: None,
+            maximize_intent: None,
             grid_offset: 0,
             stashed: None,
             have_readings: false,
@@ -689,11 +697,60 @@ impl App {
 
     /// Runs per-frame logic without native output tracking (e.g. offscreen).
     pub fn logic(&mut self, ctx: &Context) {
-        self.logic_on_output(ctx, WindowOutput::Available);
+        self.logic_on_output(ctx, WindowOutput::Unknown);
     }
 
     /// Non-visual per-frame work; runs even when the window is hidden.
     pub fn logic_on_output(&mut self, ctx: &Context, output: WindowOutput) {
+        self.logic_on_output_with_monitor(
+            ctx,
+            output,
+            ctx.input(|i| i.viewport().monitor_size),
+            None,
+            false,
+            false,
+        );
+    }
+
+    /// The native adapter can provide a fresh matched output bound even if
+    /// Winit's current monitor handle still refers to the previous mode.
+    pub fn logic_on_output_with_monitor(
+        &mut self,
+        ctx: &Context,
+        output: WindowOutput,
+        monitor: Option<egui::Vec2>,
+        native_non_normal: Option<bool>,
+        native_state_pending: bool,
+        native_user_resizing: bool,
+    ) {
+        self.geometry_monitor = monitor;
+        self.native_non_normal = native_non_normal;
+        self.native_state_pending = native_state_pending;
+        // A still-active compositor Resizing flag can straddle a real output
+        // interruption. Its next configure may be an imposed display clamp,
+        // not part of the old user gesture. Wait for a confirmed non-resizing
+        // observation on an attached output before accepting another gesture.
+        // A mere move within the connected topology does not disarm it.
+        if matches!(
+            output,
+            WindowOutput::Reconnected | WindowOutput::Unavailable | WindowOutput::Unknown
+        ) {
+            self.native_resize_disarmed = true;
+            self.native_resize_active = false;
+        }
+        if !native_state_pending
+            && native_non_normal.is_some()
+            && !native_user_resizing
+            && matches!(
+                output,
+                WindowOutput::Available | WindowOutput::Moved | WindowOutput::Reconnected
+            )
+        {
+            self.native_resize_disarmed = false;
+        }
+        self.native_user_resizing = native_user_resizing && !self.native_resize_disarmed;
+        let now = ctx.input(|i| i.time);
+        self.geometry.output(output, now);
         ctx.set_theme(match self.config.theme {
             mc_core::config::Theme::Light => egui::ThemePreference::Light,
             mc_core::config::Theme::Dark => egui::ThemePreference::Dark,
@@ -721,10 +778,9 @@ impl App {
         // A visible but unfocused window still paints and keeps live graphs.
         if self.awaiting_ui || Self::explicitly_hidden(ctx) {
             self.set_reduced(true);
+            self.geometry.hide(now);
         }
         self.awaiting_ui = true;
-
-        self.update_window_geometry(ctx, output);
 
         if self.apps.expanded_version != self.saved_expanded_version {
             self.saved_expanded_version = self.apps.expanded_version;
@@ -752,56 +808,118 @@ impl App {
         }
     }
 
-    fn update_window_geometry(&mut self, ctx: &Context, output: WindowOutput) {
-        if output == WindowOutput::Unavailable {
+    fn preferred_window_size(&self) -> egui::Vec2 {
+        egui::vec2(
+            (self.config.window_width as f32).max(metrics::MIN_WINDOW_SIZE[0]),
+            (self.config.window_height as f32).max(metrics::MIN_WINDOW_SIZE[1]),
+        )
+    }
+
+    fn set_preferred_window_size(&mut self, size: egui::Vec2) {
+        self.config.window_width = size.x.round() as i32;
+        self.config.window_height = size.y.round() as i32;
+        self.persist_config();
+    }
+
+    /// Geometry is sampled only after a real UI pass. Logic-only frames have
+    /// fresh viewport metadata but can retain a previous content rectangle.
+    fn update_window_geometry(&mut self, ctx: &Context) {
+        // An asynchronous native mode query (X11 _NET_WM_STATE) is not
+        // evidence of entering/leaving a mode. Await its bounded response.
+        if ctx.current_pass_index() != 0 || self.native_state_pending {
             return;
         }
-        self.restore_on_output_return |= output == WindowOutput::Reconnected;
-        // Wayland doesn't report window positions (`inner_rect`); use the visible content size.
-        let (hidden, maximized, fullscreen, monitor, size) = ctx.input(|i| {
+        let (now, maximized, fullscreen, size) = ctx.input(|i| {
             let v = i.viewport();
             (
-                v.visible() == Some(false),
+                i.time,
                 v.maximized,
                 v.fullscreen == Some(true),
-                v.monitor_size,
-                i.content_rect().size().round(),
+                i.content_rect().size(),
             )
         });
-        if hidden || ctx.current_pass_index() != 0 {
-            // Hidden logic has no fresh content rect. Extra layout passes share the old input
-            // until the backend has processed a resize requested by the first pass.
-            return;
-        }
-        if self.restore_on_output_return && !monitor.is_some_and(|m| m.x > 0. && m.y > 0.) {
-            // The new output can be announced before its current mode is known.
-            return;
-        }
-        let restore = std::mem::take(&mut self.restore_on_output_return);
-        if let Some(max) = maximized {
-            self.config.is_maximized = max;
-        }
-        if maximized == Some(true)
-            || fullscreen
-            || self.config.window_fewer_details
-            || self.perf.summary_mode
-        {
-            return;
-        }
-        if restore {
-            let saved = egui::vec2(
-                self.config.window_width as f32,
-                self.config.window_height as f32,
-            );
-            if size != saved && monitor.is_some_and(|m| saved.x <= m.x && saved.y <= m.y) {
-                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(saved));
-                return;
+        let hidden = Self::explicitly_hidden(ctx);
+        let alternate_mode =
+            fullscreen || self.config.window_fewer_details || self.perf.summary_mode;
+        let mode = alternate_mode || self.native_non_normal == Some(true);
+        let save_max = !hidden && !mode && self.geometry.can_save_maximized();
+        let preferred = self.preferred_window_size();
+        let normal = !hidden && !mode && maximized != Some(true);
+        if normal && size.x.is_finite() && size.y.is_finite() && size.x > 0. && size.y > 0. {
+            let previous = self.last_normal_geometry.unwrap_or(preferred);
+            let current = size.round();
+            if self.native_user_resizing && (!self.native_resize_active || previous != current) {
+                self.geometry.native_user_resize(previous, now);
             }
+            self.native_resize_active = self.native_user_resizing;
+            self.last_normal_geometry = Some(current);
+        } else {
+            self.native_resize_active = false;
         }
-        let min = metrics::MIN_WINDOW_SIZE;
-        if size.x >= min[0] && size.y >= min[1] {
-            self.config.window_width = size.x as i32;
-            self.config.window_height = size.y as i32;
+        let change = self.geometry.sample(
+            now,
+            preferred,
+            size,
+            self.geometry_monitor,
+            hidden,
+            mode || maximized == Some(true),
+        );
+        let confirmed_mode = if let Some((target, until)) = self.maximize_intent {
+            if !hidden && !mode && maximized == Some(target) {
+                self.maximize_intent = None;
+                Some(target)
+            } else {
+                if now >= until {
+                    self.maximize_intent = None;
+                }
+                None
+            }
+        } else if save_max || (!hidden && !mode && self.geometry.can_save_maximized()) {
+            maximized
+        } else {
+            None
+        };
+        if let Some(maximized) = confirmed_mode
+            && self.config.is_maximized != maximized
+        {
+            self.config.is_maximized = maximized;
+            self.persist_config();
+        }
+        if let Some(size) = change.save {
+            self.set_preferred_window_size(size);
+        }
+        if let Some(size) = change.request {
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+        }
+        if let Some(at) = change.wake_at {
+            ctx.request_repaint_after(Duration::from_secs_f64((at - now).max(0.001)));
+        }
+    }
+
+    /// Called by the native shell before exit. Only an observed explicit
+    /// user gesture may flush a not-yet-settled normal resize.
+    pub fn finish_window_geometry(&mut self) {
+        if !self.native_state_pending
+            && let Some(size) = self.geometry.finish()
+        {
+            self.set_preferred_window_size(size);
+        }
+    }
+
+    /// Return from compact/summary mode without accidentally making a
+    /// temporary small-display geometry the preferred normal size.
+    fn return_to_normal_size(&mut self, ctx: &Context) -> egui::Vec2 {
+        self.geometry.mode_return(ctx.input(|i| i.time));
+        let preferred = self.preferred_window_size();
+        if let Some(monitor) = self.geometry_monitor
+            && monitor.x.is_finite()
+            && monitor.y.is_finite()
+            && monitor.x > 0.
+            && monitor.y > 0.
+        {
+            preferred.min(monitor).max(metrics::MIN_WINDOW_SIZE.into())
+        } else {
+            preferred
         }
     }
 
@@ -885,13 +1003,9 @@ impl App {
             Command::ToggleSummaryMode => {
                 self.perf.summary_mode = !self.perf.summary_mode;
                 let size = if self.perf.summary_mode {
-                    self.full_size = ctx.input(|i| i.viewport().inner_rect.map(|r| r.size()));
                     egui::Vec2::from(metrics::COMPACT_WINDOW_SIZE)
                 } else {
-                    self.full_size.unwrap_or(egui::vec2(
-                        self.config.window_width as f32,
-                        self.config.window_height as f32,
-                    ))
+                    self.return_to_normal_size(ctx)
                 };
                 ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::Vec2::from(
                     if self.perf.summary_mode {
@@ -1386,16 +1500,9 @@ impl App {
         self.close_table_filter();
         self.config.window_fewer_details = !self.config.window_fewer_details;
         let size = if self.config.window_fewer_details {
-            self.full_size = ctx.input(|i| i.viewport().inner_rect.map(|r| r.size()));
-            egui::vec2(
-                metrics::COMPACT_WINDOW_SIZE[0],
-                metrics::COMPACT_WINDOW_SIZE[1],
-            )
+            egui::Vec2::from(metrics::COMPACT_WINDOW_SIZE)
         } else {
-            self.full_size.unwrap_or(egui::vec2(
-                self.config.window_width as f32,
-                self.config.window_height as f32,
-            ))
+            self.return_to_normal_size(ctx)
         };
         // The full layout needs a larger minimum than the compact app list
         let min = if self.config.window_fewer_details {
@@ -1536,8 +1643,10 @@ impl App {
         chrome::window_background(ui, window, !maximized);
         let compact = self.config.window_fewer_details;
         let graph_summary = self.page == MainPage::Performance && self.perf.summary_mode;
-        if !graph_summary {
-            chrome::title_bar(ui, window, crate::APP_NAME, maximized);
+        if !graph_summary && chrome::title_bar(ui, window, crate::APP_NAME, maximized) {
+            let now = ctx.input(|i| i.time);
+            self.maximize_intent = Some((!maximized, now + 2.));
+            self.geometry.user_mode_change(now);
         }
         if !compact && !graph_summary {
             let menus = [i18n("File"), i18n("Options"), i18n("View")];
@@ -1641,8 +1750,13 @@ impl App {
             }
         }
 
-        if !maximized {
-            chrome::resize_edges(ui, window);
+        if !maximized
+            && chrome::resize_edges(ui, window)
+            && !self.config.window_fewer_details
+            && !self.perf.summary_mode
+        {
+            self.geometry
+                .user_resize(window.size(), ctx.input(|i| i.time));
         }
 
         {
@@ -1701,6 +1815,7 @@ impl App {
         for command in commands {
             self.execute(&ctx, command);
         }
+        self.update_window_geometry(&ctx);
 
         if let Some((from, at)) = self.page_switch.take() {
             log::debug!(
@@ -2287,21 +2402,214 @@ mod tests {
     }
 
     #[test]
-    fn output_reconnect_restores_live_window_without_overriding_the_next_resize() {
+    fn native_output_reconnect_preserves_config_until_fresh_ack() {
         let ctx = Context::default();
         let mut app = readings_app(&ctx, false);
         let large = vec2(1200., 800.);
         let small = vec2(800., 600.);
         let display = Some(vec2(1920., 1080.));
-        let mut frame = |output, size, monitor, hidden| {
+        app.config.window_width = large.x as i32;
+        app.config.window_height = large.y as i32;
+        let mut frame = |time, output, size, monitor, hidden, logic_only| {
             let mut input = RawInput {
+                time: Some(time),
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
                 ..Default::default()
             };
             let viewport = input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
             viewport.monitor_size = monitor;
             viewport.occluded = Some(hidden);
-            let mut result = ctx.run_ui(input, |ui| app.logic_on_output(ui.ctx(), output));
+            let requested: Vec<_> = if logic_only {
+                let _ = ctx.run_logic(&input, |ctx| app.logic_on_output(ctx, output));
+                Vec::new()
+            } else {
+                let mut result = ctx.run_ui(input, |ui| {
+                    app.logic_on_output(ui.ctx(), output);
+                    app.ui(ui);
+                });
+                result.textures_delta.clear();
+                result.viewport_output[&egui::ViewportId::ROOT]
+                    .commands
+                    .iter()
+                    .filter_map(|cmd| match cmd {
+                        egui::ViewportCommand::InnerSize(s) => Some(*s),
+                        _ => None,
+                    })
+                    .collect()
+            };
+            (
+                vec2(
+                    app.config.window_width as f32,
+                    app.config.window_height as f32,
+                ),
+                requested,
+            )
+        };
+        use WindowOutput::{Available, Reconnected, Unavailable};
+        assert_eq!(
+            frame(0., Available, large, display, false, false),
+            (large, vec![])
+        );
+        assert_eq!(
+            frame(1., Unavailable, small, None, true, true),
+            (large, vec![])
+        );
+        assert_eq!(
+            frame(2., Reconnected, small, display, true, true),
+            (large, vec![])
+        );
+        assert_eq!(
+            frame(3., Available, small, display, false, false),
+            (large, vec![])
+        );
+        assert_eq!(
+            frame(3.5, Available, small, display, false, false),
+            (large, vec![large])
+        );
+        assert_eq!(
+            frame(4., Available, small, display, false, false),
+            (large, vec![])
+        );
+        assert_eq!(
+            frame(4.5, Available, large, display, false, false),
+            (large, vec![])
+        );
+        assert_eq!(
+            frame(5., Available, large, display, false, false),
+            (large, vec![])
+        );
+        // Distinct normal WM resize on stable output remains supported,
+        // including shortly after acknowledgement.
+        let other = vec2(1000., 700.);
+        assert_eq!(
+            frame(6., Available, other, display, false, false),
+            (large, vec![])
+        );
+        assert_eq!(
+            frame(6.5, Available, other, display, false, false),
+            (other, vec![])
+        );
+    }
+
+    #[test]
+    fn native_resize_requires_new_gesture_after_material_output_transition() {
+        use WindowOutput::{Available, Moved, Reconnected, Unavailable};
+        let preferred = vec2(1300., 850.);
+        let clamped = vec2(1000., 700.);
+        let manual = vec2(900., 650.);
+        let display = Some(vec2(1600., 1000.));
+        let low = Some(vec2(1000., 700.));
+
+        // Cover reconnect with no intervening frame as well as a reported
+        // detach whose absent native configure defaults to Resizing=false.
+        for detach in [false, true] {
+            let ctx = Context::default();
+            let mut app = readings_app(&ctx, false);
+            app.config.window_width = preferred.x as i32;
+            app.config.window_height = preferred.y as i32;
+            let mut frame = |time, output, size, monitor, known, resizing| {
+                let mut input = RawInput {
+                    time: Some(time),
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                    ..Default::default()
+                };
+                let viewport = input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+                viewport.maximized = Some(false);
+                viewport.fullscreen = Some(false);
+                viewport.monitor_size = monitor;
+                ctx.run_ui(input, |ui| {
+                    app.logic_on_output_with_monitor(
+                        ui.ctx(),
+                        output,
+                        monitor,
+                        known,
+                        false,
+                        resizing,
+                    );
+                    app.ui(ui);
+                })
+                .textures_delta
+                .clear();
+                vec2(
+                    app.config.window_width as f32,
+                    app.config.window_height as f32,
+                )
+            };
+
+            assert_eq!(
+                frame(0., Available, preferred, display, Some(false), false),
+                preferred
+            );
+            assert_eq!(
+                frame(1., Available, preferred, display, Some(false), true),
+                preferred
+            );
+            if detach {
+                assert_eq!(
+                    frame(1.05, Unavailable, clamped, None, None, false),
+                    preferred
+                );
+            }
+            // The old Resizing=true flag persists through the topology clamp.
+            // It must not be reinterpreted as a new explicit gesture.
+            assert_eq!(
+                frame(1.1, Reconnected, clamped, low, Some(false), true),
+                preferred
+            );
+            assert_eq!(
+                frame(1.6, Available, clamped, low, Some(false), true),
+                preferred
+            );
+            // A real false→true edge re-arms, and an ordinary move onto an
+            // already-connected output must not disarm that new gesture.
+            assert_eq!(
+                frame(2., Available, clamped, low, Some(false), false),
+                preferred
+            );
+            assert_eq!(
+                frame(2.1, Available, clamped, low, Some(false), true),
+                preferred
+            );
+            assert_eq!(frame(2.2, Moved, manual, low, Some(false), true), preferred);
+            assert_eq!(
+                frame(2.7, Available, manual, low, Some(false), false),
+                manual
+            );
+        }
+    }
+
+    #[test]
+    fn native_tiled_hint_protects_initial_and_subsequent_configures() {
+        let ctx = Context::default();
+        let mut app = readings_app(&ctx, false);
+        let preferred = vec2(1300., 850.);
+        let tiled = vec2(1596., 973.);
+        let smaller = vec2(996., 673.);
+        let display = Some(vec2(1600., 1000.));
+        let low = Some(vec2(1000., 700.));
+        app.config.window_width = preferred.x as i32;
+        app.config.window_height = preferred.y as i32;
+        let mut frame = |time, output, size, monitor, tiled, resizing| {
+            let mut input = RawInput {
+                time: Some(time),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                ..Default::default()
+            };
+            let viewport = input.viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+            viewport.maximized = Some(false);
+            viewport.fullscreen = Some(false);
+            viewport.monitor_size = monitor;
+            let mut result = ctx.run_ui(input, |ui| {
+                app.logic_on_output_with_monitor(
+                    ui.ctx(),
+                    output,
+                    monitor,
+                    Some(tiled),
+                    false,
+                    resizing,
+                );
+                app.ui(ui);
+            });
             result.textures_delta.clear();
             let requested: Vec<_> = result.viewport_output[&egui::ViewportId::ROOT]
                 .commands
@@ -2319,21 +2627,44 @@ mod tests {
                 requested,
             )
         };
-        use WindowOutput::{Available, Reconnected, Unavailable};
-        assert_eq!(frame(Available, large, display, false), (large, vec![]));
-        assert_eq!(frame(Unavailable, small, None, false), (large, vec![]));
-        assert_eq!(frame(Reconnected, small, display, true), (large, vec![]));
+        use WindowOutput::{Available, Reconnected};
         assert_eq!(
-            frame(Available, small, display, false),
-            (large, vec![large])
+            frame(0., Available, preferred, display, false, false),
+            (preferred, vec![])
         );
-        assert_eq!(frame(Available, large, display, false), (large, vec![]));
-        assert_eq!(frame(Available, small, display, false), (small, vec![]));
-        // Do not force the old size onto a connector that came back at a lower resolution.
-        assert_eq!(frame(Available, large, display, false), (large, vec![]));
         assert_eq!(
-            frame(Reconnected, small, Some(small), false),
-            (small, vec![])
+            frame(0.25, Available, tiled, display, true, false),
+            (preferred, vec![])
+        );
+        assert_eq!(
+            frame(1., Available, tiled, display, true, false),
+            (preferred, vec![])
+        );
+        assert_eq!(
+            frame(2., Reconnected, smaller, low, true, false),
+            (preferred, vec![])
+        );
+        assert_eq!(
+            frame(3., Available, smaller, low, true, false),
+            (preferred, vec![])
+        );
+        assert_eq!(
+            frame(4., Reconnected, tiled, display, true, false),
+            (preferred, vec![])
+        );
+        assert_eq!(
+            frame(5., Available, tiled, display, true, false),
+            (preferred, vec![])
+        );
+        let resized = vec2(1120., 760.);
+        // First normal configure is already a native interactive resize.
+        assert_eq!(
+            frame(6., Available, resized, display, false, true),
+            (preferred, vec![])
+        );
+        assert_eq!(
+            frame(6.5, Available, resized, display, false, false),
+            (resized, vec![])
         );
     }
 

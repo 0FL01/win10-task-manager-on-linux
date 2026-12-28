@@ -34,6 +34,7 @@ test -s "$prefix/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xml"
 test -s "$prefix/share/icons/hicolor/64x64/apps/io.github.taskmanager.TaskManager.png"
 test -s "$prefix/share/locale/ru/LC_MESSAGES/taskmanager.mo"
 test -s "$prefix/share/licenses/taskmanager/COPYING"
+bash "$root_dir/support/ci/verify-winit-notices.sh" "$prefix/share/licenses/taskmanager"
 grep -Fx 'Exec=taskmanager' "$prefix/share/applications/io.github.taskmanager.TaskManager.desktop"
 desktop-file-validate "$prefix/share/applications/io.github.taskmanager.TaskManager.desktop"
 # Verify every installed profile catalog against a fresh source compile.

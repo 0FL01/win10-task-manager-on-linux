@@ -12,8 +12,8 @@ Name:           taskmanager
 Version:        %{?mc_version}%{!?mc_version:1.2.0}
 Release:        %{?mc_release}%{!?mc_release:14}%{?dist}
 Summary:        Task Manager: processes, performance and services
-# Open Sans, libdrm, libudev and the Fedora libgcc runtime closure.
-License:        GPL-3.0-or-later AND OFL-1.1 AND MIT AND LGPL-2.1-or-later AND (GPL-3.0-or-later WITH GCC-exception-3.1)
+# Open Sans, libdrm, libudev, Fedora libgcc runtime closure and bundled Winit.
+License:        GPL-3.0-or-later AND OFL-1.1 AND MIT AND LGPL-2.1-or-later AND (GPL-3.0-or-later WITH GCC-exception-3.1) AND Apache-2.0 AND W3C-20150513
 URL:            https://github.com/0FL01/win10-task-manager-on-linux
 
 # Replaces the earlier build of this project, packaged as "missioncenter"
@@ -31,6 +31,7 @@ Requires:       libX11-6
 Requires:       libX11-xcb1
 Requires:       libXcursor1
 Requires:       libXi6
+Requires:       libXrandr2
 Requires:       libxcb1
 Requires:       libxkbcommon0
 Requires:       libxkbcommon-x11-0
@@ -48,6 +49,7 @@ Requires:       libX11
 Requires:       libX11-xcb
 Requires:       libXcursor
 Requires:       libXi
+Requires:       libXrandr
 Requires:       libxcb
 Requires:       libxkbcommon
 Requires:       libxkbcommon-x11
@@ -91,6 +93,9 @@ cp -a %{stagedir}/. %{buildroot}/
 
 %files
 %license COPYING OpenSans-OFL.txt
+%license %{_datadir}/licenses/taskmanager/Winit-Apache-2.0.txt
+%license %{_datadir}/licenses/taskmanager/Winit-BACKPORT.md
+%license %{_datadir}/licenses/taskmanager/Winit-W3C-NOTICE.txt
 %{_bindir}/taskmanager
 %{_bindir}/missioncenter-magpie
 %{_prefix}/libexec/taskmanager-hardware

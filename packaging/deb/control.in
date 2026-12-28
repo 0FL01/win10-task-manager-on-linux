@@ -6,7 +6,7 @@ Architecture: amd64
 Maintainer: Task Manager Developers <0FL01@users.noreply.github.com>
 Homepage: https://github.com/0FL01/win10-task-manager-on-linux
 Depends: libc6, libgcc-s1, libwayland-client0, libwayland-egl1,
- libx11-6, libx11-xcb1, libxcursor1, libxi6, libxcb1,
+ libx11-6, libx11-xcb1, libxcursor1, libxi6, libxcb1, libxrandr2,
  libxkbcommon0, libxkbcommon-x11-0, libgl1, libegl1,
  libvulkan1, mesa-vulkan-drivers, hicolor-icon-theme, python3
 Recommends: polkitd, pkexec

@@ -42,7 +42,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use mc_core::config::Config;
-use mc_ui::app::WindowOutput;
 use mc_ui::{AlwaysOnTopError, AlwaysOnTopMode, AlwaysOnTopResult, App, AppOptions, DataSource};
 use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 
@@ -50,8 +49,7 @@ use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 mod desktop;
 #[cfg(target_os = "linux")]
 mod kwin_always_on_top;
-#[cfg(target_os = "linux")]
-mod wayland_output;
+mod native_output;
 
 const APP_ID: &str = "io.github.taskmanager.TaskManager";
 
@@ -168,8 +166,7 @@ fn dump_readings(n: usize, dir: PathBuf) {
 
 struct Shell {
     app: App,
-    #[cfg(target_os = "linux")]
-    output: Option<wayland_output::WaylandOutput>,
+    output: native_output::NativeOutput,
     #[cfg(target_os = "linux")]
     always_on_top: Option<kwin_always_on_top::Worker>,
     #[cfg(target_os = "linux")]
@@ -181,7 +178,8 @@ struct Shell {
 }
 
 impl eframe::App for Shell {
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        self.output.raw_input(ctx, raw_input);
         raw_input.max_texture_side = raw_input
             .max_texture_side
             .map(|side| side.min(MAX_TEXTURE_SIDE));
@@ -210,16 +208,15 @@ impl eframe::App for Shell {
                 self.app.finish_always_on_top(result);
             }
         }
-        #[cfg(target_os = "linux")]
-        let output = self
-            .output
-            .as_mut()
-            .map_or(WindowOutput::Available, |output| {
-                output.observe(_frame.winit_window().and_then(|w| w.current_monitor()))
-            });
-        #[cfg(not(target_os = "linux"))]
-        let output = WindowOutput::Available;
-        self.app.logic_on_output(ctx, output);
+        let observation = self.output.observe(_frame, ctx);
+        self.app.logic_on_output_with_monitor(
+            ctx,
+            observation.status,
+            observation.monitor_size,
+            observation.native_non_normal,
+            observation.native_state_pending,
+            observation.native_user_resizing,
+        );
         self.submit_always_on_top();
         // A hidden window or a stalled telemetry source may not deliver a
         // sample at the benchmark deadline. Use egui's deadline wake-up only
@@ -234,11 +231,13 @@ impl eframe::App for Shell {
 
     #[cfg(feature = "glow")]
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.app.finish_window_geometry();
         self.write_stats();
     }
 
     #[cfg(not(feature = "glow"))]
     fn on_exit(&mut self) {
+        self.app.finish_window_geometry();
         self.write_stats();
     }
 }
@@ -520,8 +519,7 @@ fn main() -> eframe::Result {
             });
             Ok(Box::new(Shell {
                 app,
-                #[cfg(target_os = "linux")]
-                output: is_wayland.then(wayland_output::WaylandOutput::default),
+                output: native_output::NativeOutput::new(display.ok()),
                 #[cfg(target_os = "linux")]
                 always_on_top,
                 #[cfg(target_os = "linux")]

@@ -38,6 +38,13 @@ control=$(ar p "$deb" control.tar.xz | tar -xJOf - ./control)
 grep -qx 'Package: taskmanager' <<<"$control"
 grep -qx 'Architecture: amd64' <<<"$control"
 grep -Fxq "Version: ${version}-1+deb13" <<<"$control"
+# RandR registration is a dlopen in the local Winit backport; the installed
+# Platform must supply the actual library (not only the build SDK).
+platform_location=$(flatpak info --show-location --arch=x86_64 "$runtime//$runtime_version")
+xrandr=$(find "$platform_location/files" -name 'libXrandr.so.2*' -type f -print -quit)
+test -n "$xrandr"
+readelf -d "$xrandr" | grep -F '(SONAME)' | grep -F '[libXrandr.so.2]' >/dev/null
+readelf --dyn-syms -W "$xrandr" | grep -E 'GLOBAL +DEFAULT +[0-9]+ +XRRQueryExtension(@|$)' >/dev/null
 mkdir -p "$output"
 bundle="$output/TaskManager-${version}-x86_64.flatpak"
 test ! -e "$bundle"
@@ -52,11 +59,12 @@ install -Dm755 "$src/bin/taskmanager" "$root/bin/taskmanager"
 install -Dm755 "$src/bin/missioncenter-magpie" "$root/bin/missioncenter-magpie"
 mkdir -p "$root/lib/taskmanager" "$root/share"
 cp -a "$src/lib/taskmanager/gpu" "$root/lib/taskmanager/"
-for d in applications icons locale metainfo missioncenter doc; do
+for d in applications icons locale metainfo missioncenter doc licenses; do
     cp -a "$src/share/$d" "$root/share/"
 done
 # This is an unfiltered app payload: every LINGUAS catalog must survive copying.
 python3 "$root_dir/support/ci/verify-locales.py" "$root/share/locale"
+bash "$root_dir/support/ci/verify-winit-notices.sh" "$root/share/licenses/taskmanager"
 # No pkexec helper, systemd unit or polkit policy from the native package is exported.
 # The Wayland/X11 UI uses /dev/dri. Host Magpie uses the explicitly advertised D-Bus bridge.
 flatpak build-finish --command=taskmanager --device=dri --share=ipc \
@@ -78,3 +86,6 @@ flatpak build-import-bundle "$tmp/bundle-repo" "$bundle"
 ostree --repo="$tmp/bundle-repo" checkout --user-mode --subpath=/files/share/locale \
     "app/$app/x86_64/stable" "$tmp/exported-locale"
 python3 "$root_dir/support/ci/verify-locales.py" "$tmp/exported-locale"
+ostree --repo="$tmp/bundle-repo" checkout --user-mode --subpath=/files/share/licenses/taskmanager \
+    "app/$app/x86_64/stable" "$tmp/exported-notices"
+bash "$root_dir/support/ci/verify-winit-notices.sh" "$tmp/exported-notices"

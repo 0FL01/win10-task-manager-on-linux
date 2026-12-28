@@ -58,6 +58,12 @@ grep -Fq 'Icon=io.github.taskmanager.TaskManager' "${desktops[0]}"
 
 test -x "$extracted/shared/bin/taskmanager"
 test -x "$extracted/shared/bin/missioncenter-magpie"
+# Check the actual bundle. The host may have RandR and mask a missing dlopen library.
+xrandr=$(find "$extracted" -name 'libXrandr.so.2*' -type f -print -quit)
+test -n "$xrandr"
+readelf -d "$xrandr" | grep -F '(SONAME)' | grep -F '[libXrandr.so.2]' >/dev/null
+readelf --dyn-syms -W "$xrandr" | grep -E 'GLOBAL +DEFAULT +[0-9]+ +XRRQueryExtension(@|$)' >/dev/null
+test -s "$extracted/share/licenses/libxrandr/COPYING"
 test -s "$extracted/share/missioncenter/hw.db"
 test -s "$extracted/share/metainfo/io.github.taskmanager.TaskManager.metainfo.xml"
 grep -Fq "version=\"$version\"" \
@@ -65,6 +71,7 @@ grep -Fq "version=\"$version\"" \
 
 # Inspect the actual extracted bundle, not the native stage or host catalogs.
 python3 "$root_dir/support/ci/verify-locales.py" "$extracted/share/locale"
+bash "$root_dir/support/ci/verify-winit-notices.sh" "$extracted/share/licenses/taskmanager"
 
 python3 "$root_dir/support/bundle-gpu-libs.py" \
     --verify --dest "$extracted/lib/taskmanager/gpu" \

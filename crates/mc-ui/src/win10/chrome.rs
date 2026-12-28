@@ -54,7 +54,9 @@ enum Caption {
 }
 
 /// Title bar with the window title, drag-to-move, double-click maximize and caption buttons.
-pub fn title_bar(ui: &mut Ui, window: Rect, title: &str, maximized: bool) {
+/// Returns whether a maximize/restore command was sent.
+pub fn title_bar(ui: &mut Ui, window: Rect, title: &str, maximized: bool) -> bool {
+    let mut changed_maximized = false;
     let painter = ui.painter().clone();
     paint::text(
         &painter,
@@ -100,6 +102,7 @@ pub fn title_bar(ui: &mut Ui, window: Rect, title: &str, maximized: bool) {
             hovered || pressed,
         );
         if response.clicked() {
+            changed_maximized |= caption == Caption::Maximize;
             ui.ctx().send_viewport_cmd(match caption {
                 Caption::Minimize => ViewportCommand::Minimized(true),
                 Caption::Maximize => ViewportCommand::Maximized(!maximized),
@@ -116,11 +119,13 @@ pub fn title_bar(ui: &mut Ui, window: Rect, title: &str, maximized: bool) {
     );
     let response = ui.interact(drag, ui.id().with("title-drag"), Sense::click_and_drag());
     if response.double_clicked() {
+        changed_maximized = true;
         ui.ctx()
             .send_viewport_cmd(ViewportCommand::Maximized(!maximized));
     } else if response.drag_started() {
         ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
     }
+    changed_maximized
 }
 
 fn caption_glyph(
@@ -160,7 +165,8 @@ fn caption_glyph(
 }
 
 /// Invisible resize zones along the window edges (only for a restored window).
-pub fn resize_edges(ui: &mut Ui, window: Rect) {
+/// Returns true when a native resize gesture starts.
+pub fn resize_edges(ui: &mut Ui, window: Rect) -> bool {
     let g = m::RESIZE_GRIP;
     let c = m::RESIZE_CORNER;
     let (l, t, r, b) = (window.left(), window.top(), window.right(), window.bottom());
@@ -264,7 +270,9 @@ pub fn resize_edges(ui: &mut Ui, window: Rect) {
         // that too, hover remains suppressed until some later client-side release.
         ui.ctx()
             .input_mut(|input| input.pointer = egui::PointerState::default());
+        return true;
     }
+    false
 }
 
 /// Menu bar; `content(ui, index)` fills the drop-down of item `index`.

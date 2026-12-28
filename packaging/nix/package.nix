@@ -158,16 +158,20 @@ rustPlatform.buildRustPackage (common // {
       done
     }
     assert_runpath "$out/bin/taskmanager" '${guiRunpath}:${driverRunpath}'
+    # Winit dlopens libXrandr for native RandR registration; the driver path
+    # check alone cannot prove this library exists in the runtime closure.
+    test -s "${lib.getLib libxrandr}/lib/libXrandr.so.2"
     assert_runpath "$out/bin/missioncenter-magpie" '${magpieRunpath}:${driverRunpath}'
     desktop-file-validate "$out/share/applications/io.github.taskmanager.TaskManager.desktop"
     test -s "$out/share/missioncenter/hw.db"
+    bash ${src}/support/ci/verify-winit-notices.sh "$out/share/licenses/taskmanager"
     runHook postInstallCheck
   '';
   passthru = { inherit magpie nvtopArchive appRummageSrc; };
   meta = {
     description = "Native Linux task manager with Windows-style tabs and Magpie telemetry";
     homepage = "https://github.com/0FL01/win10-task-manager-on-linux";
-    license = lib.licenses.gpl3Plus;
+    license = [ lib.licenses.gpl3Plus lib.licenses.asl20 ];
     platforms = [ "x86_64-linux" ];
     mainProgram = "taskmanager";
   };

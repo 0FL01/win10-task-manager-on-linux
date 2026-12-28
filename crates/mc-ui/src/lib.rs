@@ -30,6 +30,7 @@ pub mod perf;
 pub mod smart;
 pub mod table;
 pub mod win10;
+mod window_geometry;
 
 pub use always_on_top::{AlwaysOnTopError, AlwaysOnTopMode, AlwaysOnTopRequest, AlwaysOnTopResult};
 pub use app::{App, AppOptions, DataSource};

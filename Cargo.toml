@@ -22,7 +22,7 @@ default-members = [
     "crates/mc-ui",
     "xtask",
 ]
-exclude = ["subprojects/magpie", "third_party/eframe-0.36.2"]
+exclude = ["subprojects/magpie", "third_party/eframe-0.36.2", "third_party/winit-0.30.13"]
 
 [workspace.package]
 version = "1.2.0"
@@ -57,6 +57,7 @@ serde_json = "1"
 textdistance = "1.1"
 toml = "1"
 
-# Narrow upstream Wayland event-loop fix without changing the measured UI stack.
+# Narrow native event-loop/geometry fixes without upgrading the measured UI stack.
 [patch.crates-io]
 eframe = { path = "third_party/eframe-0.36.2" }
+winit = { path = "third_party/winit-0.30.13" }

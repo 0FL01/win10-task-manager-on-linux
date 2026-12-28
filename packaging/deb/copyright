@@ -21,6 +21,20 @@ License: OFL-1.1
  Open Sans is distributed under the SIL Open Font License 1.1. The complete license
  text is installed as /usr/share/doc/taskmanager/OpenSans-OFL.txt.
 
+Files: third_party/winit-0.30.13/*
+Copyright: The winit contributors and Pierre Krieger
+License: Apache-2.0
+ The complete Apache license and local modification provenance are installed as
+ /usr/share/licenses/taskmanager/Winit-Apache-2.0.txt and
+ /usr/share/licenses/taskmanager/Winit-BACKPORT.md respectively.
+
+Files: third_party/winit-0.30.13/src/keyboard.rs packaging/licenses/Winit-W3C-NOTICE.txt
+Copyright: The winit contributors and Pierre Krieger
+           2017, 2021 World Wide Web Consortium (MIT, ERCIM, Keio, Beihang)
+License: Apache-2.0 and W3C-20150513
+ The verbatim W3C notice for the keyboard definitions is installed as
+ /usr/share/licenses/taskmanager/Winit-W3C-NOTICE.txt.
+
 Files: usr/lib/taskmanager/gpu/*.so.* usr/lib/taskmanager/gpu/manifest.json
 Copyright: See the corresponding bundled library notices
 License: see bundled notices

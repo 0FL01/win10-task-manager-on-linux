@@ -1,0 +1,78 @@
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[3]
+WINIT = ROOT / 'third_party/winit-0.30.13'
+SOURCES = {
+    'Winit-Apache-2.0.txt': WINIT / 'LICENSE',
+    'Winit-BACKPORT.md': WINIT / 'BACKPORT.md',
+    'Winit-W3C-NOTICE.txt': ROOT / 'packaging/licenses/Winit-W3C-NOTICE.txt',
+}
+
+
+class WinitNoticesTests(unittest.TestCase):
+    def test_upstream_license_and_keyboard_notice(self):
+        self.assertEqual(hashlib.sha256(SOURCES['Winit-Apache-2.0.txt'].read_bytes()).hexdigest(),
+                         '6dc0e068dcf3a5bc8e054205b85b7720e1d49265bbc64bf515d2cf79197df69a')
+        source = (WINIT / 'src/keyboard.rs').read_text(encoding='utf-8')
+        start = source.index('// This file contains a substantial portion')
+        end = source.index('// --------- END OF W3C SHORT NOTICE', start)
+        end = source.index('\n', end) + 1
+        expected = 'Verbatim notice from winit 0.30.13 src/keyboard.rs (upstream, unchanged):\n\n' + source[start:end]
+        self.assertEqual(SOURCES['Winit-W3C-NOTICE.txt'].read_text(encoding='utf-8'), expected)
+
+    def test_installed_notices_must_match_source_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            notices = Path(directory)
+            command = ['bash', str(ROOT / 'support/ci/verify-winit-notices.sh'), str(notices)]
+            for name, source in SOURCES.items():
+                shutil.copyfile(source, notices / name)
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            for name, source in SOURCES.items():
+                with self.subTest(notice=name):
+                    (notices / name).write_bytes(b'truncated notice')
+                    self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+                    (notices / name).unlink()
+                    self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+                    shutil.copyfile(source, notices / name)
+
+    def test_locked_crate_and_flatpak_registry_closure(self):
+        packages = tomllib.loads((ROOT / 'Cargo.lock').read_text())['package']
+        manifest = tomllib.loads((ROOT / 'Cargo.toml').read_text())
+        winit = [package for package in packages if package['name'] == 'winit']
+        self.assertEqual(len(winit), 1)
+        self.assertEqual(winit[0]['version'], '0.30.13')
+        self.assertNotIn('source', winit[0])
+        self.assertNotIn('checksum', winit[0])
+        self.assertEqual(manifest['patch']['crates-io']['winit']['path'], 'third_party/winit-0.30.13')
+        entries = json.loads((ROOT / 'flatpak/cargo-sources.json').read_text())
+        archives = {entry['dest']: entry['sha256'] for entry in entries
+                    if entry.get('type') == 'archive' and entry.get('dest', '').startswith('cargo/vendor/')}
+        checksums = {entry['dest']: json.loads(entry['contents'])['package'] for entry in entries
+                     if entry.get('type') == 'inline' and entry.get('dest-filename') == '.cargo-checksum.json'
+                     and entry.get('dest', '').startswith('cargo/vendor/')}
+        self.assertNotIn('cargo/vendor/winit-0.30.13', archives)
+        self.assertNotIn('cargo/vendor/winit-0.30.13', checksums)
+        for package in packages:
+            if package.get('source', '').startswith('registry+'):
+                destination = f"cargo/vendor/{package['name']}-{package['version']}"
+                self.assertEqual(archives.get(destination), package['checksum'], destination)
+                self.assertEqual(checksums.get(destination), package['checksum'], destination)
+
+    def test_native_randr_runtime_dependency_is_not_left_to_ldd(self):
+        deb = (ROOT / 'packaging/deb/control.in').read_text()
+        arch = (ROOT / 'packaging/arch/PKGBUILD.in').read_text()
+        rpm = (ROOT / 'packaging/rpm/taskmanager.spec').read_text()
+        self.assertIn('libxrandr2,', deb)
+        self.assertIn("'libxrandr'", arch.split('depends=', 1)[1].split('optdepends=', 1)[0])
+        self.assertIn('Requires:       libXrandr2\n', rpm)
+        self.assertIn('Requires:       libXrandr\n', rpm)
+        nix = (ROOT / 'packaging/nix/package.nix').read_text()
+        self.assertIn('libxrandr', nix.split('guiRunpath =', 1)[1].split(';', 1)[0])

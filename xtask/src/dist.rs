@@ -308,6 +308,25 @@ pub fn install(args: &[String]) -> Result<(), String> {
             .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))
     };
 
+    // Third-party source modifications and license notices must ship even for
+    // packagers that build the binaries themselves. Keep the upstream W3C
+    // keyboard notice intact as well as the crate's Apache license.
+    let licenses = share.join("licenses/taskmanager");
+    mkdir(&licenses)?;
+    for (from, to) in [
+        ("third_party/winit-0.30.13/LICENSE", "Winit-Apache-2.0.txt"),
+        ("third_party/winit-0.30.13/BACKPORT.md", "Winit-BACKPORT.md"),
+        (
+            "packaging/licenses/Winit-W3C-NOTICE.txt",
+            "Winit-W3C-NOTICE.txt",
+        ),
+    ] {
+        let installed = licenses.join(to);
+        copy(&root.join(from), &installed)?;
+        fs::set_permissions(installed, fs::Permissions::from_mode(0o644))
+            .map_err(|e| e.to_string())?;
+    }
+
     // `--data-only`: translations, desktop entry, metainfo and icons (packagers that build
     // the binaries themselves, e.g. Flatpak)
     if !data_only {
