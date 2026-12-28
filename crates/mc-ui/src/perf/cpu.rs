@@ -217,27 +217,33 @@ impl CpuPage {
         self.set_static_labels(readings, true);
     }
 
+    fn update_clock_source(&mut self, readings: &Readings) {
+        let cpu = &readings.cpu;
+        let bogomips = cpu.frequency_driver.as_deref() == Some("bogomips");
+        if self.is_bogomips != bogomips {
+            // BogoMIPS is a calibration estimate, not Hz. Old values in a
+            // different unit cannot be plotted on the new clock axis.
+            let group = &mut self.bottom.groups_mut()[CLOCK_DATASET];
+            let points = group.datas[0].used_data;
+            let settings = group.dataset_settings.clone();
+            *group = DatasetGroup::new_with_fill(f32::NAN);
+            group.dataset_settings = settings;
+            group.dataset_settings.high_watermark = 0.;
+            group.update_data_points(points);
+        }
+        self.is_bogomips = bogomips;
+        if !bogomips && let Some(khz) = cpu.base_freq_khz.or(cpu.max_freq_khz) {
+            self.bottom
+                .set_dataset_max_scale(CLOCK_DATASET, khz as f32 * 1000.);
+        }
+    }
+
     fn set_static_labels(&mut self, readings: &Readings, sample: bool) {
         let cpu = &readings.cpu;
         self.cpu_name = cpu.name.clone().unwrap_or_else(|| i18n("Unknown"));
-        self.is_bogomips = cpu.frequency_driver.as_deref() == Some("bogomips");
         self.maximum_speed = cpu.base_freq_khz.is_none() && cpu.max_freq_khz.is_some();
         self.reference_speed = match cpu.base_freq_khz.or(cpu.max_freq_khz) {
-            Some(khz) => {
-                if self.is_bogomips && !self.maximum_speed {
-                    let freq = khz as f32 / 1000.;
-                    if sample {
-                        self.bottom.set_dataset_max_scale(CLOCK_DATASET, freq);
-                    }
-                    format!("{freq:.2} BogoMIPS")
-                } else {
-                    let hz = khz as f32 * 1000.;
-                    if sample {
-                        self.bottom.set_dataset_max_scale(CLOCK_DATASET, hz);
-                    }
-                    to_human_readable_nice(hz, &DataType::Hertz)
-                }
-            }
+            Some(khz) => to_human_readable_nice(khz as f32 * 1000., &DataType::Hertz),
             None => i18n("Unknown"),
         };
 
@@ -263,6 +269,7 @@ impl CpuPage {
         self.l3_cache = cache(cpu.l3_cache_bytes);
 
         if sample {
+            self.update_clock_source(readings);
             self.has_power = cpu.power_draw_w.is_some();
             self.has_temperature = cpu.temperature_celsius.is_some();
         }
@@ -337,6 +344,8 @@ impl DevicePage for CpuPage {
                 .collect();
         } else if self.per_core.len() != cpu.core_usage_percent.len() || topology_changed {
             self.set_static_information(readings, env.config);
+        } else if self.is_bogomips != (cpu.frequency_driver.as_deref() == Some("bogomips")) {
+            self.update_clock_source(readings);
         }
 
         if !env.presentation_only {
@@ -793,6 +802,65 @@ mod tests {
             ("Maximum speed:".into(), "4.46 GHz".into())
         );
         assert!(!page.data_summary().contains("Base speed:"));
+    }
+
+    #[test]
+    fn frequency_reference_does_not_scale_bogomips_history_as_hertz() {
+        let mut r = mc_magpie::synthetic_readings(0, 0);
+        r.cpu.base_freq_khz = None;
+        r.cpu.max_freq_khz = Some(4_464_000);
+        r.cpu.frequency_driver = Some("bogomips".into());
+        r.cpu.current_frequency_mhz = 24;
+        r.cpu.power_draw_w = Some(17.);
+        r.cpu.temperature_celsius = Some(34.);
+        let config = Config::default();
+        let env = UpdateEnv::new(&config);
+        let mut page = CpuPage::new(&r, &config);
+        page.update(&r, &env);
+        assert_eq!(page.reference_speed, "4.46 GHz");
+        assert_eq!(page.labels.speed, "24.00 BogoMIPS");
+        assert!((24. ..100.).contains(&page.bottom.dataset_max_scale(CLOCK_DATASET)));
+
+        r.cpu.frequency_driver = Some("cpufreq".into());
+        r.cpu.current_frequency_mhz = 1200;
+        r.cpu.power_draw_w = Some(23.);
+        r.cpu.temperature_celsius = Some(39.);
+        page.update(&r, &env);
+        let clock = &page.bottom.groups()[CLOCK_DATASET].datas[0];
+        let values = clock.get_data();
+        assert_eq!(values[0], 1_200_000_000.);
+        assert!(values[1..].iter().all(|v| v.is_nan()));
+        assert!(page.bottom.dataset_max_scale(CLOCK_DATASET) >= 4_464_000_000.);
+        // Only the clock's history changes units. Other bottom datasets retain
+        // their observations, and a presentation refresh must not append data.
+        assert_eq!(
+            page.bottom.groups()[POWER_DATASET].datas[0].get_data()[..2],
+            [23., 17.]
+        );
+        assert_eq!(
+            page.bottom.groups()[TEMPERATURE_DATASET].datas[0].get_data()[..2],
+            [39., 34.]
+        );
+        let before = crate::perf::graph_evidence::graph(&page.bottom);
+        page.update(
+            &r,
+            &UpdateEnv {
+                presentation_only: true,
+                ..UpdateEnv::new(&config)
+            },
+        );
+        assert_eq!(crate::perf::graph_evidence::graph(&page.bottom), before);
+
+        // A later fallback must not retain the old scale or mix the units.
+        r.cpu.frequency_driver = Some("bogomips".into());
+        r.cpu.current_frequency_mhz = 48;
+        page.update(&r, &env);
+        let clock = &page.bottom.groups()[CLOCK_DATASET].datas[0];
+        let values = clock.get_data();
+        assert_eq!(values[0], 48.);
+        assert!(values[1..].iter().all(|v| v.is_nan()));
+        assert!((48. ..100.).contains(&page.bottom.dataset_max_scale(CLOCK_DATASET)));
+        assert_eq!(page.reference_speed, "4.46 GHz");
     }
 
     #[test]
