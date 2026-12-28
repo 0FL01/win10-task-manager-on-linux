@@ -42,17 +42,6 @@ mod statm;
 
 const MAX_U32_LEN: usize = 10;
 
-/// Procfs file sizes are zero or otherwise uninformative. Use `Read`'s generic
-/// complete-read implementation instead of `File::read_to_string`, whose
-/// specialized implementation asks the kernel for a size estimate first.
-struct ProcReader<R>(R);
-
-impl<R: Read> Read for ProcReader<R> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        self.0.read(buf)
-    }
-}
-
 fn open_cmdline(pid: u32) -> Option<std::fs::File> {
     const MAX_PATH_LEN: usize = "/proc/".len() + "/cmdline".len() + MAX_U32_LEN;
 
@@ -196,7 +185,7 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
                 continue;
             };
             stat_file_content.clear();
-            match ProcReader(&mut stat_file).read_to_string(&mut stat_file_content) {
+            match stat_file.read_to_string(&mut stat_file_content) {
                 Ok(sfc) => {
                     if sfc == 0 {
                         if !profile::proc_error(ProcError::Empty) {
@@ -235,7 +224,7 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
             let io_parsed = io::open(pid)
                 .map(|mut io_file| {
                     read_buffer.clear();
-                    match ProcReader(&mut io_file).read_to_string(&mut read_buffer) {
+                    match io_file.read_to_string(&mut read_buffer) {
                         Ok(rb) => {
                             if rb == 0 {
                                 if !profile::proc_error(ProcError::Empty) {
@@ -304,11 +293,8 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
 
             read_buffer.clear();
             let cmd = open_cmdline(pid)
-                .and_then(|mut f| {
-                    match ProcReader(&mut f)
-                        .read_to_string(&mut read_buffer)
-                        .map(|_| &read_buffer)
-                    {
+                .and_then(
+                    |mut f| match f.read_to_string(&mut read_buffer).map(|_| &read_buffer) {
                         Ok(cmd) => Some(
                             cmd.split('\0')
                                 .map(|s| s.trim())
@@ -322,8 +308,8 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
                             }
                             None
                         }
-                    }
-                })
+                    },
+                )
                 .unwrap_or(vec![]);
 
             let exe = std::path::Path::new(exe_path(pid).as_str())
@@ -341,7 +327,7 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
                     statm::open(pid)
                         .map(|mut statm_file| {
                             read_buffer.clear();
-                            match ProcReader(&mut statm_file).read_to_string(&mut read_buffer) {
+                            match statm_file.read_to_string(&mut read_buffer) {
                                 Ok(rb) => {
                                     if rb == 0 {
                                         if !profile::proc_error(ProcError::Empty) {
@@ -446,80 +432,6 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn proc_reader_keeps_complete_utf8_and_partial_errors() {
-        struct Chunked<'a> {
-            data: &'a [u8],
-            at: usize,
-            interrupt: bool,
-            fail_at: Option<usize>,
-        }
-        impl Read for Chunked<'_> {
-            fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
-                if std::mem::take(&mut self.interrupt) {
-                    return Err(std::io::ErrorKind::Interrupted.into());
-                }
-                if self.fail_at.is_some_and(|at| self.at >= at) {
-                    return Err(std::io::Error::other("partial read failure"));
-                }
-                let size = (self.data.len() - self.at).min(3).min(output.len());
-                output[..size].copy_from_slice(&self.data[self.at..self.at + size]);
-                self.at += size;
-                Ok(size)
-            }
-        }
-        let read = |data, fail_at| Chunked {
-            data,
-            at: 0,
-            interrupt: true,
-            fail_at,
-        };
-        let mut output = String::new();
-        let content = "😀\0\n".repeat(2000);
-        assert_eq!(
-            ProcReader(read(content.as_bytes(), None))
-                .read_to_string(&mut output)
-                .unwrap(),
-            content.len()
-        );
-        assert_eq!(output, content);
-        output.clear();
-        assert_eq!(
-            ProcReader(read(b"abc\xff", None))
-                .read_to_string(&mut output)
-                .unwrap_err()
-                .kind(),
-            std::io::ErrorKind::InvalidData
-        );
-        output.clear();
-        assert!(ProcReader(read(b"abcdefghi", Some(3)))
-            .read_to_string(&mut output)
-            .is_err());
-        output.clear();
-        assert_eq!(
-            ProcReader(read(b"xyz", None))
-                .read_to_string(&mut output)
-                .unwrap(),
-            3
-        );
-        assert_eq!(output, "xyz");
-        struct Denied;
-        impl Read for Denied {
-            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-                Err(std::io::ErrorKind::PermissionDenied.into())
-            }
-        }
-        output.clear();
-        assert_eq!(
-            ProcReader(Denied)
-                .read_to_string(&mut output)
-                .unwrap_err()
-                .kind(),
-            std::io::ErrorKind::PermissionDenied
-        );
-        assert!(output.is_empty());
-    }
 
     #[test]
     fn only_a_known_matching_generation_can_reuse_process_rates() {
