@@ -37,6 +37,7 @@ use crate::platform_impl::{
 use crate::window::{CustomCursor as RootCustomCursor, CustomCursorSource, WindowAttributes};
 
 mod activation;
+mod ancestor_occlusion;
 mod atoms;
 mod dnd;
 mod event_processor;
@@ -135,6 +136,7 @@ pub struct ActiveEventLoop {
     root: xproto::Window,
     ime: Option<RefCell<Ime>>,
     windows: RefCell<HashMap<WindowId, Weak<UnownedWindow>>>,
+    ancestor_watches: RefCell<ancestor_occlusion::AncestorWatches>,
     redraw_sender: WakeSender<WindowId>,
     activation_sender: WakeSender<ActivationToken>,
     device_events: Cell<DeviceEvents>,
@@ -290,6 +292,7 @@ impl<T: 'static> EventLoop<T> {
             control_flow: Cell::new(ControlFlow::default()),
             exit: Cell::new(None),
             windows: Default::default(),
+            ancestor_watches: Default::default(),
             ime_sender,
             xconn,
             wm_delete_window,
@@ -795,6 +798,7 @@ impl Window {
     ) -> Result<Self, RootOsError> {
         let window = Arc::new(UnownedWindow::new(event_loop, attribs)?);
         event_loop.windows.borrow_mut().insert(window.id(), Arc::downgrade(&window));
+        event_loop.ancestor_watches.borrow_mut().register(window.id().0 as xproto::Window);
         Ok(Window(window))
     }
 }

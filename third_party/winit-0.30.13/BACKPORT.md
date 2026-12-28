@@ -37,6 +37,14 @@ The local changes are limited to:
   confirmed on Openbox workspace switches/minimize; ancestor-only hiding or
   WM-specific offscreen placement is not inferred from desktop numbers.
 
+- X11 reparenting WMs may unmap only an ancestor frame (confirmed i3).
+  Register owned windows and selectively watch actual non-root ancestor
+  StructureNotify events with reverse dependents and shared mask lifetime.
+  Query authoritative child map_state only on topology/structure events;
+  latch unviewable/unmapped until the next real child VisibilityNotify.
+  No root subscription, desktop-number heuristic or periodic polling.
+  Ancestor tracking is bounded and preserves unrelated event masks.
+
 The root [patch.crates-io] makes every winit user share this single pinned
 crate, including eframe and egui-winit. No dependency/kernel/compositor
 upgrade. Remove this patch when equivalent upstream functionality is

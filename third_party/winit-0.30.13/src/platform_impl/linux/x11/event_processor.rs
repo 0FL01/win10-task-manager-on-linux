@@ -32,6 +32,7 @@ use crate::platform_impl::platform::common::xkb::Context;
 use crate::platform_impl::platform::x11::ime::{ImeEvent, ImeEventReceiver, ImeRequest};
 use crate::platform_impl::platform::x11::ActiveEventLoop;
 use crate::platform_impl::platform::ActiveEventLoop as PlatformActiveEventLoop;
+use crate::platform_impl::x11::ancestor_occlusion::AncestorWatches;
 use crate::platform_impl::x11::atoms::*;
 use crate::platform_impl::x11::util::cookie::GenericEventCookie;
 use crate::platform_impl::x11::{
@@ -189,10 +190,42 @@ impl EventProcessor {
             xlib::ClientMessage => self.client_message(xev.as_ref(), &mut callback),
             xlib::SelectionNotify => self.selection_notify(xev.as_ref(), &mut callback),
             xlib::ConfigureNotify => self.configure_notify(xev.as_ref(), &mut callback),
-            xlib::ReparentNotify => self.reparent_notify(xev.as_ref()),
-            xlib::MapNotify => self.map_notify(xev.as_ref(), &mut callback),
-            xlib::UnmapNotify => self.unmap_notify(xev.as_ref(), &mut callback),
-            xlib::DestroyNotify => self.destroy_notify(xev.as_ref(), &mut callback),
+            xlib::ReparentNotify => {
+                let event: &XReparentEvent = xev.as_ref();
+                if self.ancestor_structure(
+                    event.window as _, event.send_event == 0 && event.event == event.window,
+                    event_type, &mut callback,
+                ) {
+                    self.reparent_notify(event);
+                }
+            },
+            xlib::MapNotify => {
+                let event: &XMapEvent = xev.as_ref();
+                if self.ancestor_structure(
+                    event.window as _, event.send_event == 0 && event.event == event.window,
+                    event_type, &mut callback,
+                ) {
+                    self.map_notify(event, &mut callback);
+                }
+            },
+            xlib::UnmapNotify => {
+                let event: &XUnmapEvent = xev.as_ref();
+                if self.ancestor_structure(
+                    event.window as _, event.send_event == 0 && event.event == event.window,
+                    event_type, &mut callback,
+                ) {
+                    self.unmap_notify(event, &mut callback);
+                }
+            },
+            xlib::DestroyNotify => {
+                let event: &XDestroyWindowEvent = xev.as_ref();
+                if self.ancestor_structure(
+                    event.window as _, event.send_event == 0 && event.event == event.window,
+                    event_type, &mut callback,
+                ) {
+                    self.destroy_notify(event, &mut callback);
+                }
+            },
             xlib::PropertyNotify => self.property_notify(xev.as_ref(), &mut callback),
             xlib::VisibilityNotify => self.visibility_notify(xev.as_ref(), &mut callback),
             xlib::Expose => self.expose(xev.as_ref(), &mut callback),
@@ -820,6 +853,69 @@ impl EventProcessor {
         });
     }
 
+    /// Structure notifications on foreign ancestors are subscribed only
+    /// to learn whether one of our windows became unviewable. They are
+    /// not application window events. Use the actual current child map
+    /// state, never infer it from workspace identity or focus.
+    fn ancestor_structure<T: 'static, F>(
+        &self,
+        id: xproto::Window,
+        server_event: bool,
+        event_type: c_int,
+        callback: &mut F,
+    ) -> bool
+    where
+        F: FnMut(&RootAEL, Event<T>),
+    {
+        let wt = Self::window_target(&self.target);
+        let connection = wt.xconn.xcb_connection();
+        let (owned, affected) = {
+            let mut watches = wt.ancestor_watches.borrow_mut();
+            let owned = watches.owns(id);
+            if !server_event {
+                return owned;
+            }
+            let mut affected = watches.dependents(id);
+            match event_type {
+                xlib::DestroyNotify => watches.destroy(id, connection),
+                xlib::MapNotify if owned && !watches.complete(id) => {
+                    watches.refresh(id, connection);
+                    affected.push(id);
+                },
+                xlib::ReparentNotify if owned => affected.push(id),
+                _ => (),
+            }
+            if event_type == xlib::DestroyNotify || event_type == xlib::ReparentNotify {
+                for &child in &affected {
+                    watches.refresh(child, connection);
+                }
+            }
+            (owned, affected)
+        };
+        // Do not hold the watch registry borrow across application callbacks.
+        for child in affected {
+            self.check_ancestor_viewability(child, callback);
+        }
+        owned
+    }
+
+    fn check_ancestor_viewability<T: 'static, F>(&self, child: xproto::Window, callback: &mut F)
+    where
+        F: FnMut(&RootAEL, Event<T>),
+    {
+        let wt = Self::window_target(&self.target);
+        let Some(window) = self.with_window(child, Arc::clone) else { return };
+        if AncestorWatches::unviewable(child, wt.xconn.xcb_connection()) && window.server_unmap() {
+            callback(&self.target, Event::WindowEvent {
+                window_id: mkwid(child),
+                event: WindowEvent::Occluded(true),
+            });
+            window.request_redraw();
+        }
+        // A map event or a VIEWABLE response is not a visible-pixels
+        // signal. Only the child's real VisibilityNotify clears R1's latch.
+    }
+
     fn map_notify<T: 'static, F>(&self, xev: &XMapEvent, mut callback: F)
     where
         F: FnMut(&RootAEL, Event<T>),
@@ -922,6 +1018,21 @@ impl EventProcessor {
         self.with_window(xwindow, |window| {
             window.visibility_notify();
         });
+
+        if xev.send_event == 0 {
+            let wt = Self::window_target(&self.target);
+            let retry = {
+                let mut watches = wt.ancestor_watches.borrow_mut();
+                let retry = watches.owns(xwindow) && !watches.complete(xwindow);
+                if retry {
+                    watches.refresh(xwindow, wt.xconn.xcb_connection());
+                }
+                retry
+            };
+            if retry {
+                self.check_ancestor_viewability(xwindow, &mut callback);
+            }
+        }
     }
 
     fn expose<T: 'static, F>(&self, xev: &XExposeEvent, mut callback: F)
