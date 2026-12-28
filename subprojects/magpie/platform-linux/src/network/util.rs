@@ -22,79 +22,43 @@ use std::path::Path;
 
 use magpie_platform::network::ConnectionKind;
 
-pub fn connection_kind_from_nm_id(if_type: u64) -> ConnectionKind {
-    match if_type {
-        // NM_DEVICE_TYPE_UNKNOWN
-        0 => ConnectionKind::Other,
-        // NM_DEVICE_TYPE_ETHERNET
-        1 => ConnectionKind::Wired,
-        // NM_DEVICE_TYPE_WIFI
-        2 => ConnectionKind::Wireless,
-        // NM_DEVICE_TYPE_UNUSED1
-        3 => ConnectionKind::Other,
-        // NM_DEVICE_TYPE_UNUSED2
-        4 => ConnectionKind::Other,
-        // NM_DEVICE_TYPE_BT
-        5 => ConnectionKind::Bluetooth,
-        // NM_DEVICE_TYPE_OLPC_MESH
-        // 6 => ConnectionKind::,
-        // NM_DEVICE_TYPE_WIMAX
-        // 7 => ConnectionKind::,
-        // NM_DEVICE_TYPE_MODEM
-        8 => ConnectionKind::Wwan,
-        // NM_DEVICE_TYPE_INFINIBAND
-        9 => ConnectionKind::InfiniBand,
-        // NM_DEVICE_TYPE_BOND
-        // 10 => ConnectionKind::,
-        // NM_DEVICE_TYPE_VLAN
-        // 11 => ConnectionKind::,
-        // NM_DEVICE_TYPE_ADSL
-        // 12 => ConnectionKind::,
-        // NM_DEVICE_TYPE_BRIDGE
-        13 => ConnectionKind::Bridge,
-        // NM_DEVICE_TYPE_GENERIC
-        14 => ConnectionKind::Other,
-        // NM_DEVICE_TYPE_TEAM
-        // 15 => ConnectionKind::,
-        // NM_DEVICE_TYPE_TUN
-        // 16 => ConnectionKind::,
-        // NM_DEVICE_TYPE_IP_TUNNEL
-        // 17 => ConnectionKind::,
-        // NM_DEVICE_TYPE_MACVLAN
-        // 18 => ConnectionKind::,
-        // NM_DEVICE_TYPE_VXLAN
-        // 19 => ConnectionKind::,
-        // NM_DEVICE_TYPE_VETH
-        // 20 => ConnectionKind::,
-        // NM_DEVICE_TYPE_MACSEC
-        // 21 => ConnectionKind::,
-        // NM_DEVICE_TYPE_DUMMY
-        // 22 => ConnectionKind::,
-        // NM_DEVICE_TYPE_PPP
-        // 23 => ConnectionKind::,
-        // NM_DEVICE_TYPE_OVS_INTERFACE
-        // 24 => ConnectionKind::,
-        // NM_DEVICE_TYPE_OVS_PORT
-        // 25 => ConnectionKind::,
-        // NM_DEVICE_TYPE_OVS_BRIDGE
-        // 26 => ConnectionKind::,
-        // NM_DEVICE_TYPE_WPAN
-        // 27 => ConnectionKind::,
-        // NM_DEVICE_TYPE_6LOWPAN
-        // 28 => ConnectionKind::,
-        // NM_DEVICE_TYPE_WIREGUARD
-        29 => ConnectionKind::Vpn,
-        // NM_DEVICE_TYPE_WIFI_P2P
-        // 30 => ConnectionKind::,
-        // NM_DEVICE_TYPE_VRF
-        // 31 => ConnectionKind::,
-        // NM_DEVICE_TYPE_LOOPBACK
-        // 32 => ConnectionKind::,
-        // NM_DEVICE_TYPE_HSR
-        // 33 => ConnectionKind::,
-        // NM_DEVICE_TYPE_IPVLAN
-        // 34 => ConnectionKind::,
+/// NetworkManager DeviceType is a D-Bus unsigned 32-bit NMDeviceType:
+/// https://networkmanager.dev/docs/api/latest/nm-dbus-types.html
+///
+/// Only map types that have an unambiguous counterpart in the sidebar.
+/// Unknown/generic, new and unsupported types keep the kernel/name fallback.
+/// In particular, TUN/TAP or an IP tunnel alone does not establish a VPN,
+/// and bond/VLAN interfaces can carry the host's ordinary network traffic.
+pub fn connection_kind_from_nm_id(if_type: u32, fallback: ConnectionKind) -> ConnectionKind {
+    let kind = match if_type {
+        1 => ConnectionKind::Wired,        // ETHERNET
+        2 => ConnectionKind::Wireless,     // WIFI (not WIFI_P2P)
+        5 => ConnectionKind::Bluetooth,    // BT
+        8 => ConnectionKind::Wwan,         // MODEM
+        9 => ConnectionKind::InfiniBand,   // INFINIBAND
+        13 | 26 => ConnectionKind::Bridge, // BRIDGE, OVS_BRIDGE
+        20 => ConnectionKind::Virtual,     // VETH
+        29 => ConnectionKind::Vpn,         // WIREGUARD
         _ => ConnectionKind::Other,
+    };
+    merge_connection_kind(fallback, kind)
+}
+
+/// Optional metadata may refine the kernel classification, but cannot erase
+/// a useful fallback merely because its type is unknown. Docker and Multipass
+/// are more specific labels for virtual links than NM's bridge/veth types;
+/// preserving them also keeps the existing sidebar virtual-adapter policy.
+pub(super) fn merge_connection_kind(
+    kernel: ConnectionKind,
+    metadata: ConnectionKind,
+) -> ConnectionKind {
+    match (kernel, metadata) {
+        (_, ConnectionKind::Other)
+        | (
+            ConnectionKind::Docker | ConnectionKind::Multipass,
+            ConnectionKind::Bridge | ConnectionKind::Virtual,
+        ) => kernel,
+        _ => metadata,
     }
 }
 
@@ -126,5 +90,59 @@ pub fn connection_kind_from_name(if_name: &str) -> ConnectionKind {
         }
     } else {
         ConnectionKind::Other
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ConnectionKind::*;
+
+    #[test]
+    fn nm_types_refine_ambiguous_names_without_erasing_virtual_subtypes() {
+        for (name, nm_id, expected) in [
+            ("veth123", 20, Virtual),
+            ("renamed-peer", 20, Virtual),
+            ("docker0", 13, Docker),
+            ("mpqemubr0", 13, Multipass),
+            ("mpqemubr0", 14, Multipass),
+            ("br0", 13, Bridge),
+            ("renamed-bridge", 26, Bridge),
+            ("vpn0", 16, Vpn),
+            ("vpn0", 17, Vpn),
+            ("wg0", 29, Vpn),
+            ("renamed-wg", 29, Vpn),
+            ("tun0", 16, Other),
+            ("tap0", 16, Other),
+            ("wan.42", 11, Other),
+            ("wlan0", 2, Wireless),
+            ("renamed-wifi", 2, Wireless),
+            ("enp2s0", 1, Wired),
+            ("renamed-ethernet", 1, Wired),
+            ("wwan0", 8, Wwan),
+            ("ib0", 9, InfiniBand),
+            ("bnep0", 5, Bluetooth),
+        ] {
+            assert_eq!(
+                connection_kind_from_nm_id(nm_id, connection_kind_from_name(name)),
+                expected,
+                "{name}: NMDeviceType={nm_id}"
+            );
+        }
+    }
+
+    #[test]
+    fn uninformative_nm_types_preserve_kernel_classification() {
+        for nm_id in [0, 3, 4, 10, 11, 12, 14, 15, 16, 17, 35, u32::MAX] {
+            for fallback in [
+                Other, Bridge, Docker, Multipass, Virtual, Vpn, Wired, Wireless,
+            ] {
+                assert_eq!(
+                    connection_kind_from_nm_id(nm_id, fallback),
+                    fallback,
+                    "NMDeviceType={nm_id}"
+                );
+            }
+        }
     }
 }

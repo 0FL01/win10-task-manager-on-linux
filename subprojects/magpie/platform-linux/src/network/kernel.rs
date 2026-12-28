@@ -95,7 +95,7 @@ fn merge_metadata(kernel: &mut Connection, optional: &Connection, addresses: Opt
         return;
     }
     kernel.device_name.clone_from(&optional.device_name);
-    kernel.kind = optional.kind;
+    kernel.kind = util::merge_connection_kind(kernel.kind(), optional.kind()) as i32;
     kernel.state = merge_kernel_state(optional.state(), kernel.state()) as i32;
     if kernel.kind == ConnectionKind::Wireless as i32
         && kernel.state() == ConnectionState::Connected
@@ -228,6 +228,47 @@ mod tests {
             merge_kernel_state(ConnectionState::Unknown, ConnectionState::Disconnected),
             ConnectionState::Disconnected
         );
+    }
+
+    #[test]
+    fn optional_metadata_preserves_network_classification_contract() {
+        use ConnectionKind::*;
+        for (kernel_kind, metadata_kind, expected) in [
+            (Virtual, Other, Virtual),
+            (Multipass, Other, Multipass),
+            (Docker, Bridge, Docker),
+            (Multipass, Bridge, Multipass),
+            (Multipass, Virtual, Multipass),
+            (Bridge, Other, Bridge),
+            (Vpn, Other, Vpn),
+            (Other, Virtual, Virtual),
+            (Other, Wireless, Wireless),
+            (Other, Wired, Wired),
+            (Wireless, Wwan, Wwan),
+        ] {
+            let mut kernel = Connection {
+                kind: kernel_kind as i32,
+                hw_address: "01:02:03:04:05:06".into(),
+                tx_total_bytes: 987,
+                ..Default::default()
+            };
+            let mut metadata = Connection {
+                kind: metadata_kind as i32,
+                hw_address: "01:02:03:04:05:07".into(),
+                ..Default::default()
+            };
+            // A stale identity cannot modify even otherwise meaningful metadata.
+            merge_metadata(&mut kernel, &metadata, None);
+            assert_eq!(kernel.kind(), kernel_kind);
+            metadata.hw_address.clone_from(&kernel.hw_address);
+            merge_metadata(&mut kernel, &metadata, None);
+            assert_eq!(
+                kernel.kind(),
+                expected,
+                "{kernel_kind:?} + {metadata_kind:?}"
+            );
+            assert_eq!(kernel.tx_total_bytes, 987);
+        }
     }
 
     #[test]

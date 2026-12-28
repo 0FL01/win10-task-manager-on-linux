@@ -83,7 +83,7 @@ impl NetworkWrapper {
         };
 
         conn.kind = match sync!(rt, device_proxy.get_property::<u32>("DeviceType")) {
-            Ok(p) => util::connection_kind_from_nm_id(u64::from(p)),
+            Ok(p) => util::connection_kind_from_nm_id(p, util::connection_kind_from_name(iface)),
             Err(e) => {
                 if !magpie_platform::profile::metric_error(
                     magpie_platform::profile::MetricError::NetworkType,
