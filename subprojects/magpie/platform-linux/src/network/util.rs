@@ -96,32 +96,31 @@ pub fn connection_kind_from_name(if_name: &str) -> ConnectionKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ConnectionKind::*;
 
     #[test]
     fn nm_types_refine_ambiguous_names_without_erasing_virtual_subtypes() {
         for (name, nm_id, expected) in [
-            ("veth123", 20, Virtual),
-            ("renamed-peer", 20, Virtual),
-            ("docker0", 13, Docker),
-            ("mpqemubr0", 13, Multipass),
-            ("mpqemubr0", 14, Multipass),
-            ("br0", 13, Bridge),
-            ("renamed-bridge", 26, Bridge),
-            ("vpn0", 16, Vpn),
-            ("vpn0", 17, Vpn),
-            ("wg0", 29, Vpn),
-            ("renamed-wg", 29, Vpn),
-            ("tun0", 16, Other),
-            ("tap0", 16, Other),
-            ("wan.42", 11, Other),
-            ("wlan0", 2, Wireless),
-            ("renamed-wifi", 2, Wireless),
-            ("enp2s0", 1, Wired),
-            ("renamed-ethernet", 1, Wired),
-            ("wwan0", 8, Wwan),
-            ("ib0", 9, InfiniBand),
-            ("bnep0", 5, Bluetooth),
+            ("veth123", 20, ConnectionKind::Virtual),
+            ("renamed-peer", 20, ConnectionKind::Virtual),
+            ("docker0", 13, ConnectionKind::Docker),
+            ("mpqemubr0", 13, ConnectionKind::Multipass),
+            ("mpqemubr0", 14, ConnectionKind::Multipass),
+            ("br0", 13, ConnectionKind::Bridge),
+            ("renamed-bridge", 26, ConnectionKind::Bridge),
+            ("vpn0", 16, ConnectionKind::Vpn),
+            ("vpn0", 17, ConnectionKind::Vpn),
+            ("wg0", 29, ConnectionKind::Vpn),
+            ("renamed-wg", 29, ConnectionKind::Vpn),
+            ("tun0", 16, ConnectionKind::Other),
+            ("tap0", 16, ConnectionKind::Other),
+            ("wan.42", 11, ConnectionKind::Other),
+            ("wlan0", 2, ConnectionKind::Wireless),
+            ("renamed-wifi", 2, ConnectionKind::Wireless),
+            ("enp2s0", 1, ConnectionKind::Wired),
+            ("renamed-ethernet", 1, ConnectionKind::Wired),
+            ("wwan0", 8, ConnectionKind::Wwan),
+            ("ib0", 9, ConnectionKind::InfiniBand),
+            ("bnep0", 5, ConnectionKind::Bluetooth),
         ] {
             assert_eq!(
                 connection_kind_from_nm_id(nm_id, connection_kind_from_name(name)),
@@ -135,7 +134,14 @@ mod tests {
     fn uninformative_nm_types_preserve_kernel_classification() {
         for nm_id in [0, 3, 4, 10, 11, 12, 14, 15, 16, 17, 35, u32::MAX] {
             for fallback in [
-                Other, Bridge, Docker, Multipass, Virtual, Vpn, Wired, Wireless,
+                ConnectionKind::Other,
+                ConnectionKind::Bridge,
+                ConnectionKind::Docker,
+                ConnectionKind::Multipass,
+                ConnectionKind::Virtual,
+                ConnectionKind::Vpn,
+                ConnectionKind::Wired,
+                ConnectionKind::Wireless,
             ] {
                 assert_eq!(
                     connection_kind_from_nm_id(nm_id, fallback),

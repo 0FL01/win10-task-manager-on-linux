@@ -232,19 +232,62 @@ mod tests {
 
     #[test]
     fn optional_metadata_preserves_network_classification_contract() {
-        use ConnectionKind::*;
         for (kernel_kind, metadata_kind, expected) in [
-            (Virtual, Other, Virtual),
-            (Multipass, Other, Multipass),
-            (Docker, Bridge, Docker),
-            (Multipass, Bridge, Multipass),
-            (Multipass, Virtual, Multipass),
-            (Bridge, Other, Bridge),
-            (Vpn, Other, Vpn),
-            (Other, Virtual, Virtual),
-            (Other, Wireless, Wireless),
-            (Other, Wired, Wired),
-            (Wireless, Wwan, Wwan),
+            (
+                ConnectionKind::Virtual,
+                ConnectionKind::Other,
+                ConnectionKind::Virtual,
+            ),
+            (
+                ConnectionKind::Multipass,
+                ConnectionKind::Other,
+                ConnectionKind::Multipass,
+            ),
+            (
+                ConnectionKind::Docker,
+                ConnectionKind::Bridge,
+                ConnectionKind::Docker,
+            ),
+            (
+                ConnectionKind::Multipass,
+                ConnectionKind::Bridge,
+                ConnectionKind::Multipass,
+            ),
+            (
+                ConnectionKind::Multipass,
+                ConnectionKind::Virtual,
+                ConnectionKind::Multipass,
+            ),
+            (
+                ConnectionKind::Bridge,
+                ConnectionKind::Other,
+                ConnectionKind::Bridge,
+            ),
+            (
+                ConnectionKind::Vpn,
+                ConnectionKind::Other,
+                ConnectionKind::Vpn,
+            ),
+            (
+                ConnectionKind::Other,
+                ConnectionKind::Virtual,
+                ConnectionKind::Virtual,
+            ),
+            (
+                ConnectionKind::Other,
+                ConnectionKind::Wireless,
+                ConnectionKind::Wireless,
+            ),
+            (
+                ConnectionKind::Other,
+                ConnectionKind::Wired,
+                ConnectionKind::Wired,
+            ),
+            (
+                ConnectionKind::Wireless,
+                ConnectionKind::Wwan,
+                ConnectionKind::Wwan,
+            ),
         ] {
             let mut kernel = Connection {
                 kind: kernel_kind as i32,
