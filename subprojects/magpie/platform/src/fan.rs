@@ -19,6 +19,7 @@
  */
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use crate::profile::{self, Domain, Phase, QueueTicket, Span};
 use parking_lot::Mutex;
@@ -43,13 +44,28 @@ pub trait FanCache {
     fn cached_temperatures(&self) -> &[TemperatureSensor];
 }
 
+struct CachedFans {
+    list: FanList,
+    observed_at: Option<Instant>,
+}
+
+impl CachedFans {
+    fn snapshot_at(&self, now: Instant) -> FanList {
+        let mut list = self.list.clone();
+        list.sample_age_ms = self.observed_at.map(|at| {
+            u64::try_from(now.saturating_duration_since(at).as_millis()).unwrap_or(u64::MAX)
+        });
+        list
+    }
+}
+
 pub struct FanHandler<FC>
 where
     FC: FanCache,
 {
     pub(crate) fan: Mutex<FC>,
     /// Fans and temperatures are published together, as one coherent snapshot.
-    pub(crate) local_cache: Mutex<FanList>,
+    local_cache: Mutex<CachedFans>,
     refreshing: AtomicBool,
 }
 
@@ -70,10 +86,12 @@ where
         let _profile = Span::new(Phase::Init(Domain::Fans));
         Self {
             fan: Mutex::new(FC::new()),
-            local_cache: Mutex::new(FanList {
-                fans: Vec::new(),
-                temperatures: Vec::new(),
-                ready: Some(false),
+            local_cache: Mutex::new(CachedFans {
+                list: FanList {
+                    ready: Some(false),
+                    ..Default::default()
+                },
+                observed_at: None,
             }),
             refreshing: AtomicBool::new(false),
         }
@@ -82,15 +100,25 @@ where
     pub fn refresh(&self) {
         let refresh = Span::new(Phase::Refresh(Domain::Fans));
         let mut fan = self.fan.lock();
+        // Stamp before I/O, not after a potentially slow device read.
+        let observed_at = Instant::now();
         fan.refresh();
         drop(refresh);
         let mut publish = Span::new(Phase::Publish(Domain::Fans));
         publish.items(fan.cached_entries().len() + fan.cached_temperatures().len());
-        *self.local_cache.lock() = FanList {
-            fans: fan.cached_entries().to_vec(),
-            temperatures: fan.cached_temperatures().to_vec(),
-            ready: Some(true),
+        *self.local_cache.lock() = CachedFans {
+            list: FanList {
+                fans: fan.cached_entries().to_vec(),
+                temperatures: fan.cached_temperatures().to_vec(),
+                ready: Some(true),
+                sample_age_ms: None,
+            },
+            observed_at: Some(observed_at),
         };
+    }
+
+    pub fn snapshot(&self) -> FanList {
+        self.local_cache.lock().snapshot_at(Instant::now())
     }
 
     pub fn refresh_async(&'static self, thread_pool: &ThreadPool) {
@@ -109,5 +137,34 @@ where
 
             log::debug!("PERF: Refreshed fan connections in {:?}", start.elapsed());
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn cooling_snapshot_age_reflects_cached_observation_not_request_time() {
+        let now = Instant::now();
+        let mut cache = CachedFans {
+            list: FanList::default(),
+            observed_at: None,
+        };
+        assert_eq!(cache.snapshot_at(now).sample_age_ms, None);
+        cache.observed_at = Some(now);
+        assert_eq!(
+            cache
+                .snapshot_at(now + Duration::from_millis(12))
+                .sample_age_ms,
+            Some(12)
+        );
+        assert_eq!(
+            cache
+                .snapshot_at(now + Duration::from_secs(120))
+                .sample_age_ms,
+            Some(120_000)
+        );
     }
 }

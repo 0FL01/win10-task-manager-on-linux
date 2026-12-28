@@ -74,6 +74,9 @@ message FansResponse {
     repeated TemperatureSensor temperatures = 2;
     // False until the first inventory completed; absent from legacy daemons
     optional bool ready = 3;
+    // Age of the oldest observation in this asynchronous sample, calculated
+    // when the response is requested. Absent before any refresh / legacy daemon.
+    optional uint64 sample_age_ms = 4;
   }
 
   oneof response {

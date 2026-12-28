@@ -717,7 +717,7 @@ fn gather_from_magpie(ctx: ThreadCtx) {
                 readings.inventories_pending |= cooling.ready == Some(false);
                 readings.fans = cooling.fans;
                 readings.temperatures = cooling.temperatures;
-                apply_apple_temperatures(&mut readings);
+                apply_apple_temperatures(&mut readings, cooling.sample_age_ms, ctx.interval() * 3);
             }
             // A failed request keeps the inventory, but its values are no longer current
             None => mark_cooling_unknown(&mut readings),
@@ -802,13 +802,21 @@ fn gather_from_magpie(ctx: ThreadCtx) {
 }
 
 /// Apple Silicon exposes cluster and GPU sensors on the SMC, not on the
-/// cpufreq/DRM devices. Reuse this cycle's cooling sample, never the SoC
-/// aggregate or the previous cycle. Native device readings take priority.
-fn apply_apple_temperatures(readings: &mut Readings) {
-    let mut cpu = None;
-    let mut gpu = None;
+/// cpufreq/DRM devices. The cooling snapshot is asynchronous; use a recent
+/// observation (same freshness bound as hardware samples), never a stale or
+/// unversioned cache. Native device readings take priority.
+fn apply_apple_temperatures(
+    readings: &mut Readings,
+    sample_age_ms: Option<u64>,
+    max_age: Duration,
+) {
     readings.cpu_temperature_sensor = None;
     readings.gpu_temperature_sensors.clear();
+    if !sample_age_ms.is_some_and(|age| Duration::from_millis(age) <= max_age) {
+        return;
+    }
+    let mut cpu = None;
+    let mut gpu = None;
     for (position, sensor) in readings.temperatures.iter().enumerate() {
         if sensor.chip.as_ref().and_then(|chip| chip.name.as_deref()) != Some("macsmc_hwmon") {
             continue;
@@ -1430,7 +1438,17 @@ mod tests {
             sensor("GPU Temperature 3", None),
             sensor("Battery Hotspot", Some(55000)),
         ];
-        apply_apple_temperatures(&mut r);
+        let max_age = Duration::from_secs(3);
+        // Missing age from legacy daemons and over-age asynchronous samples
+        // must never become current CPU/GPU temperatures.
+        for age in [None, Some(3001), Some(120_000)] {
+            apply_apple_temperatures(&mut r, age, max_age);
+            assert_eq!(r.cpu.temperature_celsius, None);
+            assert_eq!(r.gpus[apple].temperature_c, None);
+            assert!(r.cpu_temperature_sensor.is_none());
+            assert!(r.gpu_temperature_sensors.is_empty());
+        }
+        apply_apple_temperatures(&mut r, Some(3000), max_age);
         assert_eq!(r.cpu.temperature_celsius, Some(41.5));
         assert_eq!(r.gpus[apple].temperature_c, Some(33.75));
         assert_eq!(r.cpu_temperature_sensor, Some(0));
@@ -1439,11 +1457,13 @@ mod tests {
         assert_eq!(r.gpus["0000:01:00.0"].temperature_c, None);
         r.cpu.temperature_celsius = Some(30.);
         r.gpus.get_mut(apple).unwrap().temperature_c = Some(40.);
-        apply_apple_temperatures(&mut r);
-        assert_eq!(r.cpu.temperature_celsius, Some(30.));
-        assert_eq!(r.gpus[apple].temperature_c, Some(40.));
-        assert_eq!(r.cpu_temperature_sensor, None);
-        assert!(r.gpu_temperature_sensors.is_empty());
+        for age in [None, Some(0), Some(3001)] {
+            apply_apple_temperatures(&mut r, age, max_age);
+            assert_eq!(r.cpu.temperature_celsius, Some(30.));
+            assert_eq!(r.gpus[apple].temperature_c, Some(40.));
+            assert_eq!(r.cpu_temperature_sensor, None);
+            assert!(r.gpu_temperature_sensors.is_empty());
+        }
     }
 
     fn reading(total: f32) -> Readings {

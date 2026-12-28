@@ -284,7 +284,7 @@ where
     }
 
     pub fn fans(&self) -> fan::FanList {
-        self.fans.local_cache.lock().clone()
+        self.fans.snapshot()
     }
 
     pub fn gpus(&self) -> HashMap<String, Gpu> {
