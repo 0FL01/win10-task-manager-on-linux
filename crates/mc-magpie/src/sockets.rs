@@ -250,7 +250,7 @@ fn tcp_request(kind: DumpRequest) -> ([u8; NLMSG_HDR + 60], usize, u16) {
 
 fn kernel_peer(peer: &libc::sockaddr_nl, len: libc::socklen_t) -> bool {
     len as usize >= std::mem::size_of::<libc::sockaddr_nl>()
-        && peer.nl_family == libc::AF_NETLINK as _
+        && peer.nl_family == libc::AF_NETLINK as libc::sa_family_t
         && peer.nl_pid == 0
         && peer.nl_groups == 0
 }
