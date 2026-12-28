@@ -14,8 +14,8 @@ Otherwise incomplete identity shows Unknown, never an arbitrary single stick. Fu
 two-line (60 px) / three-line (66 px) row sizing rule is preserved; CPU, RAM and
 battery groups now normally use three lines. Fonts and colours remain unchanged.
 For SMC-derived CPU/GPU temperatures the hover text identifies the hottest sensor
-by label, reading and hwmon channel. Partial GPU coverage is explained separately
-on hover, not appended to the temperature; other status indicators stay visible.
+by label, reading and hwmon channel. Partial GPU coverage remains visible in the
+sidebar status, with its explanation on hover alongside sensor details.
 
 Memory capacity (own design): the top-right model line contains the
 installed capacity, or OS-managed capacity when the installed total is unknown,

@@ -511,7 +511,8 @@ impl DevicePage for GpuPage {
                 Some(source) => format!("{source}\n\n{reason}"),
                 None => reason,
             });
-        } else if state != TelemetryState::Available {
+        }
+        if state != TelemetryState::Available {
             self.summary
                 .info2
                 .push_str(&format!(" · {}", state_name(state)));
@@ -965,7 +966,7 @@ mod tests {
     }
 
     #[test]
-    fn partial_gpu_sidebar_keeps_the_sensor_and_coverage_in_hover_only() {
+    fn partial_gpu_sidebar_keeps_coverage_visible_and_sensor_details_in_hover() {
         let (mut page, config, mut readings, mut snapshot) = setup();
         let id = "test-adapter";
         snapshot.devices.get_mut(id).unwrap().usage.state = TelemetryState::Partial;
@@ -983,7 +984,10 @@ mod tests {
             ..Default::default()
         });
         feed(&mut page, &config, &readings, &snapshot);
-        assert_eq!(page.summary.info2, "37% (41 °C)");
+        assert_eq!(
+            page.summary.info2,
+            format!("37% (41 °C) · {}", state_name(TelemetryState::Partial))
+        );
         let tip = page.summary.tooltip.as_deref().unwrap();
         assert!(tip.contains("GPU Temperature 2"));
         assert!(tip.contains("hwmon6/temp24_input"));
