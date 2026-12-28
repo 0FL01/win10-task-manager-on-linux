@@ -208,6 +208,19 @@ impl DetailsPage {
 
     fn sort_entries(&mut self) {
         let column = self.list.sort_column;
+        // Name is the default column, including when this tab is not visible.
+        // Allocate the full Unicode lowercase key once per row, not twice per
+        // comparison. Descending reverses the tie key too, preserving stability.
+        if !matches!(column, 1..=9) {
+            if self.list.sort_order == SortOrder::Descending {
+                self.entries
+                    .sort_by_cached_key(|e| std::cmp::Reverse((e.name.to_lowercase(), e.pid)));
+            } else {
+                self.entries
+                    .sort_by_cached_key(|e| (e.name.to_lowercase(), e.pid));
+            }
+            return;
+        }
         self.entries.sort_by(|a, b| {
             let known = |e: &Entry| match column {
                 6 => e.gpu.usage.percent.is_some(),
@@ -234,7 +247,7 @@ impl DetailsPage {
                 7 => a.gpu.usage.engine.cmp(&b.gpu.usage.engine),
                 8 => a.gpu.dedicated.cmp(&b.gpu.dedicated),
                 9 => a.gpu.shared.cmp(&b.gpu.shared),
-                _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+                _ => unreachable!("name sorting handled above"),
             }
             .then(a.pid.cmp(&b.pid));
             if self.list.sort_order == SortOrder::Descending {
@@ -342,6 +355,73 @@ impl DetailsPage {
 #[cfg(test)]
 mod tests {
     use super::FlatListItem;
+
+    #[test]
+    fn name_sort_matches_legacy_unicode_and_pid_ties() {
+        use mc_core::config::SortOrder;
+        let mut data = mc_magpie::synthetic_readings(0, 100);
+        let names = [
+            "alpha",
+            "ALPHA",
+            "z",
+            "İ",
+            "i\u{307}",
+            "ΟΣ",
+            "ος",
+            "Οσ",
+            "Ж",
+            "ж",
+            "日本語",
+            "",
+            "straße",
+            "STRASSE",
+            "a",
+            "A",
+        ];
+        for (index, process) in data.running_processes.values_mut().enumerate() {
+            process.name = names[index % names.len()].into();
+        }
+        let mut page = super::DetailsPage::default();
+        for order in [SortOrder::Ascending, SortOrder::Descending, SortOrder::None] {
+            page.list.sort_column = 0;
+            page.list.sort_order = order;
+            page.update(&data, &Default::default());
+            let mut expected = data.running_processes.values().collect::<Vec<_>>();
+            expected.sort_by(|a, b| {
+                let cmp = a
+                    .name
+                    .to_lowercase()
+                    .cmp(&b.name.to_lowercase())
+                    .then(a.pid.cmp(&b.pid));
+                if order == SortOrder::Descending {
+                    cmp.reverse()
+                } else {
+                    cmp
+                }
+            });
+            assert_eq!(
+                page.entries.iter().map(|e| e.pid).collect::<Vec<_>>(),
+                expected.iter().map(|e| e.pid).collect::<Vec<_>>()
+            );
+            let selected_pid = page.entries[3].pid;
+            let _cached = page.entries[3].row();
+            page.list.sort_order = if order == SortOrder::Descending {
+                SortOrder::Ascending
+            } else {
+                SortOrder::Descending
+            };
+            page.sort_entries();
+            assert!(
+                page.entries
+                    .iter()
+                    .find(|e| e.pid == selected_pid)
+                    .unwrap()
+                    .row
+                    .get()
+                    .is_some()
+            );
+        }
+    }
 
     #[test]
     fn details_cache_follows_sort_and_expires_on_refresh() {

@@ -2053,6 +2053,7 @@ mod tests {
             ("CPU", "Prozessor"),
             ("Memory", "Arbeitsspeicher"),
             ("Processes", "Prozesse"),
+            ("Running", "Läuft"),
         ];
         let count = messages.len() as u32;
         let mut bytes = vec![];
@@ -3491,6 +3492,82 @@ mod tests {
         app.set_page(MainPage::Details);
         assert!(app.table_filter.is_none());
         assert!(app.apps.selected.is_none());
+    }
+
+    #[test]
+    fn details_name_sort_keeps_paused_generation_selection_and_locale() {
+        use mc_core::i18n::LoadedLanguage;
+        use mc_magpie::magpie_types::processes::ProcessState;
+
+        let ctx = Context::default();
+        let root =
+            std::env::temp_dir().join(format!("tm-i18n-details-sort-{}", std::process::id()));
+        language_fixture(&root.join("de/LC_MESSAGES/taskmanager.mo"));
+        LoadedLanguage::load(&root, LocaleChoice::English).activate();
+        let mut app = switching_app(&ctx, 8, MainPage::Details);
+        let mut initial = mc_magpie::synthetic_readings(2, 8);
+        for (pid, name) in [(100, "alpha"), (101, "ALPHA"), (102, "beta")] {
+            let process = initial.running_processes.get_mut(&pid).unwrap();
+            process.name = name.into();
+            process.state = ProcessState::Running as i32;
+        }
+        app.ingest_readings(Some(initial), false);
+        let output = pass(&ctx, &mut app, vec![]);
+        let alpha = text_center(&output, "alpha").unwrap();
+        let upper = text_center(&output, "ALPHA").unwrap();
+        let beta = text_center(&output, "beta").unwrap();
+        // True Unicode lowercase keys tie by PID in the actual rendered list.
+        assert!(alpha.y < upper.y && upper.y < beta.y);
+        assert!(shows(&output, "Running"));
+        pass(&ctx, &mut app, press(alpha));
+        pass(&ctx, &mut app, release(alpha));
+        assert_eq!(app.details.selected_pid(), Some(100));
+
+        app.config.app_update_paused = true;
+        let count = app.stats.readings_applied;
+        let mut pending = mc_magpie::synthetic_readings(3, 8);
+        for (pid, name) in [(100, "omega"), (101, "ALPHA"), (102, "beta")] {
+            let process = pending.running_processes.get_mut(&pid).unwrap();
+            process.name = name.into();
+            process.state = ProcessState::Running as i32;
+        }
+        app.ingest_readings(Some(pending), false);
+        assert!(app.stashed.is_some());
+        assert_eq!(app.stats.readings_applied, count);
+
+        // Relocalization is presentation-only and must sort the displayed
+        // generation, never a newer paused reading. Switch tabs in between.
+        app.set_page(MainPage::Performance);
+        LoadedLanguage::load(&root, LocaleChoice::Language("de")).activate();
+        app.relocalize();
+        app.set_page(MainPage::Details);
+        let output = pass(&ctx, &mut app, vec![]);
+        assert!(shows(&output, "Läuft"));
+        assert!(!shows(&output, "omega"));
+        assert!(
+            text_center(&output, "alpha").unwrap().y < text_center(&output, "ALPHA").unwrap().y
+        );
+        assert_eq!(app.details.selected_pid(), Some(100));
+        assert_eq!(app.stats.readings_applied, count);
+        assert!(app.config.app_update_paused);
+
+        // Apply exactly the pending display generation via Refresh now. The
+        // selected PID keeps its identity while the name changes position.
+        app.execute(&ctx, Command::RefreshNow);
+        app.ingest_readings(None, false);
+        let output = pass(&ctx, &mut app, vec![]);
+        assert!(shows(&output, "omega"));
+        assert!(!shows(&output, "alpha"));
+        assert!(text_center(&output, "ALPHA").unwrap().y < text_center(&output, "beta").unwrap().y);
+        assert!(text_center(&output, "beta").unwrap().y < text_center(&output, "omega").unwrap().y);
+        assert!(shows(&output, "Läuft"));
+        assert_eq!(app.details.selected_pid(), Some(100));
+        assert_eq!(app.stats.readings_applied, count + 1);
+        assert!(app.stashed.is_none());
+        assert!(app.config.app_update_paused);
+
+        LoadedLanguage::load(&root, LocaleChoice::English).activate();
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
