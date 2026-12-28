@@ -1739,6 +1739,138 @@ mod tests {
     }
 
     #[test]
+    fn mixed_inventory_keeps_native_pid_fence_and_covered_client_semantics() {
+        use std::time::Duration;
+
+        let root = GpuFixture::new();
+        let pid = std::process::id();
+        let current =
+            fdinfo::starttime_from_stat(&std::fs::read_to_string("/proc/self/stat").unwrap())
+                .unwrap();
+        let owner = pid.checked_add(1).unwrap();
+        let write_process = |pid: u32, start: u64, counter: u64| {
+            let path = root.0.join(pid.to_string());
+            std::fs::create_dir_all(path.join("fdinfo")).unwrap();
+            let mut fields = vec!["0".to_owned(); 20];
+            fields[18] = start.to_string();
+            std::fs::write(
+                path.join("stat"),
+                format!("{pid} (fixture) S {}", fields.join(" ")),
+            )
+            .unwrap();
+            // The same DRM client is shared by two owners and two FDs.
+            let fd = format!("drm-driver: amdgpu\ndrm-pdev: 0000:01:00.0\ndrm-client-id: 42\ndrm-engine-gfx: {counter} ns\ndrm-engine-capacity-gfx: 2\ndrm-memory-vram: 4 KiB\n");
+            for file in ["0", "1"] {
+                std::fs::write(path.join("fdinfo").join(file), &fd).unwrap();
+            }
+        };
+        write_process(pid, current, 1_000_000_000);
+        write_process(owner, 20, 1_000_000_000);
+        let mut collector = fdinfo::Collector::default();
+        let mut devices = vec![fdinfo::Device {
+            id: "0000:01:00.0".into(),
+            driver: "amdgpu".into(),
+            nodes: vec![],
+            generation: 1,
+            covered: true,
+            sysfs_device: None,
+        }];
+        let covered = collector.collect(&root.0, &devices, Duration::from_secs(1));
+        assert!(!native_identities_required(
+            covered.contains_key(&devices[0].id),
+            0x1002,
+            Some("amdgpu")
+        ));
+        assert_eq!(covered[&devices[0].id].clients.len(), 1);
+        assert_eq!(covered[&devices[0].id].clients[0].owners.len(), 2);
+
+        devices.push(fdinfo::Device {
+            id: "0000:02:00.0".into(),
+            driver: "nvidia".into(),
+            nodes: vec![],
+            generation: 2,
+            covered: false,
+            sysfs_device: None,
+        });
+        write_process(pid, current, 3_000_000_000);
+        write_process(owner, 20, 3_000_000_000);
+        let mixed = collector.collect(&root.0, &devices, Duration::from_secs(3));
+        assert!(native_identities_required(
+            mixed.contains_key(&devices[1].id),
+            0x10de,
+            Some("nvidia")
+        ));
+        let client = &mixed[&devices[0].id].clients[0];
+        assert_eq!(mixed[&devices[0].id].clients.len(), 1);
+        assert_eq!(client.owners.len(), 2);
+        assert_eq!(client.overall_usage_percent, Some(50.));
+        assert_eq!(client.dedicated_memory_bytes, Some(4096));
+
+        let gpu = || Gpu {
+            processes: HashMap::from([(
+                pid,
+                Process {
+                    gpu_usage_percent: Some(25.),
+                    ..Default::default()
+                },
+            )]),
+            ..Default::default()
+        };
+        let mut accepted = gpu();
+        let mut telemetry = GpuTelemetry::default();
+        native_clients(
+            &mut accepted,
+            &mut telemetry,
+            true,
+            &fdinfo::process_identities(&root.0),
+        );
+        assert_eq!(telemetry.clients[0].owners[0].start_time_ticks, current);
+        assert_eq!(telemetry.clients[0].overall_usage_percent, Some(25.));
+
+        // A newly uncovered device must keep the pre-query generation fence.
+        devices.truncate(1);
+        devices[0].covered = false;
+        let uncovered = collector.collect(&root.0, &devices, Duration::from_secs(4));
+        assert!(native_identities_required(
+            uncovered.contains_key(&devices[0].id),
+            0x1002,
+            Some("amdgpu")
+        ));
+        // Simulate a changed generation between the pre-query fixture and the
+        // actual current-process post-query stat. No real PID reuse is needed.
+        write_process(pid, current ^ 1, 3_000_000_000);
+        let mut rejected = gpu();
+        let mut telemetry = GpuTelemetry::default();
+        native_clients(
+            &mut rejected,
+            &mut telemetry,
+            true,
+            &fdinfo::process_identities(&root.0),
+        );
+        assert!(telemetry.clients.is_empty());
+        assert!(rejected.processes.is_empty());
+        assert_eq!(
+            telemetry.observations[0].state,
+            TelemetryState::Stale as i32
+        );
+        assert_eq!(telemetry.observations[0].start_time_ticks, Some(current));
+
+        // A covered failed scan still returns a keyed Stale sample, never a
+        // native fallback or an invented idle value.
+        devices[0].covered = true;
+        let failed = collector.collect(&root.0.join("missing"), &devices, Duration::from_secs(5));
+        assert!(!native_identities_required(
+            failed.contains_key(&devices[0].id),
+            0x1002,
+            Some("amdgpu")
+        ));
+        let failed = &failed[&devices[0].id];
+        assert_eq!(failed.state, Some(TelemetryState::Stale));
+        assert!(failed.clients.is_empty());
+        assert!(failed.engines.is_empty());
+    }
+
+    #[test]
     fn drm_inventory_skips_only_the_apple_display_controller() {
         let gpu = drm_device("582600000.gpu", Bus::Platform, "aurora", 0);
         let mut display = drm_device("display-subsystem", Bus::Platform, "apple-drm", 1);
