@@ -83,6 +83,21 @@ fn task_path(pid: u32) -> ArrayString<21> {
     path
 }
 
+/// PID numbers can be recycled between scans, especially while app scanning is
+/// reduced. Never carry rate baselines across generations or unknown identities.
+fn matching_previous_process(
+    process: Option<Process>,
+    stats: Option<ProcessStats>,
+    start_time_ticks: Option<u64>,
+) -> Option<(Process, ProcessStats)> {
+    let process = process?;
+    if start_time_ticks.is_some() && process.start_time_ticks == start_time_ticks {
+        Some((process, stats?))
+    } else {
+        None
+    }
+}
+
 pub struct ProcessCache {
     processes: HashMap<u32, Process>,
     process_stats: HashMap<u32, ProcessStats>,
@@ -237,10 +252,14 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
                 })
                 .unwrap_or([0; 7]);
 
-            let (mut process, mut stats) = match old_processes.remove(&pid) {
+            let start_time_ticks = stat::start_time_ticks(&stat_parsed);
+            let (mut process, mut stats) = match matching_previous_process(
+                old_processes.remove(&pid),
+                old_stats.remove(&pid),
+                start_time_ticks,
+            ) {
                 None => (Process::default(), ProcessStats::default()),
-                Some(mut process) => {
-                    let stats = unsafe { old_stats.remove(&pid).unwrap_unchecked() };
+                Some((mut process, stats)) => {
                     let delta_time = now - stats.raw_stats.timestamp;
 
                     let prev_utime = stats.raw_stats.user_jiffies;
@@ -361,7 +380,7 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
             });
 
             process.pid = pid;
-            process.start_time_ticks = stat::start_time_ticks(&stat_parsed);
+            process.start_time_ticks = start_time_ticks;
             process.name = stat::name(&stat_parsed).to_string();
             process.cmd = cmd;
             process.exe = exe;
@@ -407,5 +426,47 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
 
     fn cached_entries(&self) -> &HashMap<u32, Process> {
         &self.processes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_known_matching_generation_can_reuse_process_rates() {
+        let previous = Process {
+            pid: 42,
+            start_time_ticks: Some(123),
+            ..Default::default()
+        };
+        let mut stats = ProcessStats::default();
+        stats.raw_stats.user_jiffies = 5000;
+        stats.raw_stats.disk_read_bytes = 9000;
+        let (process, stats) =
+            matching_previous_process(Some(previous.clone()), Some(stats), Some(123)).unwrap();
+        assert_eq!(process.pid, 42);
+        assert_eq!(stats.raw_stats.user_jiffies, 5000);
+        assert_eq!(stats.raw_stats.disk_read_bytes, 9000);
+
+        for (old, new) in [
+            (Some(123), Some(456)),
+            (Some(123), None),
+            (None, Some(123)),
+            (None, None),
+        ] {
+            let previous = Process {
+                start_time_ticks: old,
+                ..previous.clone()
+            };
+            assert!(
+                matching_previous_process(Some(previous), Some(ProcessStats::default()), new,)
+                    .is_none()
+            );
+        }
+        assert!(matching_previous_process(Some(previous), None, Some(123)).is_none());
+        assert!(
+            matching_previous_process(None, Some(ProcessStats::default()), Some(123)).is_none()
+        );
     }
 }
