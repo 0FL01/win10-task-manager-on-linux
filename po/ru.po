@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:16+0000\n"
+"POT-Creation-Date: 2026-12-28 06:39+0000\n"
 "PO-Revision-Date: 2026-06-14 06:01+0000\n"
 "Last-Translator: Anatoly Bogomolov <tolya.bogomolov2019@gmail.com>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/mission-center/mission-center/ru/>\n"
@@ -1402,6 +1402,14 @@ msgstr "Датчик:"
 #: crates/mc-ui/src/perf/fan.rs:155
 msgid "Maximum speed:"
 msgstr "Максимальная скорость:"
+
+#: crates/mc-ui/src/perf/cpu.rs:569
+msgid "Maximum frequency:"
+msgstr "Максимальная частота:"
+
+#: crates/mc-ui/src/perf/mem_slots.rs:420 crates/mc-ui/src/perf/memory.rs:167
+msgid "Peak transfer rate:"
+msgstr "Макс. скорость передачи:"
 
 #: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537
 msgid "Available"

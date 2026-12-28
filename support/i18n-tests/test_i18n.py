@@ -1,3 +1,4 @@
+import gettext
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -198,6 +199,58 @@ class CatalogTests(unittest.TestCase):
         (self.po / "LINGUAS").write_text("de\n")
         (self.po / "ru.po").write_text("not a catalog")
         self.assert_rejected_readonly()
+
+
+class PerformanceTranslationTests(unittest.TestCase):
+    def test_frequency_transfer_and_rotational_speed_have_separate_messages(self):
+        # Extract the real sources, not a synthetic PO, to catch accidental
+        # reuse of the historical fan-only msgid by the CPU or memory panels.
+        env = i18n.tool_environment()
+        with tempfile.TemporaryDirectory() as temporary:
+            pot = Path(temporary) / "taskmanager.pot"
+            i18n.extract(ROOT, pot, env)
+            catalog = i18n.parse(pot)
+        expected = {
+            "Maximum speed:": {"fan.rs"},
+            "Maximum frequency:": {"cpu.rs"},
+            "Peak transfer rate:": {"memory.rs", "mem_slots.rs"},
+        }
+        for key, filenames in expected.items():
+            entry = catalog.find(key)
+            self.assertIsNotNone(entry, key)
+            self.assertEqual({Path(path).name for path, _ in entry.occurrences}, filenames)
+
+    def test_previously_complete_locales_compile_new_performance_labels(self):
+        # A specific regression test for these introduced keys, not a
+        # general coverage requirement for partial/contributor locales.
+        languages = "de ru fr es it pt pt_BR nl pl uk tr zh zh_TW ja ko id vi".split()
+        keys = (
+            "Maximum speed:", "Maximum frequency:", "Peak transfer rate:",
+            "Current speed:", "{} Mbps", "Channel:", "PHY RX:", "PHY TX:",
+        )
+        env = i18n.tool_environment()
+        with tempfile.TemporaryDirectory() as temporary:
+            mo = Path(temporary) / "taskmanager.mo"
+            for language in languages:
+                with self.subTest(language=language):
+                    path = ROOT / "po" / f"{language}.po"
+                    po = i18n.parse(path)
+                    subprocess.run(
+                        ["msgfmt", "--check", "--check-format", "-o", str(mo), str(path)],
+                        check=True,
+                        env=env,
+                    )
+                    with mo.open("rb") as stream:
+                        catalog = gettext.GNUTranslations(stream)
+                    for key in keys:
+                        entry = po.find(key)
+                        self.assertTrue(entry.translated(), (language, key))
+                        self.assertEqual(catalog.gettext(key), entry.msgstr)
+                    # These have different dimensions and must not silently
+                    # share a rotational-speed translation.
+                    self.assertEqual(len({catalog.gettext(key) for key in keys[:3]}), 3)
+                    self.assertEqual(catalog.gettext("{} Mbps").count("{}"), 1)
+                    self.assertNotEqual(catalog.gettext("PHY RX:"), catalog.gettext("PHY TX:"))
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:16+0000\n"
+"POT-Creation-Date: 2026-12-28 06:39+0000\n"
 "PO-Revision-Date: 2026-09-07 15:13+0000\n"
 "Last-Translator: Cabbar Hayıroğlu <halil48efe@gmail.com>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/mission-center/mission-center/tr/>\n"
@@ -1386,6 +1386,14 @@ msgstr "Algılayıcı:"
 msgid "Maximum speed:"
 msgstr "Azami hız:"
 
+#: crates/mc-ui/src/perf/cpu.rs:569
+msgid "Maximum frequency:"
+msgstr "Azami frekans:"
+
+#: crates/mc-ui/src/perf/mem_slots.rs:420 crates/mc-ui/src/perf/memory.rs:167
+msgid "Peak transfer rate:"
+msgstr "Azami aktarım hızı:"
+
 #: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537
 msgid "Available"
 msgstr "Kullanılabilir"
@@ -1851,7 +1859,7 @@ msgstr "Önbelleklendi"
 
 #: crates/mc-ui/src/perf/memory.rs:572
 msgid "Current speed:"
-msgstr ""
+msgstr "Anlık hız:"
 
 #: crates/mc-ui/src/perf/memory.rs:545
 msgid "Speed:"
@@ -1974,19 +1982,19 @@ msgstr "Bağlantı durumu:"
 #: crates/mc-ui/src/perf/network.rs:43
 #, rust-format
 msgid "{} Mbps"
-msgstr ""
+msgstr "{} Mbit/sn"
 
 #: crates/mc-ui/src/perf/network.rs:286
 msgid "Channel:"
-msgstr ""
+msgstr "Kanal:"
 
 #: crates/mc-ui/src/perf/network.rs:287
 msgid "PHY RX:"
-msgstr ""
+msgstr "PHY alma:"
 
 #: crates/mc-ui/src/perf/network.rs:288
 msgid "PHY TX:"
-msgstr ""
+msgstr "PHY gönderme:"
 
 #: crates/mc-ui/src/perf/network.rs:259
 msgid "SSID:"

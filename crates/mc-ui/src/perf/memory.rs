@@ -164,7 +164,7 @@ fn inventory_labels(readings: &Readings) -> InventoryLabels {
             first
                 .peak_rate_mts
                 .filter(|&rate| rate > 0)
-                .map(|rate| (n_("Maximum speed:"), format!("{rate} MT/s")))
+                .map(|rate| (n_("Peak transfer rate:"), format!("{rate} MT/s")))
         };
         let module_count = devices.len();
         let slots = if mem.max_devices > 0 {
@@ -700,7 +700,7 @@ mod tests {
         });
         assert_eq!(
             inventory_labels(&r).0,
-            Some(("Maximum speed:", "9600 MT/s".into()))
+            Some(("Peak transfer rate:", "9600 MT/s".into()))
         );
         r.mem_devices[0].speed = 8533;
         assert_eq!(inventory_labels(&r).0, Some(("Speed:", "8533 MT/s".into())));
@@ -728,8 +728,8 @@ mod tests {
             page.update(&r, &env);
             let info = page.win10_view(&config).info;
             let summary = page.data_summary();
-            let peak = ("Maximum speed:".into(), "9600 MT/s".into());
-            assert!(summary.contains("Maximum speed: 9600 MT/s"));
+            let peak = ("Peak transfer rate:".into(), "9600 MT/s".into());
+            assert!(summary.contains("Peak transfer rate: 9600 MT/s"));
             if let Some(rate) = rate.filter(|&rate| rate > 0) {
                 assert_eq!(info[0], ("Current speed:".into(), format!("≈{rate} MT/s")));
                 assert_eq!(info[1], peak);

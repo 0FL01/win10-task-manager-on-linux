@@ -417,7 +417,7 @@ impl MemorySlots {
                 if slot.speed > 0 {
                     metadata(ui,speed_label(slot),&format!("{} MT/s",slot.speed));
                 } else if let Some(rate) = slot.peak_rate_mts {
-                    metadata(ui,n_("Maximum speed:"),&format!("{rate} MT/s"));
+                    metadata(ui,n_("Peak transfer rate:"),&format!("{rate} MT/s"));
                 }
                 if let Some(v) = slot.configured_voltage_v {metadata(ui,n_("Configured voltage (SMBIOS)"),&format!("{v:.3} V"));}
                 if slot.rank > 0 {metadata(ui,n_("Ranks (SMBIOS)"),&slot.rank.to_string());}

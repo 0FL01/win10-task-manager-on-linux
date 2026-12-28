@@ -2644,7 +2644,7 @@ fn memory_current_estimate_and_maximum_are_visible_together() {
     for label in [
         "Current speed:",
         "≈5466 MT/s",
-        "Maximum speed:",
+        "Peak transfer rate:",
         "9600 MT/s",
     ] {
         assert!(h.output().shapes.iter().any(|shape| {

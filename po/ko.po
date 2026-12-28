@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:16+0000\n"
+"POT-Creation-Date: 2026-12-28 06:39+0000\n"
 "PO-Revision-Date: 2026-08-01 07:01+0000\n"
 "Last-Translator: Doyoung Park <doyoungp.00@gmail.com>\n"
 "Language-Team: Korean <https://hosted.weblate.org/projects/mission-center/mission-center/ko/>\n"
@@ -1364,6 +1364,14 @@ msgstr "센서:"
 msgid "Maximum speed:"
 msgstr "최대 속도:"
 
+#: crates/mc-ui/src/perf/cpu.rs:569
+msgid "Maximum frequency:"
+msgstr "최대 주파수:"
+
+#: crates/mc-ui/src/perf/mem_slots.rs:420 crates/mc-ui/src/perf/memory.rs:167
+msgid "Peak transfer rate:"
+msgstr "최대 전송률:"
+
 #: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537
 msgid "Available"
 msgstr "가용량"
@@ -1823,7 +1831,7 @@ msgstr "캐시됨"
 
 #: crates/mc-ui/src/perf/memory.rs:572
 msgid "Current speed:"
-msgstr ""
+msgstr "현재 전송률:"
 
 #: crates/mc-ui/src/perf/memory.rs:545
 msgid "Speed:"
@@ -1946,19 +1954,19 @@ msgstr "연결 상태:"
 #: crates/mc-ui/src/perf/network.rs:43
 #, rust-format
 msgid "{} Mbps"
-msgstr ""
+msgstr "{} Mbps"
 
 #: crates/mc-ui/src/perf/network.rs:286
 msgid "Channel:"
-msgstr ""
+msgstr "채널:"
 
 #: crates/mc-ui/src/perf/network.rs:287
 msgid "PHY RX:"
-msgstr ""
+msgstr "PHY 수신:"
 
 #: crates/mc-ui/src/perf/network.rs:288
 msgid "PHY TX:"
-msgstr ""
+msgstr "PHY 송신:"
 
 #: crates/mc-ui/src/perf/network.rs:259
 msgid "SSID:"

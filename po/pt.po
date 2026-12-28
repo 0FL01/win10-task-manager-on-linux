@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:16+0000\n"
+"POT-Creation-Date: 2026-12-28 06:39+0000\n"
 "PO-Revision-Date: 2026-01-27 03:17+0000\n"
 "Last-Translator: Hugo Carvalho <hugokarvalho@hotmail.com>\n"
 "Language-Team: Portuguese <https://hosted.weblate.org/projects/mission-center/mission-center/pt/>\n"
@@ -1393,6 +1393,14 @@ msgstr "Sensor:"
 msgid "Maximum speed:"
 msgstr "Velocidade máxima:"
 
+#: crates/mc-ui/src/perf/cpu.rs:569
+msgid "Maximum frequency:"
+msgstr "Frequência máxima:"
+
+#: crates/mc-ui/src/perf/mem_slots.rs:420 crates/mc-ui/src/perf/memory.rs:167
+msgid "Peak transfer rate:"
+msgstr "Taxa de transferência máx.:"
+
 #: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537
 msgid "Available"
 msgstr "Disponível"
@@ -1858,7 +1866,7 @@ msgstr "Em cache"
 
 #: crates/mc-ui/src/perf/memory.rs:572
 msgid "Current speed:"
-msgstr ""
+msgstr "Taxa atual:"
 
 #: crates/mc-ui/src/perf/memory.rs:545
 msgid "Speed:"
@@ -1981,19 +1989,19 @@ msgstr "Estado da ligação:"
 #: crates/mc-ui/src/perf/network.rs:43
 #, rust-format
 msgid "{} Mbps"
-msgstr ""
+msgstr "{} Mbps"
 
 #: crates/mc-ui/src/perf/network.rs:286
 msgid "Channel:"
-msgstr ""
+msgstr "Canal:"
 
 #: crates/mc-ui/src/perf/network.rs:287
 msgid "PHY RX:"
-msgstr ""
+msgstr "Receção PHY:"
 
 #: crates/mc-ui/src/perf/network.rs:288
 msgid "PHY TX:"
-msgstr ""
+msgstr "Transmissão PHY:"
 
 #: crates/mc-ui/src/perf/network.rs:259
 msgid "SSID:"

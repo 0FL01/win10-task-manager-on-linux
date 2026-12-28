@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:16+0000\n"
+"POT-Creation-Date: 2026-12-28 06:39+0000\n"
 "PO-Revision-Date: 2026-09-15 13:51+0000\n"
 "Last-Translator: Kisaragi Hiu <mail@kisaragi-hiu.com>\n"
 "Language-Team: Chinese (Traditional Han script) <https://hosted.weblate.org/projects/mission-center/mission-center/zh_Hant/>\n"
@@ -1361,6 +1361,14 @@ msgstr "感測器:"
 msgid "Maximum speed:"
 msgstr "最高轉速:"
 
+#: crates/mc-ui/src/perf/cpu.rs:569
+msgid "Maximum frequency:"
+msgstr "最高頻率："
+
+#: crates/mc-ui/src/perf/mem_slots.rs:420 crates/mc-ui/src/perf/memory.rs:167
+msgid "Peak transfer rate:"
+msgstr "峰值傳輸速率："
+
 #: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537
 msgid "Available"
 msgstr "可用"
@@ -1818,7 +1826,7 @@ msgstr "已快取"
 
 #: crates/mc-ui/src/perf/memory.rs:572
 msgid "Current speed:"
-msgstr ""
+msgstr "目前傳輸速率："
 
 #: crates/mc-ui/src/perf/memory.rs:545
 msgid "Speed:"
@@ -1941,19 +1949,19 @@ msgstr "連線狀態："
 #: crates/mc-ui/src/perf/network.rs:43
 #, rust-format
 msgid "{} Mbps"
-msgstr ""
+msgstr "{} Mbps"
 
 #: crates/mc-ui/src/perf/network.rs:286
 msgid "Channel:"
-msgstr ""
+msgstr "頻道："
 
 #: crates/mc-ui/src/perf/network.rs:287
 msgid "PHY RX:"
-msgstr ""
+msgstr "PHY 接收："
 
 #: crates/mc-ui/src/perf/network.rs:288
 msgid "PHY TX:"
-msgstr ""
+msgstr "PHY 傳送："
 
 #: crates/mc-ui/src/perf/network.rs:259
 msgid "SSID:"

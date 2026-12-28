@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 16:16+0000\n"
+"POT-Creation-Date: 2026-12-28 06:39+0000\n"
 "PO-Revision-Date: 2025-05-18 08:59+0000\n"
 "Last-Translator: Romeo Calota <mail@romeocalota.me>\n"
 "Language-Team: Romanian <https://hosted.weblate.org/projects/mission-center/"
@@ -1401,6 +1401,14 @@ msgstr ""
 
 #: crates/mc-ui/src/perf/fan.rs:155
 msgid "Maximum speed:"
+msgstr ""
+
+#: crates/mc-ui/src/perf/cpu.rs:569
+msgid "Maximum frequency:"
+msgstr ""
+
+#: crates/mc-ui/src/perf/mem_slots.rs:420 crates/mc-ui/src/perf/memory.rs:167
+msgid "Peak transfer rate:"
 msgstr ""
 
 #: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537

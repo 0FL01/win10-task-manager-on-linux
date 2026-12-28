@@ -575,7 +575,7 @@ impl DevicePage for CpuPage {
         let mut info = vec![
             (
                 if self.maximum_speed {
-                    i18n("Maximum speed:")
+                    i18n("Maximum frequency:")
                 } else {
                     i18n("Base Speed:")
                 },
@@ -730,7 +730,7 @@ impl DevicePage for CpuPage {
     Temperature: {}"#,
             self.cpu_name,
             if self.maximum_speed {
-                "Maximum speed:"
+                "Maximum frequency:"
             } else {
                 "Base speed:"
             },
@@ -799,7 +799,7 @@ mod tests {
         let mut page = CpuPage::new(&r, &config);
         assert_eq!(
             page.win10_view(&config).info[0],
-            ("Maximum speed:".into(), "4.46 GHz".into())
+            ("Maximum frequency:".into(), "4.46 GHz".into())
         );
         assert!(!page.data_summary().contains("Base speed:"));
     }
