@@ -812,7 +812,7 @@ fn apply_apple_temperatures(
 ) {
     readings.cpu_temperature_sensor = None;
     readings.gpu_temperature_sensors.clear();
-    if !sample_age_ms.is_some_and(|age| Duration::from_millis(age) <= max_age) {
+    if sample_age_ms.is_none_or(|age| Duration::from_millis(age) > max_age) {
         return;
     }
     let mut cpu = None;
