@@ -2529,6 +2529,41 @@ msgstr ""
 msgid "Return to the system"
 msgstr ""
 
+#: crates/mc-ui/src/service_impact.rs
+msgid "Restart anyway"
+msgstr ""
+
+#: crates/mc-ui/src/service_impact.rs
+msgid "Stop anyway"
+msgstr ""
+
+#: crates/mc-ui/src/service_impact.rs
+#, rust-format
+msgid "{} and {} more"
+msgstr ""
+
+#: crates/mc-ui/src/service_impact.rs
+msgid "Could not find out what depends on this service:"
+msgstr ""
+
+#: crates/mc-ui/src/service_impact.rs
+msgid "Other programs show their windows through this service. They will most likely close, and unsaved work in them will be lost."
+msgstr ""
+
+#: crates/mc-ui/src/service_impact.rs
+#, rust-format
+msgid "Processes: {}"
+msgstr ""
+
+#: crates/mc-ui/src/service_impact.rs
+#, rust-format
+msgid "Services that stop or restart with it: {}"
+msgstr ""
+
+#: crates/mc-ui/src/service_impact.rs
+msgid "If this is your desktop, log out and log in again instead."
+msgstr ""
+
 #: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
 msgid "Return from swap to memory"
 msgstr ""

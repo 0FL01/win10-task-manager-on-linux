@@ -3351,3 +3351,46 @@ fn double_click_on_a_value_leads_to_its_largest_user() {
     let (key, _) = double_click(&mut h, 480.);
     assert!(key.ends_with(&format!("/p{heavy}")), "{key}");
 }
+
+/// The question names what ends with a service; Escape leaves the service alone.
+#[test]
+fn a_service_that_others_depend_on_is_asked_about() {
+    let mut h = page_harness(
+        "services-page",
+        Config::default(),
+        mc_magpie::synthetic_readings(0, 20),
+        1.25,
+    );
+    h.run_steps(4);
+    let shown = |h: &Harness<Option<App>>| {
+        h.output().shapes.iter().any(
+            |s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.job.text == "Restart anyway"),
+        )
+    };
+    assert!(!shown(&h));
+    let units = (0..12)
+        .map(|i| format!("plasma-part-{i}.service"))
+        .collect();
+    let display_clients = (100..104)
+        .map(|pid| mc_magpie::DisplayClient {
+            pid,
+            name: "client".into(),
+        })
+        .collect();
+    h.state_mut().as_mut().unwrap().ask_about_service_for_test(
+        "plasma-kwin_wayland.service",
+        mc_magpie::ServiceImpact {
+            units,
+            display_clients,
+        },
+    );
+    h.run_steps(4);
+    assert!(shown(&h));
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let image = h.render().expect("offscreen wgpu render unavailable");
+    image.save(out.join("win10-service-impact.png")).unwrap();
+    h.key_press(egui::Key::Escape);
+    h.run_steps(4);
+    assert!(!shown(&h));
+}

@@ -273,6 +273,11 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   used for the GPU without a known owner, the RAM the GPU driver keeps for reuse, slab, page tables, kernel stacks, per-CPU data, zram, and
   Other, what belongs to none of them. Columns that do not apply show "—" on the lightest heat colour,
   the same as every unknown value.
+- Question before Stop and Restart of a service (own design), only if something else ends with it:
+  the programs that show their windows through the service and the services that stop with it, the
+  first 8 names of each and the number of the others. Services have a line each, without `.service`;
+  units of apps (`app-*`) are left out when the programs are listed. "Cancel" is the default button
+  and what Enter and Escape do; the other one is "Stop anyway" or "Restart anyway".
 - The menu of the row "RAM kept by the GPU driver for reuse" has one item, "Return to the system"
   (own design): the root helper gives that RAM back, with the dialog of "Return from swap to memory".
 - Double click on a value of a row with children (own design): opens the branch down to the process

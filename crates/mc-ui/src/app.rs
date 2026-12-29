@@ -40,6 +40,7 @@ use crate::cx::{Command, Cx, Dialog, MainPage};
 use crate::dialogs::Dialogs;
 use crate::icons::IconCache;
 use crate::perf::PerformancePage;
+use crate::service_impact::ServiceImpactDialog;
 use crate::swap_in::SwapInDialog;
 use crate::table::{TableKind, TableView};
 use crate::win10::details::DetailsPage;
@@ -129,6 +130,7 @@ pub struct App {
     hardware_status: StatusText,
     hardware_notice: bool,
     swap_in: SwapInDialog,
+    service_impact: ServiceImpactDialog,
     magpie: MagpieClient,
     icons: IconCache,
 
@@ -273,6 +275,7 @@ impl App {
             hardware_status: StatusText::default(),
             hardware_notice: false,
             swap_in: SwapInDialog::default(),
+            service_impact: ServiceImpactDialog::default(),
             config,
             magpie,
             icons: IconCache::new(waker),
@@ -657,10 +660,52 @@ impl App {
         self.last_displayed = Some(readings);
     }
 
+    fn ask_about_service(
+        &mut self,
+        action: Request,
+        unit: String,
+        impact: Result<mc_magpie::ServiceImpact, String>,
+    ) {
+        let apps = &self.apps;
+        let action = self
+            .service_impact
+            .ask(action, unit, impact, |pid| apps.app_name_of(pid));
+        if let Some(action) = action {
+            self.magpie.send(action);
+        } else {
+            // It would be in front of the question
+            self.dialogs.close_service_details();
+        }
+    }
+
+    /// Shows the question before a service is stopped (tests).
+    pub fn ask_about_service_for_test(&mut self, unit: &str, impact: mc_magpie::ServiceImpact) {
+        self.ask_about_service(Request::RestartService(1), unit.into(), Ok(impact));
+    }
+
+    /// Request to find out what else ends with a running service, before `action` on it. `None`
+    /// if nothing can end, or in Flatpak, which sees neither the units nor the sockets.
+    fn service_impact_request(&self, action: &Request) -> Option<Request> {
+        let (Request::StopService(id) | Request::RestartService(id)) = action else {
+            return None;
+        };
+        let (key, unit) = self.services.running_service(*id)?;
+        (!mc_magpie::is_flatpak()).then(|| Request::ServiceImpact {
+            action: Box::new(action.clone()),
+            unit,
+            user: key.starts_with("user/"),
+        })
+    }
+
     fn handle_event(&mut self, event: Event) {
         match event {
             Event::IconsReady(icons) => self.icons.merge_app_icons(icons),
             Event::Fatal(message) => self.fatal = Some(message),
+            Event::ServiceImpact {
+                action,
+                unit,
+                impact,
+            } => self.ask_about_service(action, unit, impact),
             Event::Spd {
                 id,
                 epoch,
@@ -1003,6 +1048,7 @@ impl App {
     fn execute(&mut self, ctx: &Context, command: Command) {
         match command {
             Command::Magpie(request) => {
+                let request = self.service_impact_request(&request).unwrap_or(request);
                 self.magpie.send(request);
             }
             Command::SwapIn(request) => {
@@ -1264,6 +1310,7 @@ impl App {
         let modal_open = self.run_task.is_some()
             || self.hardware_notice
             || self.fatal.is_some()
+            || self.service_impact.is_open()
             || self.dialogs.any_open();
         if self.can_filter_table() && !modal_open {
             if pressed(ctrl(Key::F)) {
@@ -1917,6 +1964,10 @@ impl App {
         }
 
         self.swap_in.ui(&ctx, &mut commands);
+        if let Some(action) = self.service_impact.ui(&ctx) {
+            // Not a command: that would ask again
+            self.magpie.send(action);
+        }
 
         if let Some(message) = self.fatal.clone() {
             crate::dialogs::fatal_dialog(&ctx, &message, &mut commands);

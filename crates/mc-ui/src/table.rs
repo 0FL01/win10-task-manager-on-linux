@@ -246,6 +246,30 @@ impl TableView {
         self.tree.find_by_key(key).map(|i| &self.tree.nodes[i])
     }
 
+    /// Row key and name of a running service.
+    pub(crate) fn running_service(&self, id: u64) -> Option<(&str, String)> {
+        self.tree
+            .nodes
+            .iter()
+            .find(|node| {
+                node.kind == RowKind::Service
+                    && node
+                        .service
+                        .as_ref()
+                        .is_some_and(|service| service.id == id && service.running)
+            })
+            .map(|node| (node.key.as_str(), node.name.clone()))
+    }
+
+    /// Name of the app a process belongs to.
+    pub(crate) fn app_name_of(&self, pid: u32) -> Option<String> {
+        self.tree
+            .nodes
+            .iter()
+            .find(|node| node.app_pids.contains(&pid))
+            .map(|node| node.name.clone())
+    }
+
     fn service_group_rows(&self) -> impl Iterator<Item = (&Node, &String)> {
         self.tree
             .nodes

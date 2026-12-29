@@ -45,6 +45,11 @@ pub struct Dialogs {
 }
 
 impl Dialogs {
+    pub(crate) fn close_service_details(&mut self) {
+        self.open
+            .retain(|dialog| !matches!(dialog, Dialog::ServiceDetails(_)));
+    }
+
     pub(crate) fn any_open(&self) -> bool {
         !self.open.is_empty() || self.eject.is_some()
     }
@@ -93,6 +98,7 @@ impl Dialogs {
                 Err(e) => self.eject = Some((disk_id, e)),
             },
             Event::IconsReady(_)
+            | Event::ServiceImpact { .. }
             | Event::Fatal(_)
             | Event::HardwareAccess { .. }
             | Event::Spd { .. } => {}

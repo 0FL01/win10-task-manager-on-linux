@@ -39,6 +39,7 @@ mod hardware_worker;
 pub mod host;
 mod log_compat;
 pub mod profile;
+mod service_impact;
 mod slot;
 pub mod sockets;
 mod spd;
@@ -58,6 +59,7 @@ pub use hardware_access::{
 pub use magpie_types;
 pub use magpie_types::about::About;
 pub use magpie_types::apps::icon::Icon;
+pub use service_impact::{DisplayClient, ServiceImpact};
 pub use slot::LatestSlot;
 pub use spd::SpdEeprom;
 pub use swap_in::{

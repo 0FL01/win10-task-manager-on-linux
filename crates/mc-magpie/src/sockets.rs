@@ -98,8 +98,8 @@ fn u16_at(buf: &[u8], at: usize) -> Option<u16> {
         .map(|b| u16::from_ne_bytes(b.try_into().unwrap()))
 }
 
-/// Parses one netlink datagram of `SOCK_DIAG_BY_FAMILY` replies. Returns `true` at `NLMSG_DONE`.
-pub fn parse_replies(buf: &[u8], out: &mut Vec<TcpSocket>) -> io::Result<bool> {
+/// Passes the replies in one netlink datagram on. Returns `true` at `NLMSG_DONE`.
+fn each_reply(buf: &[u8], mut reply: impl FnMut(&[u8])) -> io::Result<bool> {
     let mut at = 0;
     while at + NLMSG_HDR <= buf.len() {
         let len = u32_at(buf, at).unwrap_or(0) as usize;
@@ -116,43 +116,7 @@ pub fn parse_replies(buf: &[u8], out: &mut Vec<TcpSocket>) -> io::Result<bool> {
                 let errno = u32_at(buf, at + NLMSG_HDR).unwrap_or(0) as i32;
                 return Err(io::Error::from_raw_os_error(-errno));
             }
-            SOCK_DIAG_BY_FAMILY => {
-                let msg = &buf[at + NLMSG_HDR..at + len];
-                if msg.len() >= DIAG_MSG_LEN {
-                    let family = msg[0];
-                    let src = &msg[DIAG_MSG_SRC..DIAG_MSG_SRC + 16];
-                    let dst = &msg[DIAG_MSG_DST..DIAG_MSG_DST + 16];
-                    let mut socket = TcpSocket {
-                        inode: u32_at(msg, DIAG_MSG_INODE).unwrap_or(0) as u64,
-                        uid: u32_at(msg, DIAG_MSG_UID).unwrap_or(0),
-                        sent: 0,
-                        received: 0,
-                        loopback: is_loopback(family, src) && is_loopback(family, dst),
-                        listening: msg[1] == TCP_LISTEN,
-                        local_port: u16::from_be_bytes([
-                            msg[DIAG_MSG_SPORT],
-                            msg[DIAG_MSG_SPORT + 1],
-                        ]),
-                    };
-                    let mut attr = align4(DIAG_MSG_LEN);
-                    while attr + 4 <= msg.len() {
-                        let attr_len = u16_at(msg, attr).unwrap_or(0) as usize;
-                        let attr_kind = u16_at(msg, attr + 2).unwrap_or(0);
-                        if attr_len < 4 || attr + attr_len > msg.len() {
-                            break;
-                        }
-                        if attr_kind == INET_DIAG_INFO {
-                            let info = &msg[attr + 4..attr + attr_len];
-                            socket.sent = u64_at(info, TCPI_BYTES_ACKED).unwrap_or(0);
-                            socket.received = u64_at(info, TCPI_BYTES_RECEIVED).unwrap_or(0);
-                        }
-                        attr += align4(attr_len);
-                    }
-                    if socket.inode != 0 {
-                        out.push(socket);
-                    }
-                }
-            }
+            SOCK_DIAG_BY_FAMILY => reply(&buf[at + NLMSG_HDR..at + len]),
             _ => {}
         }
         at += align4(len);
@@ -160,8 +124,122 @@ pub fn parse_replies(buf: &[u8], out: &mut Vec<TcpSocket>) -> io::Result<bool> {
     Ok(false)
 }
 
+/// Attributes (kind and value) after the first `from` bytes of a reply.
+fn attributes(msg: &[u8], from: usize) -> impl Iterator<Item = (u16, &[u8])> {
+    let mut at = align4(from);
+    std::iter::from_fn(move || {
+        let len = u16_at(msg, at)? as usize;
+        let kind = u16_at(msg, at + 2)?;
+        let value = msg.get(at + 4..at + len)?;
+        at += align4(len);
+        Some((kind, value))
+    })
+}
+
+/// Parses one netlink datagram about TCP sockets. Returns `true` at `NLMSG_DONE`.
+pub fn parse_replies(buf: &[u8], out: &mut Vec<TcpSocket>) -> io::Result<bool> {
+    each_reply(buf, |msg| {
+        if msg.len() < DIAG_MSG_LEN {
+            return;
+        }
+        let family = msg[0];
+        let src = &msg[DIAG_MSG_SRC..DIAG_MSG_SRC + 16];
+        let dst = &msg[DIAG_MSG_DST..DIAG_MSG_DST + 16];
+        let mut socket = TcpSocket {
+            inode: u32_at(msg, DIAG_MSG_INODE).unwrap_or(0) as u64,
+            uid: u32_at(msg, DIAG_MSG_UID).unwrap_or(0),
+            sent: 0,
+            received: 0,
+            loopback: is_loopback(family, src) && is_loopback(family, dst),
+            listening: msg[1] == TCP_LISTEN,
+            local_port: u16::from_be_bytes([msg[DIAG_MSG_SPORT], msg[DIAG_MSG_SPORT + 1]]),
+        };
+        for (kind, info) in attributes(msg, DIAG_MSG_LEN) {
+            if kind == INET_DIAG_INFO {
+                socket.sent = u64_at(info, TCPI_BYTES_ACKED).unwrap_or(0);
+                socket.received = u64_at(info, TCPI_BYTES_RECEIVED).unwrap_or(0);
+            }
+        }
+        if socket.inode != 0 {
+            out.push(socket);
+        }
+    })
+}
+
+/// `struct unix_diag_msg`: family, type, state, padding, inode, cookie
+const UNIX_MSG_LEN: usize = 16;
+const UNIX_MSG_STATE: usize = 2;
+const UNIX_MSG_INODE: usize = 4;
+const UNIX_DIAG_NAME: u16 = 0;
+const UNIX_DIAG_PEER: u16 = 2;
+const UDIAG_SHOW_NAME: u32 = 1;
+const UDIAG_SHOW_PEER: u32 = 4;
+
+/// One Unix socket.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct UnixSocket {
+    pub inode: u64,
+    /// Inode of the other end, 0 without one
+    pub peer: u64,
+    /// Path, with `@` in front of an abstract one; empty without a name. A connection keeps the
+    /// name of the listening socket at the end of the server.
+    pub name: String,
+    pub listening: bool,
+}
+
+fn parse_unix_replies(buf: &[u8], out: &mut Vec<UnixSocket>) -> io::Result<bool> {
+    each_reply(buf, |msg| {
+        if msg.len() < UNIX_MSG_LEN {
+            return;
+        }
+        let mut socket = UnixSocket {
+            inode: u32_at(msg, UNIX_MSG_INODE).unwrap_or(0) as u64,
+            peer: 0,
+            name: String::new(),
+            listening: msg[UNIX_MSG_STATE] == TCP_LISTEN,
+        };
+        for (kind, value) in attributes(msg, UNIX_MSG_LEN) {
+            match kind {
+                UNIX_DIAG_NAME => {
+                    let name = String::from_utf8_lossy(value);
+                    socket.name = match name.strip_prefix('\0') {
+                        Some(name) => format!("@{name}"),
+                        None => name.trim_end_matches('\0').to_owned(),
+                    };
+                }
+                UNIX_DIAG_PEER => socket.peer = u32_at(value, 0).unwrap_or(0) as u64,
+                _ => {}
+            }
+        }
+        out.push(socket);
+    })
+}
+
+/// All Unix sockets of the network namespace.
+pub(crate) fn dump_unix() -> io::Result<Vec<UnixSocket>> {
+    // unix_diag_req: family, protocol, padding, states, inode, show, cookie
+    let mut request = [0u8; 24];
+    request[0] = libc::AF_UNIX as u8;
+    request[4..8].copy_from_slice(&u32::MAX.to_ne_bytes());
+    request[12..16].copy_from_slice(&(UDIAG_SHOW_NAME | UDIAG_SHOW_PEER).to_ne_bytes());
+    let mut sockets = Vec::new();
+    dump(&request, |buf| parse_unix_replies(buf, &mut sockets))?;
+    Ok(sockets)
+}
+
 /// All TCP sockets of one address family with their counters.
 fn dump_tcp(family: u8, out: &mut Vec<TcpSocket>) -> io::Result<()> {
+    // inet_diag_req_v2: family, protocol, ext, pad, states, inet_diag_sockid
+    let mut request = [0u8; 56];
+    request[0] = family;
+    request[1] = libc::IPPROTO_TCP as u8;
+    request[2] = 1 << (INET_DIAG_INFO - 1);
+    request[4..8].copy_from_slice(&u32::MAX.to_ne_bytes());
+    dump(&request, |buf| parse_replies(buf, out))
+}
+
+/// Asks `sock_diag` for all sockets of a family; `parse` returns `true` after the last datagram.
+fn dump(request: &[u8], mut parse: impl FnMut(&[u8]) -> io::Result<bool>) -> io::Result<()> {
     // SAFETY: plain socket syscalls on a descriptor owned by this function
     unsafe {
         let fd = libc::socket(
@@ -173,18 +251,14 @@ fn dump_tcp(family: u8, out: &mut Vec<TcpSocket>) -> io::Result<()> {
             return Err(io::Error::last_os_error());
         }
         let result = (|| {
-            // nlmsghdr + inet_diag_req_v2 (family, protocol, ext, pad, states, inet_diag_sockid)
-            let mut req = [0u8; NLMSG_HDR + 56];
+            let mut req = vec![0u8; NLMSG_HDR];
+            req.extend_from_slice(request);
             let req_len = req.len() as u32;
             req[0..4].copy_from_slice(&req_len.to_ne_bytes());
             req[4..6].copy_from_slice(&SOCK_DIAG_BY_FAMILY.to_ne_bytes());
             let flags = (libc::NLM_F_REQUEST | libc::NLM_F_DUMP) as u16;
             req[6..8].copy_from_slice(&flags.to_ne_bytes());
             req[8..12].copy_from_slice(&1u32.to_ne_bytes());
-            req[16] = family;
-            req[17] = libc::IPPROTO_TCP as u8;
-            req[18] = 1 << (INET_DIAG_INFO - 1);
-            req[20..24].copy_from_slice(&u32::MAX.to_ne_bytes());
 
             let mut addr: libc::sockaddr_nl = std::mem::zeroed();
             addr.nl_family = libc::AF_NETLINK as u16;
@@ -209,7 +283,7 @@ fn dump_tcp(family: u8, out: &mut Vec<TcpSocket>) -> io::Result<()> {
                     }
                     return Err(err);
                 }
-                if n == 0 || parse_replies(&buf[..n as usize], out)? {
+                if n == 0 || parse(&buf[..n as usize])? {
                     return Ok(());
                 }
             }
@@ -231,7 +305,7 @@ struct FdCache {
 
 const FD_CACHE_ROUNDS: u32 = 15;
 
-fn socket_inode(link: &std::path::Path) -> u64 {
+pub(crate) fn socket_inode(link: &std::path::Path) -> u64 {
     link.to_str()
         .and_then(|t| t.strip_prefix("socket:["))
         .and_then(|t| t.strip_suffix(']'))

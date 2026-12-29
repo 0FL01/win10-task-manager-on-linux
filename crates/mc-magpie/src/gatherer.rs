@@ -191,6 +191,12 @@ pub enum Request {
     StartService(u64),
     StopService(u64),
     RestartService(u64),
+    /// What else ends with a service; asked before `action` stops or restarts it
+    ServiceImpact {
+        action: Box<Request>,
+        unit: String,
+        user: bool,
+    },
     EnableService(u64),
     DisableService(u64),
     EjectDisk(String),
@@ -230,6 +236,12 @@ pub enum Event {
     ServiceLogs {
         service_id: u64,
         logs: String,
+    },
+    /// Answer to [`Request::ServiceImpact`]
+    ServiceImpact {
+        action: Request,
+        unit: String,
+        impact: Result<crate::ServiceImpact, String>,
     },
     EjectResult {
         disk_id: String,
@@ -677,6 +689,14 @@ fn handle_request(magpie: &Client, outbox: &Outbox, request: Request) {
         Request::StartService(id) => magpie.start_service(id),
         Request::StopService(id) => magpie.stop_service(id),
         Request::RestartService(id) => magpie.restart_service(id),
+        Request::ServiceImpact { action, unit, user } => {
+            let impact = crate::ServiceImpact::read(&unit, user);
+            let _ = outbox.send(Event::ServiceImpact {
+                action: *action,
+                unit,
+                impact,
+            });
+        }
         Request::EnableService(id) => magpie.enable_service(id),
         Request::DisableService(id) => magpie.disable_service(id),
         Request::ServiceLogs(service_id, pid) => {
