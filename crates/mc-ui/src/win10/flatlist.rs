@@ -353,7 +353,7 @@ impl FlatList {
                 {
                     let rect = Rect::from_min_size(pos2(x0 + 5., top + 2.), vec2(16., 16.));
                     match icon {
-                        RowIcon::Service(_) => service_glyph(&cell, rect),
+                        RowIcon::Service(_) => flat_service_glyph(&cell, rect),
                         _ => processes::row_icon(&cell, ui.ctx(), cx, icon, rect),
                     }
                     x = x0 + 23.;
@@ -419,6 +419,23 @@ impl FlatList {
         self.selected = Some(rows[next].row().key.clone());
         self.list.scroll_to_row(next, ROW_H, view_h);
     }
+}
+
+/// Small service glyph used in the flat service list; same visual and geometry
+/// as the pre-PR21 list. The larger cgroup/service-process icons keep their own
+/// semantics and geometry.
+fn flat_service_glyph(painter: &egui::Painter, rect: Rect) {
+    let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);
+    let c = rect.center();
+    for k in 0..8 {
+        let a = k as f32 * std::f32::consts::TAU / 8.;
+        let (s, co) = a.sin_cos();
+        painter.line_segment(
+            [c + vec2(co, s) * 4.5, c + vec2(co, s) * 7.],
+            egui::Stroke::new(2.2, color),
+        );
+    }
+    painter.circle_stroke(c, 4.2, egui::Stroke::new(2., color));
 }
 
 /// A gear with smooth teeth, in steps of the 16×16 grid.
