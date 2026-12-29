@@ -790,25 +790,26 @@ impl Tree {
             self.nodes[root].children.push(all);
         }
 
+        // A zero in the legacy mandatory memory fields may mean unavailable;
+        // the optional host counters distinguish a measured zero from absence.
+        let nonzero = |bytes| Some(bytes).filter(|&bytes| bytes > 0);
         let kernel = [
-            ("slab", Some(mem.s_unreclaim)),
+            ("slab", nonzero(mem.s_unreclaim)),
             (
                 "page-tables",
-                mem.page_tables.checked_add(mem.sec_page_tables),
+                mem.page_tables
+                    .checked_add(mem.sec_page_tables)
+                    .and_then(nonzero),
             ),
-            ("stacks", Some(mem.kernel_stack)),
-            ("percpu", Some(mem.percpu)),
+            ("stacks", nonzero(mem.kernel_stack)),
+            ("percpu", nonzero(mem.percpu)),
             ("zram", outside.zram),
             ("gpu-pool", outside.gpu_pool),
             ("gpu", outside.gpu),
         ];
         let parts = kernel
             .into_iter()
-            .filter_map(|(id, bytes)| {
-                bytes
-                    .filter(|&bytes| bytes > 0)
-                    .map(|bytes| row(format!("{key}/{id}"), bytes))
-            })
+            .filter_map(|(id, bytes)| bytes.map(|bytes| row(format!("{key}/{id}"), bytes)))
             .collect();
         self.push_children(root, parts);
     }
@@ -1680,6 +1681,31 @@ mod tests {
         let kernel = node("/page-tables");
         assert!(kernel.memory_only);
         assert!(tree.find_by_key("outside/hlocal/other").is_none());
+    }
+
+    #[test]
+    fn optional_system_memory_distinguishes_measured_zero_from_absence() {
+        let mut r = Readings::new();
+        // Non-optional legacy fields cannot distinguish absent from measured zero.
+        r.outside_memory = Some(mc_magpie::OutsideMemory {
+            gpu: Some(0),
+            gpu_pool: None,
+            zram: Some(0),
+        });
+        let mut tree = Tree::apps(&r);
+        tree.add_system(&r, &GpuSnapshot::default());
+        for key in ["outside/hlocal/gpu", "outside/hlocal/zram"] {
+            let node = &tree.nodes[tree.find_by_key(key).expect(key)];
+            assert_eq!(node.branch_usage().stats.memory_usage, 0);
+            assert!(node.memory_only);
+        }
+        for key in [
+            "outside/hlocal/gpu-pool",
+            "outside/hlocal/slab",
+            "outside/hlocal/page-tables",
+        ] {
+            assert!(tree.find_by_key(key).is_none());
+        }
     }
 
     #[test]
