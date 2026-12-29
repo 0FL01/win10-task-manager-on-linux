@@ -154,7 +154,7 @@ impl GpuStats {
         if self.memory.is_some() && !self.memory_is_resident {
             text.push('\n');
             text.push_str(&i18n(
-                "Driver-reported allocation; residency is not available",
+                "Driver-reported allocation; not a resident-memory total",
             ));
         }
         text
@@ -618,7 +618,7 @@ impl GpuSnapshot {
             memory_state,
             memory_is_resident: clients
                 .iter()
-                .all(|c| c.sample.memory_is_resident == Some(true)),
+                .all(|c| selected_memory_is_resident(&c.sample)),
         }
     }
 
@@ -630,6 +630,21 @@ impl GpuSnapshot {
             sum.checked_add(d.memory.dedicated_total_bytes?)
         })
     }
+}
+
+/// The combined column historically prefers allocations. Having independent
+/// residency counters does not make that selected allocation a resident total.
+fn selected_memory_is_resident(client: &ClientTelemetry) -> bool {
+    if client.memory_is_resident != Some(true) {
+        return false;
+    }
+    client.allocated_memory_bytes.is_none_or(|allocated| {
+        client
+            .dedicated_memory_bytes
+            .zip(client.shared_memory_bytes)
+            .and_then(|(dedicated, shared)| dedicated.checked_add(shared))
+            == Some(allocated)
+    })
 }
 
 fn sum_memory(
@@ -902,6 +917,39 @@ mod tests {
         assert_eq!(unavailable.shared, None);
         assert_eq!(unavailable.memory, None);
         assert_eq!(unavailable.memory_state, TelemetryState::Unsupported);
+    }
+
+    #[test]
+    fn allocated_gpu_total_is_not_mislabeled_as_resident() {
+        let mut r = readings();
+        let client = &mut r
+            .gpus
+            .get_mut("a")
+            .unwrap()
+            .telemetry
+            .as_mut()
+            .unwrap()
+            .clients[0];
+        client.allocated_memory_bytes = Some(8192);
+        let snapshot = checked_snapshot(&r, &mut GpuIndices::default());
+        let stats = snapshot.aggregate([10]);
+        assert_eq!(
+            (stats.memory, stats.dedicated, stats.shared),
+            (Some(8192), Some(1024), Some(2048))
+        );
+        assert!(!stats.memory_is_resident);
+        let mut r = readings();
+        let client = &mut r
+            .gpus
+            .get_mut("a")
+            .unwrap()
+            .telemetry
+            .as_mut()
+            .unwrap()
+            .clients[0];
+        client.allocated_memory_bytes = Some(3072);
+        let snapshot = checked_snapshot(&r, &mut GpuIndices::default());
+        assert!(snapshot.aggregate([10]).memory_is_resident);
     }
 
     #[test]
@@ -1230,7 +1278,7 @@ mod tests {
                 assert_eq!(group.memory, Some(3));
                 assert_eq!(group.memory_state, TelemetryState::Partial);
             }
-            assert!(group.memory_is_resident);
+            assert_eq!(group.memory_is_resident, !allocated);
         }
     }
 
