@@ -2476,11 +2476,11 @@ msgstr "속성"
 
 #: crates/mc-core/src/table.rs crates/mc-ui/src/table.rs
 msgid "Control groups"
-msgstr ""
+msgstr "제어 그룹"
 
 #: crates/mc-ui/src/dialogs.rs
 msgid "Control group"
-msgstr ""
+msgstr "제어 그룹"
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"

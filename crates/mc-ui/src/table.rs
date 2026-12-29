@@ -196,6 +196,15 @@ impl TableView {
                     "system" => i18n("System Services"),
                     _ => continue,
                 };
+            } else if node.kind == RowKind::Cgroup
+                && node
+                    .key
+                    .strip_prefix("cgroups/h")
+                    .and_then(|key| key.split_once('/'))
+                    .is_some_and(|(_, tail)| tail == "u")
+            {
+                // Synthetic bucket: a real cgroup's literal name is never localized.
+                node.name = i18n("Unknown");
             }
         }
         for cells in self.gpu_cells.iter_mut().flatten() {
@@ -356,15 +365,25 @@ impl TableView {
         };
         let node = &self.tree.nodes[index];
         match node.kind {
-            RowKind::Process => vec![node.pid],
-            RowKind::App => node
-                .children
-                .iter()
-                .map(|&c| self.find_stoppable_child(c))
-                .collect(),
+            // PID 1 became an explicit row in the process and cgroup trees.
+            // Neither init nor the special PID 0 is an application task.
+            RowKind::Process if node.pid > 1 => vec![node.pid],
+            RowKind::App => self.app_process_targets(node).collect(),
             RowKind::Service if node.pid != 0 => vec![node.pid],
             _ => vec![],
         }
+    }
+
+    /// Use the app's semantic primary roots, not all display roots. A recovered
+    /// depth-cap tail or inconsistent snapshot link is still shown, but must
+    /// not silently add an unrelated End task/Kill target.
+    fn app_process_targets<'a>(&'a self, node: &'a Node) -> impl Iterator<Item = u32> + 'a {
+        node.children
+            .iter()
+            .copied()
+            .filter(move |&index| node.app_action_pids.contains(&self.tree.nodes[index].pid))
+            .map(move |index| self.find_stoppable_child(index))
+            .filter(|&pid| pid > 1)
     }
 
     /// Descends past `bwrap` sandbox wrappers (as the GTK `find_stoppable_child`).
@@ -446,6 +465,14 @@ impl TableView {
 
     // Actions bound to buttons / shortcuts
 
+    pub fn can_process_action(&self) -> bool {
+        self.selected_node().is_some_and(|node| match node.kind {
+            RowKind::Process => node.pid > 1,
+            RowKind::App => self.app_process_targets(node).next().is_some(),
+            _ => false,
+        })
+    }
+
     pub fn process_action(&self, make: fn(Vec<u32>) -> Request) -> Option<Command> {
         let node = self.selected_node()?;
         if !matches!(node.kind, RowKind::App | RowKind::Process) {
@@ -498,6 +525,55 @@ mod tests {
         table.update(&readings, &Default::default());
         assert!(table.selected.is_none());
         assert!(table.process_action(Request::TerminateProcesses).is_none());
+    }
+
+    #[test]
+    fn root_init_and_cgroup_rows_do_not_emit_process_actions() {
+        let mut readings = mc_magpie::synthetic_readings(0, 10);
+        readings.process_cgroups.insert(1, "/init.scope".into());
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&readings, &Default::default());
+        for key in [
+            "processes/hlocal/p1",
+            "cgroups/hlocal/cinit.scope/p1",
+            "cgroups/hlocal",
+        ] {
+            table.selected = Some(key.into());
+            assert!(table.selected_node().is_some(), "{key}");
+            assert!(table.selected_pids().is_empty(), "{key}");
+            assert!(!table.can_process_action(), "{key}");
+            assert!(table.process_action(Request::TerminateProcesses).is_none());
+            assert!(table.process_action(Request::KillProcesses).is_none());
+        }
+        table.selected = Some("processes/hlocal/p1/p100".into());
+        assert!(table.can_process_action());
+        assert_eq!(table.selected_pids(), [100]);
+        assert!(table.process_action(Request::KillProcesses).is_some());
+    }
+
+    #[test]
+    fn app_action_does_not_target_promoted_display_roots() {
+        let mut readings = mc_magpie::synthetic_readings(0, 520);
+        readings
+            .running_apps
+            .retain(|id, _| id == "org.example.Editor");
+        let pids: Vec<_> = std::iter::once(1).chain(100..=618).collect();
+        for (i, &pid) in pids.iter().enumerate() {
+            let process = readings.running_processes.get_mut(&pid).unwrap();
+            process.parent = if i == 0 { 0 } else { pids[i - 1] };
+            process.children = pids.get(i + 1).into_iter().copied().collect();
+        }
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&readings, &Default::default());
+        table.selected = Some("apps/hlocal/aorg.example.Editor".into());
+        let app = table.selected_node().unwrap();
+        assert!(
+            app.children.len() > 1,
+            "depth-cap tail must be present in UI"
+        );
+        assert_eq!(app.app_action_pids, [100]);
+        assert_eq!(table.selected_pids(), [100]);
+        assert!(table.can_process_action());
     }
 
     #[test]
@@ -559,6 +635,44 @@ mod tests {
             table.persistent_expanded(),
             "cgroups/hlocal;cgroups/hlocal/cpodman.scope;processes/hlocal/p1"
         );
+    }
+
+    #[test]
+    fn cgroup_expansion_round_trips_delimiters_without_aliases() {
+        let mut readings = mc_magpie::synthetic_readings(0, 10);
+        readings.process_cgroups.insert(100, "/team;blue".into());
+        readings.process_cgroups.insert(101, "/team%3Bblue".into());
+        readings.process_cgroups.insert(102, "/team;blue".into());
+
+        let mut config = Config::default();
+        let mut table = TableView::new(TableKind::Apps, &mut config);
+        table.update(&readings, &Default::default());
+        let semicolon = "cgroups/hlocal/cteam%3Bblue";
+        let percent = "cgroups/hlocal/cteam%253Bblue";
+        assert_eq!(table.node(semicolon).unwrap().name, "team;blue");
+        assert_eq!(table.node(percent).unwrap().name, "team%3Bblue");
+        table.set_expanded(semicolon, true);
+        table.set_expanded(percent, true);
+        table.set_expanded("processes/hlocal/p1", false);
+        config.apps_page_expanded = table.persistent_expanded();
+        let mut restored_config = Config::from_toml(&config.to_toml()).unwrap();
+        let mut restored = TableView::new(TableKind::Apps, &mut restored_config);
+        restored.update(&readings, &Default::default());
+        assert!(restored.expanded.contains(semicolon));
+        assert!(restored.expanded.contains(percent));
+        assert!(!restored.expanded.contains("processes/hlocal/p1"));
+        assert_eq!(restored.expanded, table.expanded);
+    }
+
+    #[test]
+    fn legacy_app_expansion_keys_still_restore() {
+        let mut config = Config {
+            apps_page_expanded: "!apps;apps/aorg.example.App".into(),
+            ..Default::default()
+        };
+        let table = TableView::new(TableKind::Apps, &mut config);
+        assert!(table.expanded.contains("!apps"));
+        assert!(table.expanded.contains("apps/hlocal/aorg.example.App"));
     }
 
     #[test]

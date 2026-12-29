@@ -126,6 +126,9 @@ pub struct Node {
     pub service: Option<ServiceInfo>,
     /// For app rows: every pid belonging to the app.
     pub app_pids: Vec<u32>,
+    /// Semantic primary app members eligible for an app action. Presentation-only recovery
+    /// roots (e.g. a depth-cap tail) must not expand the signal authority of an app row.
+    pub app_action_pids: Vec<u32>,
     pub children: Vec<usize>,
 }
 
@@ -144,6 +147,7 @@ impl Node {
             branch: None,
             service: None,
             app_pids: vec![],
+            app_action_pids: vec![],
             children: vec![],
         }
     }
@@ -408,39 +412,43 @@ pub fn pretty_process_name(process: &Process) -> String {
     name.to_owned()
 }
 
-pub fn primary_processes(app: &App, process_map: &HashMap<u32, Process>) -> Vec<u32> {
-    let mut secondary_processes = HashSet::new();
-    for app_pid in app.pids.iter() {
-        if let Some(process) = process_map.get(app_pid) {
-            for child in &process.children {
-                if app.pids.contains(child) {
-                    secondary_processes.insert(*child);
-                }
-            }
+/// Existing PIDs reachable from the supplied roots via snapshot child links.
+fn descendants(
+    process_map: &HashMap<u32, Process>,
+    roots: impl IntoIterator<Item = u32>,
+) -> HashSet<u32> {
+    let mut pending: Vec<_> = roots.into_iter().collect();
+    let mut pids = HashSet::new();
+    while let Some(pid) = pending.pop() {
+        if let Some(process) = process_map.get(&pid)
+            && pids.insert(pid)
+        {
+            pending.extend(process.children.iter().copied());
         }
     }
+    pids
+}
 
-    let mut primary = app
-        .pids
+/// Roots of the induced process forest, including kernel and missing-parent islands.
+fn forest_roots(pids: &HashSet<u32>, process_map: &HashMap<u32, Process>) -> Vec<u32> {
+    let mut roots: Vec<_> = pids
         .iter()
         .copied()
-        .filter(|pid| !secondary_processes.contains(pid))
-        .collect::<Vec<_>>();
+        .filter(|pid| !pids.contains(&process_map[pid].parent))
+        .collect();
+    roots.sort_unstable();
+    roots
+}
 
-    if primary.is_empty() {
-        for (index, pid) in app.pids.iter().enumerate() {
-            if let Some(process) = process_map.get(pid)
-                && (!process.children.is_empty() || index == app.pids.len() - 1)
-            {
-                primary.push(*pid);
-                break;
-            }
-        }
+pub fn primary_processes(app: &App, process_map: &HashMap<u32, Process>) -> Vec<u32> {
+    let pids = descendants(process_map, app.pids.iter().copied());
+    let mut roots = forest_roots(&pids, process_map);
+    // A racing or malformed snapshot may contain a cycle. Pick a stable entry point;
+    // add_forest visits the remaining components exactly once.
+    if roots.is_empty() {
+        roots.extend(pids.iter().min().copied());
     }
-
-    primary.sort_unstable();
-    primary.dedup();
-    primary
+    roots
 }
 
 impl Tree {
@@ -459,9 +467,10 @@ impl Tree {
         inherited_icon: &RowIcon,
         app_icons: &HashMap<u32, String>,
         depth_guard: u16,
+        visited: &mut HashSet<u32>,
     ) -> Option<usize> {
         let process = process_map.get(&pid)?;
-        if depth_guard > 512 {
+        if depth_guard > 512 || !visited.insert(pid) {
             return None;
         }
 
@@ -486,6 +495,7 @@ impl Tree {
                 &icon,
                 app_icons,
                 depth_guard + 1,
+                visited,
             ) {
                 self.nodes[index].children.push(c);
             }
@@ -505,18 +515,54 @@ impl Tree {
         Some(index)
     }
 
+    /// Build a complete forest, without duplicating PIDs or recursing indefinitely.
+    /// The depth cap bounds path/stack growth. A tail beyond it remains reachable as a
+    /// separate root rather than disappearing from the view and its accounting.
+    #[allow(clippy::too_many_arguments)]
+    fn add_forest(
+        &mut self,
+        process_map: &HashMap<u32, Process>,
+        pids: &HashSet<u32>,
+        roots: Vec<u32>,
+        parent_key: &str,
+        section: u8,
+        inherited_icon: &RowIcon,
+        app_icons: &HashMap<u32, String>,
+    ) -> Vec<usize> {
+        let mut visited = HashSet::with_capacity(pids.len());
+        let mut rows = Vec::new();
+        // Normally the first pass visits everything. The second pass is a bounded recovery
+        // for missing links, depth-cap tails, and cycles in a non-atomic process snapshot.
+        let mut remaining: Vec<_> = pids.iter().copied().collect();
+        remaining.sort_unstable();
+        for pid in roots.into_iter().chain(remaining) {
+            if let Some(row) = self.add_process(
+                process_map,
+                pid,
+                parent_key,
+                section,
+                inherited_icon,
+                app_icons,
+                0,
+                &mut visited,
+            ) {
+                rows.push(row);
+            }
+        }
+        rows
+    }
+
     /// The control group tree from the root group down; in each group its processes, flat.
     /// Returns the root group's row.
     fn add_cgroups(&mut self, readings: &Readings, icons: &HashMap<u32, RowIcon>) -> Option<usize> {
-        let mut pids: Vec<u32> = readings
-            .process_cgroups
-            .keys()
-            .copied()
-            .filter(|pid| readings.running_processes.contains_key(pid))
-            .collect();
-        if pids.is_empty() {
+        // The entire section is unavailable on v1/Flatpak; a partial v2 snapshot
+        // must not present only the readable subset as the whole machine.
+        if !readings.process_cgroups.iter().any(|(pid, path)| {
+            readings.running_processes.contains_key(pid) && path.starts_with('/')
+        }) {
             return None;
         }
+        let mut pids: Vec<u32> = readings.running_processes.keys().copied().collect();
         pids.sort_unstable();
 
         // The root group is the whole machine
@@ -531,30 +577,51 @@ impl Tree {
         root.icon = RowIcon::Default;
         let root = self.push(root);
         let mut groups: HashMap<String, usize> = HashMap::new();
+        let mut unknown = None;
         for pid in pids {
             let mut parent = root;
-            for name in readings.process_cgroups[&pid]
-                .split('/')
-                .filter(|name| !name.is_empty())
+            if let Some(path) = readings
+                .process_cgroups
+                .get(&pid)
+                .filter(|p| p.starts_with('/'))
             {
-                // The marker keeps group names apart from the `/p<pid>` of process keys
-                let key = format!("{}/c{name}", self.nodes[parent].key);
-                parent = match groups.get(&key) {
-                    Some(&index) => index,
-                    None => {
-                        let mut node = Node::new(
-                            key.clone(),
-                            RowKind::Cgroup,
-                            CGROUPS_SECTION,
-                            name.to_owned(),
-                        );
-                        node.icon = RowIcon::Default;
-                        let index = self.push(node);
-                        self.nodes[parent].children.push(index);
-                        groups.insert(key, index);
-                        index
-                    }
-                };
+                for name in path.split('/').filter(|name| !name.is_empty()) {
+                    // The marker keeps group names apart from the `/p<pid>` of process keys.
+                    // Escape the settings delimiter and escape marker, not the display name.
+                    let key_name = name.replace('%', "%25").replace(';', "%3B");
+                    let key = format!("{}/c{key_name}", self.nodes[parent].key);
+                    parent = match groups.get(&key) {
+                        Some(&index) => index,
+                        None => {
+                            let mut node = Node::new(
+                                key.clone(),
+                                RowKind::Cgroup,
+                                CGROUPS_SECTION,
+                                name.to_owned(),
+                            );
+                            node.icon = RowIcon::Default;
+                            let index = self.push(node);
+                            self.nodes[parent].children.push(index);
+                            groups.insert(key, index);
+                            index
+                        }
+                    };
+                }
+            } else {
+                // A failed/expired process observation is not the root cgroup.
+                // Keep it visible but explicitly refuse to attribute its membership.
+                parent = *unknown.get_or_insert_with(|| {
+                    let mut node = Node::new(
+                        format!("{}/u", self.nodes[root].key),
+                        RowKind::Cgroup,
+                        CGROUPS_SECTION,
+                        i18n("Unknown"),
+                    );
+                    node.icon = RowIcon::Default;
+                    let index = self.push(node);
+                    self.nodes[root].children.push(index);
+                    index
+                });
             }
             let key = format!("{}/p{pid}", self.nodes[parent].key);
             let process = &readings.running_processes[&pid];
@@ -606,27 +673,29 @@ impl Tree {
 
         // pid -> app id, for the icons of processes belonging to an app
         let mut app_icons = HashMap::new();
-        let mut app_primary = Vec::with_capacity(apps.len());
+        let mut app_forests = Vec::with_capacity(apps.len());
         for app in &apps {
-            let primary = primary_processes(app, process_map);
+            let pids = descendants(process_map, app.pids.iter().copied());
+            let mut primary = forest_roots(&pids, process_map);
+            if primary.is_empty() {
+                primary.extend(pids.iter().min().copied());
+            }
             for pid in &primary {
                 app_icons.insert(*pid, app.id.clone());
             }
-            app_primary.push(primary);
+            app_forests.push((pids, primary));
         }
 
-        let root_pid = process_map.keys().min().copied().unwrap_or(1);
-        if let Some(root) = tree.add_process(
+        let pids: HashSet<_> = process_map.keys().copied().collect();
+        tree.nodes[procs_header].children = tree.add_forest(
             process_map,
-            root_pid,
+            &pids,
+            forest_roots(&pids, process_map),
             &format!("processes/h{}", readings.host.id),
             PROCESSES_SECTION,
             &RowIcon::Default,
             &app_icons,
-            0,
-        ) {
-            tree.nodes[procs_header].children.push(root);
-        }
+        );
 
         // The same icons as in the process tree, inherited ones included
         let icons = tree
@@ -647,7 +716,7 @@ impl Tree {
             tree.roots.insert(1, header);
         }
 
-        for (app, primary) in apps.into_iter().zip(app_primary) {
+        for (app, (pids, primary)) in apps.into_iter().zip(app_forests) {
             if primary.is_empty() {
                 log::debug!(target: "TaskManager::AppsPage", "Failed to find primary PID for app {}", app.name);
                 continue;
@@ -658,31 +727,32 @@ impl Tree {
             node.icon = RowIcon::App(app.id.clone());
             node.command_line = app.command.clone();
             node.app_pids = app.pids.clone();
+            node.app_action_pids = primary
+                .iter()
+                .copied()
+                .filter(|pid| app.pids.contains(pid))
+                .collect();
             node.pid = primary[0];
 
+            let index = tree.push(node);
+            let children = tree.add_forest(
+                process_map,
+                &pids,
+                primary,
+                &key,
+                APPS_SECTION,
+                &RowIcon::App(app.id.clone()),
+                &app_icons,
+            );
             let mut usage_stats = ProcessUsageStats::default();
-            for process in primary.iter().filter_map(|pid| process_map.get(pid)) {
-                usage_stats.merge(&process.merged_usage_stats(process_map));
+            for &child in &children {
+                usage_stats.merge(&tree.nodes[child].branch_usage().stats);
             }
-            node.branch = Some(Box::new(Usage {
+            tree.nodes[index].children = children;
+            tree.nodes[index].branch = Some(Box::new(Usage {
                 stats: usage_stats,
                 gpu: GpuStats::default(),
             }));
-
-            let index = tree.push(node);
-            for pid in &primary {
-                if let Some(c) = tree.add_process(
-                    process_map,
-                    *pid,
-                    &key,
-                    0,
-                    &RowIcon::App(app.id.clone()),
-                    &app_icons,
-                    0,
-                ) {
-                    tree.nodes[index].children.push(c);
-                }
-            }
             tree.nodes[apps_header].children.push(index);
         }
 
@@ -747,6 +817,7 @@ impl Tree {
                         &RowIcon::Default,
                         &HashMap::new(),
                         0,
+                        &mut HashSet::new(),
                     )
                 {
                     tree.nodes[c].service = Some(info);
@@ -783,19 +854,16 @@ impl Tree {
                 continue;
             }
             // Apps and services include descendants
-            let mut pending = if node.kind == RowKind::App {
-                node.app_pids.clone()
+            // App matching and process collection are separate observations. Do not feed stale
+            // app member PIDs to GPU aggregation when the scalar forest could not observe them.
+            let pids = if node.kind == RowKind::App {
+                descendants(&readings.running_processes, node.app_pids.iter().copied())
             } else {
-                vec![node.pid]
+                let mut pids = descendants(&readings.running_processes, [node.pid]);
+                // Preserve service rows' existing no-observation semantics.
+                pids.insert(node.pid);
+                pids
             };
-            let mut pids = HashSet::new();
-            while let Some(pid) = pending.pop() {
-                if pids.insert(pid)
-                    && let Some(process) = readings.running_processes.get(&pid)
-                {
-                    pending.extend(process.children.iter().copied());
-                }
-            }
             let total = gpu.aggregate(pids);
             match &mut node.branch {
                 Some(branch) => {
@@ -809,14 +877,17 @@ impl Tree {
 
     /// Branch totals aggregate the PIDs anew: summing the rows would count shared clients twice.
     fn apply_branch_gpu(&mut self, gpu: &GpuSnapshot) {
-        // An app's processes are listed under the app and in the process tree
-        let mut by_pid: HashMap<u32, GpuStats> = HashMap::new();
+        // A depth-limited or repaired subtree can have different membership under an
+        // app than under the process forest, so a PID alone is not a cache key.
         for index in 0..self.nodes.len() {
-            // Apps also count member processes that have no row, see `apply_gpu`
             if self.nodes[index].branch.is_none() || self.nodes[index].kind == RowKind::App {
                 continue;
             }
-            let total = || {
+            let total = if gpu.devices.is_empty() {
+                // No GPU devices means no clients or observations. The unsupported
+                // result is independent of the number of member PIDs.
+                gpu.aggregate([])
+            } else {
                 let mut pids = HashSet::new();
                 let mut pending = vec![index];
                 while let Some(i) = pending.pop() {
@@ -826,14 +897,6 @@ impl Tree {
                     pending.extend_from_slice(&self.nodes[i].children);
                 }
                 gpu.aggregate(pids)
-            };
-            let total = if self.nodes[index].kind == RowKind::Process {
-                by_pid
-                    .entry(self.nodes[index].pid)
-                    .or_insert_with(total)
-                    .clone()
-            } else {
-                total()
             };
             if let Some(branch) = &mut self.nodes[index].branch {
                 branch.gpu = total;
@@ -1271,6 +1334,7 @@ mod tests {
                 &RowIcon::Default,
                 &HashMap::new(),
                 0,
+                &mut HashSet::new(),
             );
             tree.apply_gpu(&r, &gpu);
             tree
@@ -1418,7 +1482,8 @@ mod tests {
             .iter()
             .map(|&i| tree.nodes[i].name.as_str())
             .collect();
-        assert_eq!(names, ["top", "a.slice", "b.slice", "sshd"]);
+        // Missing memberships form their own sortable group, not lost rows.
+        assert_eq!(names, ["top", "a.slice", "Unknown", "b.slice", "sshd"]);
     }
 
     #[test]

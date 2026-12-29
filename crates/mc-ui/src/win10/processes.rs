@@ -52,8 +52,8 @@ const NETWORK_LINK_UNKNOWN_HINT: &str =
 const NAME_W: f32 = 234.;
 const VALUE_W: f32 = 72.;
 const INDENT: f32 = 22.;
-/// Own: retain readable names when search reveals otherwise collapsed deep branches.
-const FILTER_NAME_RESERVE: f32 = 96.;
+/// Own: retain readable names in deeply nested trees.
+const TREE_NAME_RESERVE: f32 = 96.;
 /// Own design: capacities for the heat of rate columns (100 MB/s disk, 100 Mbit/s network)
 const DISK_HEAT_FULL: f32 = 100e6;
 const NETWORK_HEAT_FULL: f32 = 12.5e6;
@@ -579,11 +579,11 @@ impl ProcessesPage {
                     }
                 }
                 if column == Column::Name {
-                    let mut indent = row.visible.depth.saturating_sub(1) as f32 * INDENT;
-                    if !filter.is_empty() {
-                        // The normal name origin and trailing padding consume 52 + 6 points.
-                        indent = indent.min((sep - x0 - 58. - FILTER_NAME_RESERVE).max(0.));
-                    }
+                    // Deep process/cgroup trees must keep their names and expanders
+                    // inside the Name column, not disappear into the numeric cells.
+                    // The normal name origin and trailing padding consume 52 + 6 points.
+                    let indent = (row.visible.depth.saturating_sub(1) as f32 * INDENT)
+                        .min((sep - x0 - 58. - TREE_NAME_RESERVE).max(0.));
                     let cell = painter.with_clip_rect(
                         Rect::from_min_max(pos2(x0, top), pos2(sep - 1., bottom + 1.))
                             .intersect(body),
@@ -592,9 +592,9 @@ impl ProcessesPage {
                         let ex = x0 + 10. + indent;
                         expander(&cell, ex, top, row.visible.expanded);
                         if rows.clicked == Some(index)
-                            && ui
-                                .input(|i| i.pointer.interact_pos())
-                                .is_some_and(|p| p.x >= ex - 4. && p.x <= ex + 12.)
+                            && ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| {
+                                p.x >= x0 && p.x < sep && p.x >= ex - 4. && p.x <= ex + 12.
+                            })
                         {
                             toggle = Some(node.key.clone());
                         }
@@ -724,8 +724,8 @@ impl ProcessesPage {
             .iter()
             .any(|r| table.tree.nodes[r.visible.node].key == key && r.visible.expanded);
         let is_section = node.kind == RowKind::SectionHeader;
-        // Ending a whole group (the root one is the entire system) is not offered
-        let can_end = node.kind != RowKind::Cgroup;
+        // Keep all UI entry points in agreement with the actual action guard.
+        let can_end = table.can_process_action();
         let mut open = true;
         menu::context(ui, Id::new("processes-row-menu"), pos, &mut open, |ui| {
             if has_children

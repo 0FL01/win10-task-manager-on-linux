@@ -2525,11 +2525,11 @@ msgstr "Eigenschappen"
 
 #: crates/mc-core/src/table.rs crates/mc-ui/src/table.rs
 msgid "Control groups"
-msgstr ""
+msgstr "Controlegroepen"
 
 #: crates/mc-ui/src/dialogs.rs
 msgid "Control group"
-msgstr ""
+msgstr "Controlegroep"
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"
