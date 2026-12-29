@@ -20,7 +20,7 @@ const LIMIT: usize = 8192;
 const BUCKETS: usize = 32;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
-const NAMES: [&str; 47] = [
+const NAMES: [&str; Phase::SocketOwners as usize + 1] = [
     "startup",
     "app.init",
     "ui.logic",
@@ -48,6 +48,7 @@ const NAMES: [&str; 47] = [
     "gather.cycle",
     "gather.processes",
     "gather.users",
+    "gather.cgroups",
     "gather.sockets",
     "gather.apps",
     "gather.disks",
@@ -354,6 +355,17 @@ fn append(out: &mut String, i: usize, s: Sample) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn phase_names_and_last_slot_remain_aligned() {
+        assert_eq!(NAMES[Phase::Users as usize], "gather.users");
+        assert_eq!(NAMES[Phase::Cgroups as usize], "gather.cgroups");
+        assert_eq!(NAMES[Phase::Sockets as usize], "gather.sockets");
+        assert_eq!(NAMES[Phase::SocketOwners as usize], "sockets.owners");
+        // Exercise the final index with recording enabled (without changing the
+        // process-global profiler flag). A missing name previously panicked here.
+        drop(Span::start(Phase::SocketOwners, true, || None));
+    }
 
     #[test]
     fn disabled_profiling_never_reads_clock_or_starts_reporter() {

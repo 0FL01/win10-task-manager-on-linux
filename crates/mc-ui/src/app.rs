@@ -599,6 +599,7 @@ impl App {
         readings.running_apps = HashMap::new();
         readings.running_processes = HashMap::new();
         readings.process_users = HashMap::new();
+        readings.process_cgroups = HashMap::new();
         readings.user_services = HashMap::new();
         readings.system_services = HashMap::new();
         // These GPU allocations scale with the number of process owners;
@@ -1742,14 +1743,12 @@ impl App {
 
         // The views must reconcile a changed filter before exposing selection-based actions.
         if compact || self.page == MainPage::Processes {
-            let enabled = self.apps.selected_node().is_some_and(|node| {
-                use mc_core::table::RowKind;
-                match node.kind {
-                    RowKind::Cgroup => false,
-                    RowKind::Process if node.pid != 0 => true,
-                    _ => filter.is_none(),
-                }
-            });
+            let enabled = self.apps.can_process_action()
+                && (filter.is_none()
+                    || self
+                        .apps
+                        .selected_node()
+                        .is_some_and(|node| node.kind == mc_core::table::RowKind::Process));
             if chrome::footer_button(ui, window, line_y, &i18n("End task"), enabled).clicked() {
                 commands.extend(self.apps.process_action(Request::TerminateProcesses));
             }
@@ -2017,8 +2016,10 @@ mod tests {
             ),
             ("Apps", "Anwendungen"),
             ("CPU", "Prozessor"),
+            ("Control groups", "Kontrollgruppen"),
             ("Memory", "Arbeitsspeicher"),
             ("Processes", "Prozesse"),
+            ("Unknown", "Unbekannt"),
         ];
         let count = messages.len() as u32;
         let mut bytes = vec![];
@@ -2214,7 +2215,15 @@ mod tests {
         let initial_font =
             ctx.fonts(|fonts| fonts.definitions().font_data["open-sans-regular"].clone());
         app.ingest_readings(Some(mc_magpie::synthetic_readings(0, 4)), false);
-        app.ingest_readings(Some(mc_magpie::synthetic_readings(1, 4)), false);
+        let mut partial = mc_magpie::synthetic_readings(1, 4);
+        partial.process_cgroups.remove(&100);
+        partial.process_cgroups.insert(101, "/Unknown".into());
+        app.ingest_readings(Some(partial), false);
+        assert_eq!(app.apps.node("cgroups/hlocal/u").unwrap().name, "Unknown");
+        assert_eq!(
+            app.apps.node("cgroups/hlocal/cUnknown").unwrap().name,
+            "Unknown"
+        );
         app.config.app_update_paused = true;
         app.table_filter = Some("query".into());
         let node = app
@@ -2234,6 +2243,7 @@ mod tests {
         let cached = app.last_displayed.as_ref().unwrap();
         assert!(cached.running_processes.is_empty());
         assert_eq!(cached.running_processes.capacity(), 0);
+        assert_eq!(cached.process_cgroups.capacity(), 0);
         assert!(cached.gpus.values().all(|gpu| gpu.telemetry.is_none()));
         assert!(
             cached
@@ -2264,6 +2274,12 @@ mod tests {
         let index = app.perf.device_index("memory").unwrap();
         assert_eq!(app.perf.devices[index].summary().heading, "Arbeitsspeicher");
         assert_eq!(app.apps.tree().nodes[0].name, "Anwendungen");
+        assert_eq!(app.apps.node("cgroups").unwrap().name, "Kontrollgruppen");
+        assert_eq!(app.apps.node("cgroups/hlocal/u").unwrap().name, "Unbekannt");
+        assert_eq!(
+            app.apps.node("cgroups/hlocal/cUnknown").unwrap().name,
+            "Unknown"
+        );
         assert_eq!(MainPage::Processes.label(), "Prozesse");
         assert_eq!(app.apps.selected, selection);
         assert_eq!(
@@ -2286,6 +2302,7 @@ mod tests {
         }
         assert_eq!(app.config.language, "en");
         assert_eq!(app.apps.tree().nodes[0].name, "Apps");
+        assert_eq!(app.apps.node("cgroups/hlocal/u").unwrap().name, "Unknown");
         assert_eq!(all_visible_graph_history(&mut app), history);
         LoadedLanguage::load(&root, LocaleChoice::English).activate();
         std::fs::remove_dir_all(root).unwrap();
@@ -3384,6 +3401,34 @@ mod tests {
             shows(&filtered, "deep-node"),
             "a selectable deep match must display its name"
         );
+    }
+
+    #[test]
+    fn expanded_deep_process_tree_retains_names_in_the_name_column() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 14, MainPage::Processes);
+        let mut data = mc_magpie::synthetic_readings(0, 14);
+        data.running_apps.clear();
+        data.process_cgroups.clear();
+        for pid in 101..=112 {
+            let previous_parent = data.running_processes[&pid].parent;
+            if let Some(parent) = data.running_processes.get_mut(&previous_parent) {
+                parent.children.retain(|child| *child != pid);
+            }
+            data.running_processes.get_mut(&pid).unwrap().parent = pid - 1;
+            data.running_processes
+                .get_mut(&(pid - 1))
+                .unwrap()
+                .children
+                .push(pid);
+        }
+        data.running_processes.get_mut(&110).unwrap().exe = "/usr/bin/deep-node".into();
+        app.apply_readings(data);
+        app.apps.expand_all();
+        let expanded = pass(&ctx, &mut app, vec![]);
+        let center = text_center(&expanded, "deep-node")
+            .expect("deep unfiltered process must display a selectable name");
+        assert!(center.x < 235., "name must be in the Name column");
     }
 
     #[test]

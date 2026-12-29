@@ -32,7 +32,8 @@ Choose your theme in **View → Theme → Light / Dark / System**.
   frequency, hardware address, IP address
 * Monitor overall GPU usage, video encoder and decoder usage, memory usage and power consumption, powered by the popular
   NVTOP project
-* See a breakdown of resource usage by app and process
+* See a breakdown of resource usage by app, process tree and control group (native cgroup v2),
+  with collapsed rows showing branch totals.
 * Familiar interface in the style of the Windows 10 Task Manager (Processes, Performance, Details and Services tabs),
   re-created clean-room from measurements; compact "Fewer details" view for simple monitoring
 * Optional search in Processes and Services: press Ctrl+F or choose View → Search, then Esc to

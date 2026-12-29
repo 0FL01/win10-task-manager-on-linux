@@ -73,7 +73,7 @@ pub fn serialize_widths<'a>(widths: impl IntoIterator<Item = (&'a str, f32)>) ->
 }
 
 /// Version of the interface defaults applied by [`Config::migrate_layout`].
-pub const LAYOUT_VERSION: u32 = 4;
+pub const LAYOUT_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -306,6 +306,18 @@ impl Config {
         if self.layout_version < 4 {
             self.performance_show_network_virtual = false;
         }
+        if self.layout_version < 5 {
+            // Previous releases displayed PID 1's children directly. On upgrade,
+            // keep them visible and open the new host control-group root.
+            for root in ["cgroups/hlocal", "processes/hlocal/p1"] {
+                if !self.apps_page_expanded.split(';').any(|key| key == root) {
+                    if !self.apps_page_expanded.is_empty() {
+                        self.apps_page_expanded.push(';');
+                    }
+                    self.apps_page_expanded.push_str(root);
+                }
+            }
+        }
         self.layout_version = LAYOUT_VERSION;
         true
     }
@@ -498,6 +510,23 @@ mod tests {
         let mut big = Config::from_toml("window-width = 1600\nwindow-height = 1000\n").unwrap();
         big.migrate_layout([760, 540]);
         assert_eq!((big.window_width, big.window_height), (1600, 1000));
+    }
+
+    #[test]
+    fn tree_root_expansion_migrates_once() {
+        let mut old = Config::from_toml(
+            "layout-version=4\napps-page-expanded='!apps;!processes;apps/aorg.example.App'\n",
+        )
+        .unwrap();
+        assert!(old.migrate_layout([760, 540]));
+        assert_eq!(
+            old.apps_page_expanded,
+            "!apps;!processes;apps/aorg.example.App;cgroups/hlocal;processes/hlocal/p1"
+        );
+        old.apps_page_expanded = "!apps;!processes;apps/hlocal/aorg.example.App".into();
+        let mut saved = Config::from_toml(&old.to_toml()).unwrap();
+        assert!(!saved.migrate_layout([760, 540]));
+        assert_eq!(saved.apps_page_expanded, old.apps_page_expanded);
     }
 
     #[test]

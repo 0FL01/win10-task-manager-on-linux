@@ -40,3 +40,20 @@ its own roots, and its PIDs and group paths would collide with the local ones.
 End task to the right host, and host ids in the Services and Details keys.
 
 **Code.** `crates/mc-magpie/src/host.rs`; `Tree::add_cgroups` in `crates/mc-core/src/table.rs`, `crates/mc-magpie/src/cgroups.rs`.
+
+## Qualification amendments
+
+- Processes is a forest, not just descendants of PID 1. Include missing-parent roots (in
+  particular kernel threads), and promote unvisited processes after invalid links, cycles or
+  depth limits. Distinct PIDs appear once in this section. App branches similarly deduplicate
+  overlapping descendant trees within an app. Independent app closures may overlap (for example,
+  a terminal launching another app), so Apps rows are not mutually exclusive.
+- If no observed process has a valid unified cgroup membership, omit the Control groups section.
+  When coverage is partial, processes whose memberships are unknown are collected in a synthetic
+  "Unknown" subgroup of the machine's root. Their process metrics are retained, but their real
+  group membership is not inferred.
+- The default configuration expands the control-group root and PID 1; newly exposed PID 1
+  is not actionable for End task or Kill, just as control group rows are not.
+- GPU totals deduplicate within each branch, not across unrelated rows or sections. Shared
+  clients may appear in multiple expanded rows, so summing displayed GPU values cannot
+  recover the machine total.

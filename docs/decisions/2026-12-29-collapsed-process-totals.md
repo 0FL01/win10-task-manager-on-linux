@@ -24,3 +24,15 @@ which of them held the rest.
 
 **Code.** `Node::own`, `Node::branch`, `Node::shown_usage` in `crates/mc-core/src/table.rs`; the
 look is specified in `docs/win10-spec/spec.md`, "Processes tab".
+
+## Qualification amendments
+
+A branch total covers the actual represented subtree. Every observed process must be represented
+exactly once in the Processes forest, even when parent links are missing, invalid or exceed the
+depth limit. An app includes each process in its descendant closure once, even if the app matches
+both an ancestor and a deeper descendant. App closures can overlap across distinct app mappings, as before;
+there is no exclusive process ownership assignment between apps.
+
+GPU aggregation deduplicates unique clients within the branch's PIDs; that guarantee does not
+make sibling rows additive when they share a DRM client. Different sections may also describe
+the same processes. Their displayed values are not mutually exclusive machine-wide totals.
