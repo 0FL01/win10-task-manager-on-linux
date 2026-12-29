@@ -47,7 +47,14 @@ fn cell(v: f32, ppp: f32) -> (f32, f32) {
     (start, start + ppp.round().max(1.))
 }
 
-fn mesh_rect(painter: &Painter, left: f32, top: f32, right: f32, bottom: f32, color: Color32) {
+pub(super) fn mesh_rect(
+    painter: &Painter,
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+    color: Color32,
+) {
     let ppp = painter.ctx().pixels_per_point();
     let mut mesh = Mesh::default();
     mesh.add_colored_rect(

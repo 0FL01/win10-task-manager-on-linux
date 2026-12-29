@@ -95,7 +95,9 @@ pub const BUTTON_DISABLED_BORDER: Color32 = rgb(0xbfbfbf);
 pub const BUTTON_DISABLED_FILL: Color32 = rgb(0xcccccc);
 pub const LINK: Color32 = rgb(0x0066cc);
 pub const SERVICES_ICON: Color32 = rgb(0x7c8c96);
-
+/// Own: kernel glyph
+pub const KERNEL_FILL: Color32 = rgb(0xcce4f7);
+pub const KERNEL_BORDER: Color32 = rgb(0x4a7cb5);
 pub const LABEL: Color32 = rgb(0x707070);
 pub const DEVICE_SELECTED: Color32 = rgb(0xd9d9d9);
 

@@ -89,6 +89,10 @@ pub enum Command {
     OpenUrl(String),
     OpenDialog(Dialog),
     SetPage(MainPage),
+    /// Select a service (its row key) on the Services tab
+    GoToService(String),
+    /// Open the control group of a service (its row key) on the Processes tab
+    GoToServiceGroup(String),
     SetAlwaysOnTop(bool),
     SetLaunchShortcuts([bool; 2]),
     SetHardwareAccess(bool),

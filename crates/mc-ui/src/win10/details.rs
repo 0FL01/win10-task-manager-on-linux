@@ -110,8 +110,8 @@ impl FlatListItem for Entry {
                     None,
                     Some(usage.clone()),
                     Some(usage),
-                    Some(self.gpu.memory_tooltip(self.gpu.dedicated_state).into()),
-                    Some(self.gpu.memory_tooltip(self.gpu.shared_state).into()),
+                    Some(mc_core::gpu::state_reason(self.gpu.dedicated_state).into()),
+                    Some(mc_core::gpu::state_reason(self.gpu.shared_state).into()),
                 ],
             })
         })

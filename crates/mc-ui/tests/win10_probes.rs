@@ -3072,3 +3072,157 @@ fn performance_cooling_fan_glyphs_animate_only_when_useful() {
         "stopped fans need no frames"
     );
 }
+
+/// The chip looks the same from every side in the rendered pixels, not only in its geometry.
+#[test]
+fn kernel_glyph_is_rendered_symmetric() {
+    for ppp in [1., 1.25, 1.5, 1.75, 2.] {
+        for top in [6., 7.4] {
+            let mut harness = Harness::builder()
+                .with_size(egui::vec2(32., 32.))
+                .with_pixels_per_point(ppp)
+                .wgpu()
+                .build_ui(|ui| {
+                    let rect =
+                        egui::Rect::from_min_size(egui::pos2(6., top), egui::Vec2::splat(16.));
+                    ui.painter()
+                        .rect_filled(ui.max_rect().expand(20.), 0., egui::Color32::WHITE);
+                    mc_ui::win10::processes::kernel_glyph(
+                        ui.painter(),
+                        rect,
+                        mc_ui::win10::palette::KERNEL_BORDER,
+                    );
+                });
+            harness.run_steps(2);
+            let image = harness.render().expect("offscreen wgpu render unavailable");
+            let ink: Vec<(u32, u32)> = image
+                .enumerate_pixels()
+                .filter(|(_, _, pixel)| pixel.0 != [255; 4])
+                .map(|(x, y, _)| (x, y))
+                .collect();
+            let left = ink.iter().map(|p| p.0).min().unwrap();
+            let right = ink.iter().map(|p| p.0).max().unwrap();
+            let top_edge = ink.iter().map(|p| p.1).min().unwrap();
+            let bottom = ink.iter().map(|p| p.1).max().unwrap();
+            let size = right - left;
+            assert_eq!(size, bottom - top_edge, "{ppp}: square");
+            let at = |x: u32, y: u32| image.get_pixel(left + x, top_edge + y);
+            for y in 0..=size {
+                for x in 0..=size {
+                    assert_eq!(at(x, y), at(y, x), "{ppp} {top}: {x} {y}");
+                    assert_eq!(at(x, y), at(size - x, y), "{ppp} {top}: {x} {y}");
+                }
+            }
+        }
+    }
+}
+
+/// Follows the menu of a service's control group to the Services tab and back.
+#[test]
+fn a_service_and_its_control_group_lead_to_each_other() {
+    let mut readings = mc_magpie::synthetic_readings(0, 12);
+    for path in readings.process_cgroups.values_mut() {
+        *path = "/sshd.service".into();
+    }
+    let config = Config {
+        apps_page_expanded: "cgroups/hlocal;!apps;!processes".into(),
+        ..Default::default()
+    };
+    let mut h = page_harness("apps-page", config, readings, 1.);
+    h.run_steps(4);
+    let text_at = |h: &Harness<Option<App>>, text: &str| {
+        h.output()
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text == text => Some(t.pos),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{text} is not shown"))
+            + egui::vec2(6., 6.)
+    };
+    let choose = |h: &mut Harness<Option<App>>, item: &str| {
+        for (text, button) in [
+            ("sshd.service", egui::PointerButton::Secondary),
+            (item, egui::PointerButton::Primary),
+        ] {
+            let at = text_at(h, text);
+            h.event(egui::Event::PointerMoved(at));
+            h.run_steps(1);
+            for pressed in [true, false] {
+                h.event(egui::Event::PointerButton {
+                    pos: at,
+                    button,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                h.run_steps(1);
+            }
+            h.run_steps(3);
+        }
+    };
+    choose(&mut h, "Go to service");
+    let app = h.state().as_ref().unwrap();
+    assert_eq!(
+        app.selected_service_for_test(),
+        Some("system/s1".to_owned())
+    );
+    choose(&mut h, "Go to processes");
+    let app = h.state().as_ref().unwrap();
+    assert_eq!(
+        app.selected_process_row_for_test(),
+        Some(("cgroups/hlocal/csshd.service".to_owned(), true))
+    );
+}
+
+/// A double click on a value opens the branch down to the process that uses the most of it.
+#[test]
+fn double_click_on_a_value_leads_to_its_largest_user() {
+    let mut readings = mc_magpie::synthetic_readings(0, 60);
+    let heavy = *readings.running_processes.keys().max().unwrap();
+    let stats = &mut readings
+        .running_processes
+        .get_mut(&heavy)
+        .unwrap()
+        .usage_stats;
+    stats.memory_usage = 8 << 30;
+    let config = Config {
+        apps_page_expanded: "!apps;!cgroups".into(),
+        ..Default::default()
+    };
+    let double_click = |h: &mut Harness<Option<App>>, x: f32| {
+        let y = h
+            .output()
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text == "systemd" => Some(t.pos.y + 6.),
+                _ => None,
+            })
+            .expect("the root of the processes is shown");
+        let pos = egui::pos2(x, y);
+        h.event(egui::Event::PointerMoved(pos));
+        for pressed in [true, false, true, false] {
+            h.event(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+            h.run_steps(1);
+        }
+        // Long enough for the next click not to count as the third
+        h.run_steps(60);
+        let app = h.state().as_ref().unwrap();
+        app.selected_process_row_for_test().unwrap()
+    };
+    let mut h = page_harness("apps-page", config, readings, 1.);
+    h.run_steps(4);
+    let (key, expanded) = double_click(&mut h, 150.);
+    assert_eq!((key.as_str(), expanded), ("processes/hlocal/p1", true));
+    let (key, expanded) = double_click(&mut h, 150.);
+    assert_eq!((key.as_str(), expanded), ("processes/hlocal/p1", false));
+    // The second column of values, Memory (Name=234, CPU=72).
+    let (key, _) = double_click(&mut h, 340.);
+    assert!(key.ends_with(&format!("/p{heavy}")), "{key}");
+}
