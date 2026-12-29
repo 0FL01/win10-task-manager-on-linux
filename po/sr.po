@@ -2460,8 +2460,12 @@ msgstr ""
 msgid "Properties"
 msgstr ""
 
-#: crates/mc-ui/src/win10/processes.rs:776
-msgid "Background processes"
+#: crates/mc-core/src/table.rs crates/mc-ui/src/table.rs
+msgid "Control groups"
+msgstr ""
+
+#: crates/mc-ui/src/dialogs.rs
+msgid "Control group"
 msgstr ""
 
 #: crates/mc-ui/src/win10/services.rs:97

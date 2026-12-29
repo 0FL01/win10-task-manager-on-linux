@@ -245,13 +245,14 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   menu adds PID, Swap, GPU, GPU Memory); widths 234 / 72, resizable by dragging separators.
   Clicking a header sorts (numeric columns start descending, Name ascending).
 - Name cell indent: + 22 px per tree level (expander, icon and text move together).
-- Sections (own design, instead of Windows' Apps and Background processes): "Control groups",
-  the cgroup v2 tree from the root group, which is named after the machine, each group with its nested groups and, flat, its
-  processes; and "Processes", the process tree from PID 1. The number in a section title counts
-  its processes. Both roots are expanded by default. A collapsed group shows the total of
-  everything inside, an expanded one zeros. Groups without processes are not listed; without
-  cgroup v2 data (Flatpak) the section is absent. End task and Kill are not offered for groups.
-  Apps are not listed for now; "Fewer details" still shows them.
+- Sections (own design except Apps): "Apps", each app with the process trees of its primary
+  processes; "Control groups", the cgroup v2 tree from the root group, which is named after the
+  machine, each group with its nested groups and, flat, its processes; and "Processes" instead of
+  Windows' "Background processes", the whole process tree from PID 1, app processes included. The
+  number in the title counts apps in the first section and processes in the others. The roots of
+  the last two are expanded by default. A collapsed app or group shows the total of everything
+  inside, an expanded one zeros. Groups without processes are not listed; without cgroup v2 data
+  (Flatpak) the section is absent. End task and Kill are not offered for groups.
 - Process rows with children (own design): collapsed, every value and heat colour is the total of
   the process and all its descendants; expanded, the process alone, its children following the
   same rule. Fully expanded, the Processes section is a plain process list with structure. GPU

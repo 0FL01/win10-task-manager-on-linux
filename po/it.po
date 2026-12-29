@@ -2528,9 +2528,13 @@ msgstr "Tutte le interfacce di rete: {}"
 msgid "Properties"
 msgstr "Proprietà"
 
-#: crates/mc-ui/src/win10/processes.rs:776
-msgid "Background processes"
-msgstr "Processi in background"
+#: crates/mc-core/src/table.rs crates/mc-ui/src/table.rs
+msgid "Control groups"
+msgstr ""
+
+#: crates/mc-ui/src/dialogs.rs
+msgid "Control group"
+msgstr ""
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"
@@ -2650,3 +2654,6 @@ msgstr ""
 #, rust-format
 #~ msgid "{}: {}"
 #~ msgstr "{}: {}"
+
+#~ msgid "Background processes"
+#~ msgstr "Processi in background"

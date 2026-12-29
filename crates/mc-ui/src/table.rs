@@ -97,7 +97,11 @@ impl TableView {
                     .apps_page_expanded
                     .split(';')
                     .filter(|k| !k.is_empty())
-                    .map(str::to_owned)
+                    // Apps saved before keys included the host
+                    .map(|k| match k.strip_prefix("apps/a") {
+                        Some(app) => format!("apps/hlocal/a{app}"),
+                        None => k.to_owned(),
+                    })
                     .collect(),
                 TableKind::Services => HashSet::new(),
             },

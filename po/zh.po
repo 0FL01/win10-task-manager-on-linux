@@ -2466,9 +2466,13 @@ msgstr "所有网络接口: {}"
 msgid "Properties"
 msgstr "属性"
 
-#: crates/mc-ui/src/win10/processes.rs:776
-msgid "Background processes"
-msgstr "后台进程"
+#: crates/mc-core/src/table.rs crates/mc-ui/src/table.rs
+msgid "Control groups"
+msgstr ""
+
+#: crates/mc-ui/src/dialogs.rs
+msgid "Control group"
+msgstr ""
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"
@@ -2585,3 +2589,6 @@ msgstr ""
 #, rust-format
 #~ msgid "{}: {}"
 #~ msgstr "{}: {}"
+
+#~ msgid "Background processes"
+#~ msgstr "后台进程"

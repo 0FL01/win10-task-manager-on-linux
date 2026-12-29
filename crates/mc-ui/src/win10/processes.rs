@@ -94,8 +94,8 @@ pub fn column_title(column: Column) -> String {
 #[derive(Debug, Clone, Copy)]
 struct Row {
     visible: VisibleRow,
-    /// Section headers: processes in the section (while searching, the matching ones).
-    /// Other rows: shown children.
+    /// Headers of control groups and processes: processes in the section (while searching, the
+    /// matching ones). Other rows, the Apps header included: shown children.
     child_count: usize,
     /// During search only a matching individual process may be selected, never its ancestors.
     actionable: bool,
@@ -194,8 +194,8 @@ impl ProcessesPage {
     }
 
     /// Walk the full tree in display order, independent of the saved expansion. Retain the
-    /// path to a hit, but drop empty branches. A control group name also matches the processes
-    /// directly in it: the unit and the executable name need not be the same.
+    /// path to a hit, but drop empty branches. An app or control group name also matches
+    /// the processes directly in it: it need not be the same as the executable name.
     fn append_matches(
         &mut self,
         table: &TableView,
@@ -235,7 +235,7 @@ impl ProcessesPage {
             self.rows.pop();
             return false;
         }
-        if node.kind == RowKind::SectionHeader {
+        if node.kind == RowKind::SectionHeader && node.key != "apps" {
             self.rows[at].child_count = self.rows[at..].iter().filter(|r| r.actionable).count();
         }
         // A process whose descendants did not match shows their usage in its own row
@@ -243,10 +243,10 @@ impl ProcessesPage {
         true
     }
 
-    /// Processes in a section; the number of children for other rows.
+    /// Processes in a section; the number of children for the Apps header and other rows.
     fn process_count(table: &TableView, index: usize) -> usize {
         let node = &table.tree.nodes[index];
-        if node.kind != RowKind::SectionHeader {
+        if node.kind != RowKind::SectionHeader || node.key == "apps" {
             return node.children.len();
         }
         let mut count = 0;
@@ -970,8 +970,13 @@ mod tests {
         table.collapse_all();
         let original = table.expanded.clone();
         let mut page = ProcessesPage::default();
-        table.selected = Some("apps/aorg.example.Editor".into());
+        table.selected = Some("apps/hlocal/aorg.example.Editor".into());
         assert_eq!(table.selected_pids(), [103]); // the normal app action follows bwrap
+        page.sync_rows(&mut table, true, "eDitoR");
+        assert_eq!(page.rows.len(), 3); // section, app, primary process
+        assert_eq!(page.rows[0].child_count, 1);
+        assert!(!page.rows[1].actionable);
+        assert!(page.rows[2].actionable);
         page.sync_rows(&mut table, true, "aPp-100");
         // section, root group, user.slice, app.slice, the unit, its process
         assert_eq!(page.rows.len(), 6);
@@ -984,9 +989,11 @@ mod tests {
 
         page.sync_rows(&mut table, false, "103");
         assert!(table.selected.is_none()); // wrapper now visible as context only
-        // root group / system.slice / service / process and PID 1 / wrapper / process
-        assert_eq!(page.rows.len(), 7);
-        assert_eq!(page.rows[3].visible.depth, 4);
+        // app / wrapper / process, root group / system.slice / service / process and
+        // PID 1 / wrapper / process
+        assert_eq!(page.rows.len(), 10);
+        assert_eq!(page.rows[2].visible.depth, 3);
+        assert_eq!(page.rows[6].visible.depth, 4);
         for row in &page.rows {
             assert_eq!(
                 row.actionable,
@@ -995,7 +1002,7 @@ mod tests {
             assert!(!row.visible.has_children);
         }
         page.sync_rows(&mut table, true, "");
-        assert_eq!(page.rows.len(), 2);
+        assert_eq!(page.rows.len(), 3); // section headers
         assert_eq!(table.expanded, original);
         assert_eq!(table.expanded_version, 1);
     }
@@ -1015,7 +1022,7 @@ mod tests {
             .rows
             .iter()
             .map(|r| &table.tree.nodes[r.visible.node])
-            .filter(|n| n.section == 1 && n.pid != 1)
+            .filter(|n| n.key.starts_with("processes/") && n.pid != 1)
             .map(|n| n.pid)
             .collect();
         assert_eq!(background, [104, 103, 102, 101, 100]);

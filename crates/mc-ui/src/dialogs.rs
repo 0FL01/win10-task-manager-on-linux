@@ -375,8 +375,8 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
         return false;
     };
     let h = |v: f32, t: DataType| to_human_readable_nice(v, &t);
-    // A process alone, a control group with everything in it
-    let usage = node.shown_usage(node.kind != RowKind::Cgroup);
+    // A process alone, an app or a control group with everything in it
+    let usage = node.shown_usage(!matches!(node.kind, RowKind::App | RowKind::Cgroup));
     let s = &usage.stats;
     let response = egui::Modal::new(Id::new(("process-details", &node.key))).show(ctx, |ui| {
         ui.set_width(380.);
@@ -399,7 +399,10 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
             _ => i18n("PID"),
         };
         let id_value = match node.kind {
-            RowKind::App => node.key.trim_start_matches("apps/a").to_owned(),
+            RowKind::App => node
+                .key
+                .split_once("/a")
+                .map_or_else(String::new, |(_, id)| id.to_owned()),
             RowKind::Cgroup => node.name.clone(),
             _ => node.pid.to_string(),
         };
