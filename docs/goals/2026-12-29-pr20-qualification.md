@@ -67,3 +67,15 @@ configuration. Preserve the explicit action; no automatic page-in.
 
 Full CI and installed artifact qualification are separate gates; report
 actual results and untested environments before deciding about merge.
+
+## Hosted fixture portability
+
+The first hosted checks attempt timed out while downloading Ubuntu packages
+from the runner's Azure mirror. The second reached the Python tests and
+exposed a fixture-only portability error: Python 3.12 does not export
+`mmap.MAP_NORESERVE`. Reproduced on Ubuntu 24.04 / Python 3.12.3
+(10 passing, 4 fixture startup failures). The large untouched virtual range
+now uses an anonymous private PROT_NONE mapping; no extra committed pages
+or version-specific flag is needed. Ubuntu 24.04 and Debian 13 both execute
+all 14 Python tests successfully on NC Lab with real owned page-out.
+Runtime source is unchanged from the fully exercised candidate.
