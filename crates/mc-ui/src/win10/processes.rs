@@ -620,10 +620,9 @@ impl ProcessesPage {
                     // The normal name origin and trailing padding consume 52 + 6 points.
                     let indent = (row.visible.depth.saturating_sub(1) as f32 * INDENT)
                         .min((sep - x0 - 58. - TREE_NAME_RESERVE).max(0.));
-                    let cell = painter.with_clip_rect(
-                        Rect::from_min_max(pos2(x0, top), pos2(sep - 1., bottom + 1.))
-                            .intersect(body),
-                    );
+                    let name_rect = Rect::from_min_max(pos2(x0, top), pos2(sep - 1., bottom + 1.))
+                        .intersect(body);
+                    let cell = painter.with_clip_rect(name_rect);
                     if row.visible.has_children {
                         let ex = x0 + 10. + indent;
                         expander(&cell, ex, top, row.visible.expanded);
@@ -655,6 +654,20 @@ impl ProcessesPage {
                         },
                         Align::Min,
                     );
+                    // Keep the measured Name width: the longer, non-additive System
+                    // labels remain readable in full without changing other rows' geometry.
+                    if node.kind == RowKind::OutsideMemory
+                        && name != node.name
+                        && name_rect.is_positive()
+                        && ui.rect_contains_pointer(name_rect)
+                    {
+                        ui.interact(
+                            name_rect,
+                            Id::new((&node.key, "memory-name-tip")),
+                            egui::Sense::hover(),
+                        )
+                        .on_hover_text(node.name.as_str());
+                    }
                 } else {
                     let text =
                         Self::cell_text(table, column, row.visible.node, row.visible.expanded);
@@ -691,10 +704,10 @@ impl ProcessesPage {
                                 Some(usage.gpu.memory_tooltip(usage.gpu.memory_state))
                             }
                             Column::GpuDedicatedMemory => {
-                                Some(usage.gpu.memory_tooltip(usage.gpu.dedicated_state))
+                                Some(mc_core::gpu::state_reason(usage.gpu.dedicated_state))
                             }
                             Column::GpuSharedMemory => {
-                                Some(usage.gpu.memory_tooltip(usage.gpu.shared_state))
+                                Some(mc_core::gpu::state_reason(usage.gpu.shared_state))
                             }
                             _ => None,
                         };
