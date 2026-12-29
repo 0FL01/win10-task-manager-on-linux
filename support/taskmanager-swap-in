@@ -1,15 +1,10 @@
 #!/usr/bin/python3 -I
 # Copyright 2026 Mission Center Developers
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Brings swapped memory of processes back into RAM by reading it through /proc/PID/mem.
+"""One authorized, bounded return of private swapped pages for the requesting user.
 
-Task Manager embeds this source and starts it through pkexec, because reading the memory of
-another process needs root. It only reads, and reports nothing but byte counts.
-
-Argument: bytes of RAM that must stay available.
-stdin:  `load PID:START_TICKS ...`, `cancel`; end of input ends the helper at once.
-stdout: `ready`, `progress DONE TOTAL`, `finished completed|cancelled|low-memory BEFORE AFTER`,
-        `failed MESSAGE`.
+No shared backing-file reads: VmSwap excludes shared memory. Only page-table entries
+reported as swapped by PAGEMAP_SCAN are candidates. No memory contents are exported.
 """
 import ctypes
 import fcntl
@@ -20,13 +15,15 @@ import sys
 import threading
 import time
 
-# Swap may be read page by page (vm.page-cluster=0), so many reads must be in flight at once
-WORKERS = 32
-CHUNK = 1 << 20
 PAGE = os.sysconf("SC_PAGE_SIZE")
-PROGRESS_INTERVAL = 0.1
+CHUNK = 1 << 20
+MIN_RESERVE = 2 << 30
+MAX_TARGETS = 256
+MAX_LINE = 16 << 10
+MAX_PROC_FILE = 32 << 20
 CGROUP_ROOT = "/sys/fs/cgroup"
 MAPPING = re.compile(rb"([0-9a-f]+)-([0-9a-f]+) (\S+) ([0-9a-f]+) ")
+PRIVATE_SWAP = 1 << 4
 
 
 class PageRegion(ctypes.Structure):
@@ -34,24 +31,29 @@ class PageRegion(ctypes.Structure):
 
 
 class PagemapScan(ctypes.Structure):
-    """struct pm_scan_arg of linux/fs.h (Linux 6.7)"""
     _fields_ = [(name, ctypes.c_uint64) for name in (
         "size", "flags", "start", "end", "walk_end", "vec", "vec_len", "max_pages",
         "category_inverted", "category_mask", "category_anyof_mask", "return_mask")]
 
 
-PAGE_IS_SWAPPED = 1 << 4
 PAGEMAP_SCAN = 3 << 30 | ctypes.sizeof(PagemapScan) << 16 | ord("f") << 8 | 16
 
 
-def read(path):
-    with open(path, "rb") as file:
-        return file.read()
+def read(path, directory=None):
+    fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC, dir_fd=directory)
+    with os.fdopen(fd, "rb") as file:
+        data = file.read(MAX_PROC_FILE + 1)
+    if len(data) > MAX_PROC_FILE:
+        raise ValueError("Procfs record exceeds the scan limit")
+    return data
+
+
+def ticks(text):
+    return int(text.rpartition(b")")[2].split()[19])
 
 
 def start_ticks(pid):
-    # The command name may contain spaces and parentheses
-    return int(read(f"/proc/{pid}/stat").rpartition(b")")[2].split()[19])
+    return ticks(read(f"/proc/{pid}/stat"))
 
 
 def kb_field(text, key):
@@ -66,12 +68,78 @@ def swapped(pid):
         return 0
 
 
+def uid_matches(status, uid):
+    found = re.search(rb"^Uid:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)$", status, re.M)
+    return found is not None and all(int(v) == uid for v in found.groups())
+
+
+def caller_uid():
+    if os.geteuid() != 0:
+        return os.getuid()
+    uid = os.environ.get("PKEXEC_UID", "")
+    if not uid.isascii() or not uid.isdecimal() or not 0 < int(uid) <= 0xffffffff:
+        raise PermissionError("No non-root authorizing user")
+    return int(uid)
+
+
+def target_list(line):
+    fields = line.split()
+    if not fields or fields[0] != "load" or not 1 <= len(fields) - 1 <= MAX_TARGETS:
+        raise ValueError("Invalid or oversized target list")
+    result = []
+    pids = set()
+    for field in fields[1:]:
+        a, sep, b = field.partition(":")
+        if not sep or not a.isascii() or not b.isascii() or not a.isdecimal() or not b.isdecimal():
+            raise ValueError("Invalid process identity")
+        pid, generation = int(a), int(b)
+        if not 1 < pid <= 0xffffffff or not 0 < generation <= 0xffffffffffffffff or pid in pids:
+            raise ValueError("Invalid or duplicate process identity")
+        pids.add(pid)
+        result.append((pid, generation))
+    return result
+
+
+class Target:
+    """A proc directory descriptor pins identity even when the numeric PID is reused."""
+    def __init__(self, pid, generation, uid):
+        if pid <= 1:
+            raise ValueError("System root processes are not targets")
+        self.directory = os.open(f"/proc/{pid}", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        self.pid, self.generation, self.uid = pid, generation, uid
+        try:
+            self.check()
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        os.close(self.directory)
+
+    def check(self):
+        if ticks(read("stat", self.directory)) != self.generation:
+            raise ProcessLookupError("Process identity changed")
+        status = read("status", self.directory)
+        if not uid_matches(status, self.uid):
+            raise PermissionError("Process is not owned by the authorizing user")
+        return status
+
+    def swapped(self):
+        return kb_field(self.check(), b"VmSwap")
+
+    def directories(self):
+        return group_dirs(read("cgroup", self.directory))
+
+    def open(self, name):
+        return os.open(name, os.O_RDONLY | os.O_CLOEXEC, dir_fd=self.directory)
+
+
 def swapped_mappings(smaps):
-    """(start, end, file offset, shared) of the mappings with `Swap` above zero"""
+    """Private mappings with nonzero Swap; never enumerate shared file extents."""
     mapping = None
     for line in smaps.splitlines():
         if line.startswith(b"Swap:"):
-            if mapping and int(line.split()[1]):
+            if mapping and not mapping[3] and int(line.split()[1]):
                 yield mapping
         elif found := MAPPING.match(line):
             mapping = (int(found[1], 16), int(found[2], 16), int(found[4], 16),
@@ -79,239 +147,239 @@ def swapped_mappings(smaps):
 
 
 def swapped_ranges(pagemap, start, end):
-    """Asking the kernel avoids reading what is in RAM or was never used: browsers reserve
-    terabytes of address space."""
     regions = (PageRegion * 1024)()
     while start < end:
         scan = PagemapScan(size=ctypes.sizeof(PagemapScan), start=start, end=end,
                            vec=ctypes.addressof(regions), vec_len=len(regions),
-                           category_mask=PAGE_IS_SWAPPED, return_mask=PAGE_IS_SWAPPED)
+                           max_pages=1024, category_mask=PRIVATE_SWAP,
+                           return_mask=PRIVATE_SWAP)
         count = fcntl.ioctl(pagemap, PAGEMAP_SCAN, scan)
+        if not 0 <= count <= len(regions) or not start < scan.walk_end <= end:
+            raise OSError("Invalid pagemap scan progress")
+        last = start
         for region in regions[:count]:
+            if not last <= region.start < region.end <= scan.walk_end:
+                raise OSError("Invalid pagemap scan range")
+            if region.start % PAGE or region.end % PAGE or not region.categories & PRIVATE_SWAP:
+                raise OSError("Invalid swapped page range")
             yield region.start, region.end
-        if scan.walk_end <= start:
-            return
+            last = region.end
         start = scan.walk_end
 
 
-def shared_data_ranges(pid, start, end, offset):
-    """Page tables do not show swapped shared memory, and reading a hole would allocate a page,
-    so the mapped file itself is asked where it has data. Needs root."""
-    file = os.open(f"/proc/{pid}/map_files/{start:x}-{end:x}", os.O_RDONLY)
-    try:
-        at, file_end = offset, offset + end - start
-        while at < file_end:
-            data = os.lseek(file, at, os.SEEK_DATA)
-            if data >= file_end:
-                return
-            at = min(os.lseek(file, data, os.SEEK_HOLE), file_end)
-            yield data - offset + start, at - offset + start
-    except OSError:
-        return  # No data after this offset
-    finally:
-        os.close(file)
-
-
-def number(path):
-    try:
-        return int(read(path))
-    except (OSError, ValueError):  # Absent, or "max": no limit
-        return None
-
-
-def cgroup_dirs(pid):
-    """The control group of a process and its ancestors below the root"""
-    try:
-        found = re.search(r"^0::(/.*)$", os.fsdecode(read(f"/proc/{pid}/cgroup")), re.M)
-    except OSError:
-        return
-    path = found[1] if found else "/"
-    while path != "/":
-        yield CGROUP_ROOT + path
+def group_dirs(cgroup):
+    found = re.search(rb"^0::(/[^\n]*)$", cgroup, re.M)
+    if not found:
+        raise OSError("Unified cgroup v2 is required")
+    path = os.fsdecode(found[1])
+    if path != os.path.normpath(path) or not path.startswith("/") or path.startswith("//"):
+        raise OSError("Cgroup path cannot be resolved")
+    while True:
+        yield CGROUP_ROOT + ("" if path == "/" else path)
+        if path == "/":
+            return
         path = os.path.dirname(path)
 
 
+def cgroup_dirs(pid):
+    return group_dirs(read(f"/proc/{pid}/cgroup"))
+
+
 def cgroup_room(directory):
-    """How much a control group may still grow, None without a limit"""
-    limits = [limit for name in ("memory.high", "memory.max")
-              if (limit := number(f"{directory}/{name}")) is not None]
-    current = number(f"{directory}/memory.current")
-    if not limits or current is None:
-        return None
-    # The kernel drops inactive file cache at no cost
-    cache = re.search(rb"^inactive_file (\d+)", read(f"{directory}/memory.stat"), re.M)
-    return min(limits) - current + (int(cache[1]) if cache else 0)
+    # No inactive-file credit: reclaimability is not a reservation. The real root
+    # or controller-disabled group can have none of the memory-controller files.
+    # A partially accessible controller is not an unlimited one.
+    values = []
+    missing = 0
+    for name in ("memory.high", "memory.max", "memory.current"):
+        try:
+            raw = read(f"{directory}/{name}").strip()
+        except FileNotFoundError:
+            missing += 1
+            continue
+        if raw == b"max" and name != "memory.current":
+            values.append(None)
+        elif raw.isdigit():
+            values.append(int(raw))
+        else:
+            raise OSError("Invalid cgroup memory counter")
+    if missing == 3 and os.path.isdir(directory):
+        return None  # Continue through all ancestors, including a container root.
+    if missing:
+        raise OSError("Incomplete cgroup memory counters")
+    high, maximum, current = values
+    limited = [n for n in (high, maximum) if n is not None]
+    return None if not limited else min(limited) - current
 
 
-def room(directory):
-    try:
-        return cgroup_room(directory)
-    except OSError:
-        return None  # The group ended meanwhile
+def available(reserve):
+    return kb_field(read("/proc/meminfo"), b"MemAvailable") - reserve
 
 
 class SwapIn:
-    def __init__(self, targets, reserve):
+    def __init__(self, targets, reserve, uid=None):
         self.reserve = reserve
-        self.pids = []
-        self.memories = []
-        self.chunks = []
-        self.total = 0
+        self.targets = []
         self.done = 0
-        self.lock = threading.Lock()
-        self.stop = threading.Event()
-        self.error = None
-        for pid, ticks in targets:
-            try:
-                # The process may have ended, and its PID may belong to another one by now
-                if start_ticks(pid) != ticks:
-                    continue
-                self.pids.append(pid)
-                self.add_process(pid)
-            except OSError as error:
-                if os.path.exists(f"/proc/{pid}"):
-                    self.error = error
-        # Swap of the processes in each control group, to compare with its limits
-        self.groups = {}
-        for pid in self.pids:
-            amount = swapped(pid)
-            for directory in cgroup_dirs(pid):
-                self.groups[directory] = self.groups.get(directory, 0) + amount
-
-    def add_process(self, pid):
-        mappings = list(swapped_mappings(read(f"/proc/{pid}/smaps")))
-        if not mappings:
-            return
-        memory = os.open(f"/proc/{pid}/mem", os.O_RDONLY)
-        self.memories.append(memory)
-        pagemap = os.open(f"/proc/{pid}/pagemap", os.O_RDONLY)
+        self.total = 0
+        if uid is None:
+            uid = caller_uid()
         try:
-            for start, end, offset, shared in mappings:
-                # A mapping may be gone by now, the others still count
-                try:
-                    self.add_ranges(memory, swapped_ranges(pagemap, start, end))
-                    if shared:
-                        self.add_ranges(memory, shared_data_ranges(pid, start, end, offset))
-                except OSError as error:
-                    self.error = error
-        finally:
-            os.close(pagemap)
-
-    def add_ranges(self, memory, ranges):
-        for start, end in ranges:
-            self.total += end - start
-            self.chunks += [(memory, at, min(CHUNK, end - at)) for at in range(start, end, CHUNK)]
-
-    def swapped(self):
-        return sum(map(swapped, self.pids))
-
-    def available(self):
-        return kb_field(read("/proc/meminfo"), b"MemAvailable") - self.reserve
-
-    def fits(self):
-        return self.swapped() <= self.available() and all(
-            limit is None or amount <= limit
-            for directory, amount in self.groups.items()
-            for limit in [room(directory)])
-
-    def has_room(self):
-        return self.available() > 0 and all(
-            limit is None or limit > 0 for limit in map(room, self.groups))
-
-    def work(self, chunks):
-        buffer = bytearray(CHUNK)
-        while not self.stop.is_set():
-            try:
-                memory, start, length = chunks.get_nowait()
-            except queue.Empty:
-                return
-            done = 0
-            while done < length:
-                try:
-                    count = os.preadv(memory, [memoryview(buffer)[:length - done]], start + done)
-                except OSError:
-                    # Unmapped meanwhile, skip the page
-                    count = PAGE
-                if count == 0:
-                    break  # The process ended
-                done += count
-            with self.lock:
-                self.done += length
-
-    def run(self, cancel):
-        chunks = queue.SimpleQueue()
-        for chunk in self.chunks:
-            chunks.put(chunk)
-        workers = [threading.Thread(target=self.work, args=(chunks,), daemon=True)
-                   for _ in range(min(WORKERS, len(self.chunks)))]
-        outcome = "completed"
-        for worker in workers:
-            worker.start()
-        while any(worker.is_alive() for worker in workers):
-            if outcome == "completed":
-                if cancel.is_set():
-                    outcome = "cancelled"
-                elif not self.has_room():
-                    outcome = "low-memory"
-                if outcome != "completed":
-                    self.stop.set()
-            send(f"progress {self.done} {self.total}")
-            deadline = time.monotonic() + PROGRESS_INTERVAL
-            for worker in workers:
-                worker.join(max(0, deadline - time.monotonic()))
-        return outcome
+            for pid, generation in targets:
+                self.targets.append(Target(pid, generation, uid))
+            self.before = [target.swapped() for target in self.targets]
+            self.total = sum(self.before)
+        except BaseException:
+            self.close()
+            raise
 
     def close(self):
-        for memory in self.memories:
-            os.close(memory)
+        for target in self.targets:
+            target.close()
+        self.targets.clear()
+
+    def fits(self):
+        if self.total > available(self.reserve):
+            return False
+        groups = {}
+        for target, amount in zip(self.targets, self.before):
+            for directory in target.directories():
+                groups[directory] = groups.get(directory, 0) + amount
+        return all(limit is None or amount <= limit for directory, amount in groups.items()
+                   for limit in [cgroup_room(directory)])
+
+    def permits(self, target, length):
+        target.check()
+        if available(self.reserve) < length:
+            return False
+        return all(limit is None or length <= limit for directory in target.directories()
+                   for limit in [cgroup_room(directory)])
+
+    def chunks(self, pagemap, mappings, budget):
+        for start, end, _, _ in mappings:
+            for offset, stop in swapped_ranges(pagemap, start, end):
+                while offset < stop and budget:
+                    length = min(CHUNK, stop - offset, budget)
+                    yield offset, length
+                    offset += length
+                    budget -= length
+                if not budget:
+                    return
+
+    def run(self, cancel):
+        if cancel.is_set():
+            return "cancelled"
+        if not self.fits():
+            return "low-memory"
+        send(f"progress 0 {self.total}")
+        last_report = time.monotonic()
+        # A single bounded in-flight read avoided more CPU and was no slower
+        # in practice than parallel guarded batches in our controlled test.
+        buffer = bytearray(CHUNK)
+        try:
+            for target, budget in zip(self.targets, self.before):
+                if cancel.is_set():
+                    return "cancelled"
+                if not budget:
+                    continue
+                mappings = swapped_mappings(read("smaps", target.directory))
+                memory = target.open("mem")
+                try:
+                    pagemap = target.open("pagemap")
+                    try:
+                        target.check()
+                        for offset, length in self.chunks(pagemap, mappings, budget):
+                            if cancel.is_set():
+                                return "cancelled"
+                            if not self.permits(target, length):
+                                return "low-memory"
+                            if cancel.is_set():
+                                return "cancelled"
+                            count = os.preadv(memory, [memoryview(buffer)[:length]], offset)
+                            if count != length:
+                                raise OSError("Short process memory read")
+                            self.done += count
+                            if time.monotonic() - last_report >= 0.1:
+                                send(f"progress {self.done} {self.total}")
+                                last_report = time.monotonic()
+                    finally:
+                        os.close(pagemap)
+                finally:
+                    os.close(memory)
+        finally:
+            buffer[:] = bytes(len(buffer))
+        return "cancelled" if cancel.is_set() else "completed"
+
+    def swapped(self):
+        return sum(target.swapped() for target in self.targets)
 
 
 def send(line):
     try:
         print(line, flush=True)
     except OSError:
-        os._exit(0)  # Task Manager is gone
+        os._exit(0)
 
 
-def load(targets, reserve, cancel):
-    job = SwapIn(targets, reserve)
+def load(targets, reserve, cancel, uid):
+    job = SwapIn(targets, reserve, uid)
     try:
-        if not job.total and job.error:
-            raise job.error
-        before = job.swapped()
-        outcome = job.run(cancel) if job.fits() else "low-memory"
+        before = job.total
+        outcome = job.run(cancel)
         after = job.swapped()
-        if outcome == "completed" and job.error and after > before // 2:
-            raise job.error
+        # A partial return is not claimed complete even if the kernel reports
+        # fewer swapped bytes as other threads fault pages concurrently.
+        if outcome == "completed" and after != 0:
+            outcome = "incomplete"
         send(f"finished {outcome} {before} {after}")
     finally:
         job.close()
 
 
 def main():
+    uid = caller_uid()
     reserve = int(sys.argv[1])
-    jobs = queue.SimpleQueue()
+    if reserve < 0:
+        raise ValueError("Invalid RAM reserve")
+    if os.geteuid() == 0:
+        reserve = max(reserve, MIN_RESERVE)
+    jobs = queue.Queue(maxsize=1)
     cancel = threading.Event()
 
     def listen():
-        for line in sys.stdin:
-            command, *arguments = line.split()
-            if command == "load":
-                cancel.clear()
-                jobs.put([tuple(map(int, target.split(":"))) for target in arguments])
-            elif command == "cancel":
+        first = True
+        while raw := sys.stdin.buffer.readline(MAX_LINE + 1):
+            try:
+                if len(raw) > MAX_LINE or not raw.endswith(b"\n"):
+                    raise ValueError("Invalid request length")
+                line = raw.decode("ascii").strip()
+                if first:
+                    targets = target_list(line)
+                    first = False
+                    jobs.put_nowait(targets)
+                elif line == "cancel":
+                    cancel.set()
+                else:
+                    raise ValueError("Only one operation is authorized")
+            except (ValueError, queue.Full) as error:
                 cancel.set()
+                send("failed " + str(error))
+                os._exit(1)
         os._exit(0)
 
     threading.Thread(target=listen, daemon=True).start()
     send("ready")
-    while True:
-        targets = jobs.get()
-        try:
-            load(targets, reserve, cancel)
-        except Exception as error:
-            send("failed " + str(error).replace("\n", " "))
+    try:
+        load(jobs.get(), reserve, cancel, uid)
+    except Exception as error:
+        send("failed " + str(error).replace("\n", " "))
+    # The listener may be blocked on stdin; exit without interpreter shutdown.
+    os._exit(0)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        send("failed " + str(error).replace("\n", " "))
+        sys.exit(1)

@@ -115,6 +115,7 @@ pub struct Cx<'a> {
     pub icons: &'a mut IconCache,
     pub config: &'a mut Config,
     pub commands: &'a mut Vec<Command>,
+    pub swap_in_available: bool,
 }
 
 impl Cx<'_> {

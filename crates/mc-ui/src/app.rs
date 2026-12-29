@@ -1753,6 +1753,7 @@ impl App {
             icons: &mut self.icons,
             config: &mut self.config,
             commands: &mut commands,
+            swap_in_available: self.magpie.supports_swap_in(),
         };
         match self.page {
             _ if compact => {
@@ -1807,6 +1808,7 @@ impl App {
                 icons: &mut self.icons,
                 config: &mut self.config,
                 commands: &mut commands,
+                swap_in_available: self.magpie.supports_swap_in(),
             };
             self.dialogs.ui(&ctx, &mut cx, &self.apps, &self.services);
         }

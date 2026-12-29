@@ -2538,33 +2538,38 @@ msgstr "Groupe de contrôle"
 
 #: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
 msgid "Return from swap to memory"
-msgstr ""
+msgstr "Rapatrier la mémoire d’échange en RAM"
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Waiting for authorization…"
-msgstr ""
+msgstr "En attente d’autorisation…"
 
 #: crates/mc-ui/src/swap_in.rs
 #, rust-format
 msgid "Not enough available memory: {} in swap, {} can be used."
-msgstr ""
+msgstr "Mémoire disponible insuffisante : {} dans l’espace d’échange, {} utilisables."
 
 #: crates/mc-ui/src/swap_in.rs
 #, rust-format
 msgid "Stopped to keep memory available for other programs. Left in swap: {}."
-msgstr ""
+msgstr "Arrêt pour laisser de la mémoire disponible aux autres programmes. Reste dans l’espace d’échange : {}."
+
+#: crates/mc-ui/src/swap_in.rs
+#, rust-format
+msgid "Left in swap: {}."
+msgstr "Reste dans l’espace d’échange : {}."
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Authorization was not granted."
-msgstr ""
+msgstr "L’autorisation n’a pas été accordée."
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Not available for recorded data and in the Flatpak build."
-msgstr ""
+msgstr "Non disponible pour les données enregistrées et dans la version Flatpak."
 
 #: crates/mc-ui/src/app.rs
 msgid "The request could not be queued. Try again."
-msgstr ""
+msgstr "La requête n’a pas pu être mise en file d’attente. Réessayez."
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"

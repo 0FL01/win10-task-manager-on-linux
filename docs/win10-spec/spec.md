@@ -262,13 +262,14 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
     totals; disk relative to 100 MB/s; network relative to 100 Mbit/s.
   - Separators `#ead5a0` also left of the first heat column (x 235) and after the last (x 527).
 - Columns: Name + visible numeric columns (measured CPU, Memory, Disk, Network; the default also
-  shows Swap after Memory, GPU and GPU engine, own design; header context menu adds the others); widths 360 (own; measured 234) / 72,
+  shows Swap after Memory, GPU and GPU engine, own design; header context menu adds the others); widths 234 / 72,
   resizable by dragging separators.
   Clicking a header sorts (numeric columns start descending, Name ascending).
 - Row menu item "Return from swap to memory" (own design), after Kill: acts on the processes whose
   swap the row shows (collapsed: the whole branch, expanded: the process alone), disabled when
-  they have none. A dialog shows the wait for the password, progress with Cancel, and
-  problems; a completed return closes it.
+  they have none or the runtime is unsupported. Protected PID 0/1 are excluded. The helper
+  accepts only the authorizing user's private swapped pages. A dialog shows per-operation
+  authorization, progress with Cancel, and problems or incomplete returns; a completed return closes it.
 - Name cell indent: + 22 px per tree level (expander, icon and text move together).
 - Sections (own design except Apps): "Apps", each app with its associated process trees;
   "Control groups", the cgroup v2 tree from the root group, which is named after the machine,
