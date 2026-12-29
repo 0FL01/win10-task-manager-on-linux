@@ -312,8 +312,12 @@ impl ProcessesPage {
             }
         }
         if !group {
-            self.rows
-                .retain(|row| table.tree.nodes[row.visible.node].kind != RowKind::SectionHeader);
+            // The System counters are deliberately non-additive. Keep their scope
+            // warning visible even when the ordinary process groups are hidden.
+            self.rows.retain(|row| {
+                let node = &table.tree.nodes[row.visible.node];
+                node.kind != RowKind::SectionHeader || node.key == SYSTEM_SECTION_KEY
+            });
         }
     }
 
@@ -407,7 +411,18 @@ impl ProcessesPage {
                     format!("{v:.1}%")
                 }
             }
-            // Per-process network data unavailable (no nethogs or no capture permissions)
+            // The machine row has a separate host-interface measurement. Never
+            // hide it just because the per-PID TCP observation is unavailable.
+            Column::Network
+                if node.kind == RowKind::OutsideMemory && node.icon == RowIcon::Computer =>
+            {
+                if table.totals.system_network_observed {
+                    table.cell_text(column, node_index, expanded)
+                } else {
+                    "—".into()
+                }
+            }
+            // Per-process network data unavailable (no capture permissions)
             Column::Network if table.hide_network => "—".into(),
             _ => table.cell_text(column, node_index, expanded),
         }
@@ -1532,6 +1547,77 @@ mod tests {
         assert_eq!(page.rows[0].child_count, 1);
         page.sync_rows(&mut table, true, "1049"); // not a reverse substring of PID 104
         assert!(page.rows.is_empty());
+    }
+
+    #[test]
+    fn system_non_additive_heading_survives_ungrouped_rows() {
+        let mut data = mc_magpie::synthetic_readings(0, 6);
+        data.outside_memory = Some(Default::default());
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        let mut page = ProcessesPage::default();
+        table.update(&data, &Default::default());
+        page.sync_rows(&mut table, false, "");
+        let headings: Vec<_> = page
+            .rows
+            .iter()
+            .filter_map(|row| {
+                let node = &table.tree.nodes[row.visible.node];
+                (node.kind == RowKind::SectionHeader).then_some(node.key.as_str())
+            })
+            .collect();
+        assert_eq!(headings, [SYSTEM_SECTION_KEY]);
+        assert!(
+            page.rows
+                .iter()
+                .any(|row| { table.tree.nodes[row.visible.node].kind == RowKind::OutsideMemory })
+        );
+    }
+
+    #[test]
+    fn system_network_rate_does_not_depend_on_per_pid_or_link_capacity() {
+        let mut data = mc_magpie::synthetic_readings(0, 6);
+        data.outside_memory = Some(Default::default());
+        data.network_unavailable = true;
+        let wifi = data.network_connections.get_mut("wlan0").unwrap();
+        wifi.tx_rate_bytes_ps = 2000.;
+        wifi.rx_rate_bytes_ps = 3000.;
+        wifi.max_speed_bytes_ps = None;
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&data, &Default::default());
+        let machine = table.tree.find_by_key("outside/hlocal").unwrap();
+        let sum = table.tree.find_by_key("outside/hlocal/all").unwrap();
+        assert_eq!(table.totals.system_network_bytes_ps, 5000.);
+        assert_eq!(table.totals.system_network_capacity_bytes_ps, None);
+        let expected = table.cell_text(Column::Network, machine, false);
+        assert_ne!(expected, "—");
+        assert_eq!(
+            ProcessesPage::cell_text(&table, Column::Network, machine, false),
+            expected
+        );
+        assert_eq!(
+            ProcessesPage::cell_text(&table, Column::Network, sum, false),
+            "—"
+        );
+
+        for rate in [-1., f32::NAN, f32::INFINITY] {
+            data.network_connections
+                .get_mut("wlan0")
+                .unwrap()
+                .rx_rate_bytes_ps = rate;
+            table.update(&data, &Default::default());
+            let machine = table.tree.find_by_key("outside/hlocal").unwrap();
+            assert_eq!(
+                ProcessesPage::cell_text(&table, Column::Network, machine, false),
+                "—"
+            );
+        }
+        data.network_connections.clear();
+        table.update(&data, &Default::default());
+        let machine = table.tree.find_by_key("outside/hlocal").unwrap();
+        assert_eq!(
+            ProcessesPage::cell_text(&table, Column::Network, machine, false),
+            "—"
+        );
     }
 
     #[test]

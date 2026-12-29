@@ -1408,6 +1408,9 @@ pub struct ColumnTotals {
     /// Send + receive rate of connected or traffic-carrying physical interfaces (bridges,
     /// Docker, VPN and virtual interfaces repeat traffic); available without per-process data
     pub system_network_bytes_ps: f32,
+    /// At least one included link and finite, nonnegative rates from all of them.
+    /// Link capacity is not needed to report measured byte rates.
+    pub system_network_observed: bool,
     /// Summed link speed, only when every participating interface has a usable speed and rate
     pub system_network_capacity_bytes_ps: Option<f32>,
     pub gpu_percent: Option<f32>,
@@ -1443,6 +1446,15 @@ impl ColumnTotals {
 
         let mut physical = physical_connections(readings);
         let system_network_bytes_ps = machine_network_bytes_ps(readings);
+        let mut observed = false;
+        let system_network_observed = physical_connections(readings).all(|c| {
+            observed = true;
+            c.tx_rate_bytes_ps.is_finite()
+                && c.rx_rate_bytes_ps.is_finite()
+                && c.tx_rate_bytes_ps >= 0.
+                && c.rx_rate_bytes_ps >= 0.
+        }) && observed
+            && system_network_bytes_ps.is_finite();
         let system_network_capacity_bytes_ps = physical
             .try_fold(0., |sum, c| {
                 if !c.tx_rate_bytes_ps.is_finite()
@@ -1494,6 +1506,7 @@ impl ColumnTotals {
             swap_percent,
             network_bytes_ps,
             system_network_bytes_ps,
+            system_network_observed,
             system_network_capacity_bytes_ps,
             gpu_percent,
             gpu_memory_percent,
