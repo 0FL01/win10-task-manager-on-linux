@@ -154,7 +154,7 @@ impl GpuStats {
         if self.memory.is_some() && !self.memory_is_resident {
             text.push('\n');
             text.push_str(&i18n(
-                "Driver-reported allocation; residency is not available",
+                "Driver-reported allocation; not a resident-memory total",
             ));
         }
         text
@@ -389,6 +389,82 @@ impl GpuSnapshot {
         snapshot
     }
 
+    /// The devices as a whole; memory unknown for one of them is unknown for all.
+    pub fn total(&self) -> GpuStats {
+        if self.devices.is_empty() {
+            return self.aggregate([]);
+        }
+        let sum = |used: fn(&GpuDevice) -> Option<u64>, state: fn(&GpuDevice) -> TelemetryState| {
+            let missing = self
+                .devices
+                .values()
+                .filter_map(|device| {
+                    let state = state(device);
+                    if !usable(state) {
+                        Some(state)
+                    } else if used(device).is_none() {
+                        Some(TelemetryState::Unknown)
+                    } else {
+                        None
+                    }
+                })
+                .max_by_key(|state| *state as i32);
+            if let Some(state) = missing {
+                return (None, state);
+            }
+            let value = self
+                .devices
+                .values()
+                .try_fold(0u64, |sum, device| sum.checked_add(used(device)?));
+            let state = if value.is_none() {
+                TelemetryState::Unknown
+            } else if self
+                .devices
+                .values()
+                .any(|device| state(device) == TelemetryState::Partial)
+            {
+                TelemetryState::Partial
+            } else {
+                TelemetryState::Available
+            };
+            (value, state)
+        };
+        let (dedicated, dedicated_state) = sum(
+            |device| device.memory.dedicated_used_bytes,
+            |device| device.memory.dedicated_state(),
+        );
+        let (shared, shared_state) = sum(
+            |device| device.memory.shared_used_bytes,
+            |device| device.memory.shared_state(),
+        );
+        let memory = dedicated.zip(shared).and_then(|(d, s)| d.checked_add(s));
+        let memory_state = [dedicated_state, shared_state]
+            .into_iter()
+            .filter(|state| !usable(*state))
+            .max_by_key(|state| *state as i32)
+            .unwrap_or_else(|| {
+                if memory.is_none() {
+                    TelemetryState::Unknown
+                } else if dedicated_state == TelemetryState::Partial
+                    || shared_state == TelemetryState::Partial
+                {
+                    TelemetryState::Partial
+                } else {
+                    TelemetryState::Available
+                }
+            });
+        GpuStats {
+            usage: self.usage.clone(),
+            dedicated,
+            shared,
+            memory,
+            dedicated_state,
+            shared_state,
+            memory_state,
+            memory_is_resident: memory.is_some(),
+        }
+    }
+
     pub fn aggregate(&self, pids: impl IntoIterator<Item = u32>) -> GpuStats {
         let pids: HashSet<_> = pids.into_iter().collect();
         let clients = self.clients_for_pids(&pids);
@@ -542,7 +618,7 @@ impl GpuSnapshot {
             memory_state,
             memory_is_resident: clients
                 .iter()
-                .all(|c| c.sample.memory_is_resident == Some(true)),
+                .all(|c| selected_memory_is_resident(&c.sample)),
         }
     }
 
@@ -554,6 +630,21 @@ impl GpuSnapshot {
             sum.checked_add(d.memory.dedicated_total_bytes?)
         })
     }
+}
+
+/// The combined column historically prefers allocations. Having independent
+/// residency counters does not make that selected allocation a resident total.
+fn selected_memory_is_resident(client: &ClientTelemetry) -> bool {
+    if client.memory_is_resident != Some(true) {
+        return false;
+    }
+    client.allocated_memory_bytes.is_none_or(|allocated| {
+        client
+            .dedicated_memory_bytes
+            .zip(client.shared_memory_bytes)
+            .and_then(|(dedicated, shared)| dedicated.checked_add(shared))
+            == Some(allocated)
+    })
 }
 
 fn sum_memory(
@@ -776,6 +867,89 @@ mod tests {
         pids.extend([10, 20, 10, u32::MAX]);
         assert_full_scan_parity(&snapshot, pids);
         snapshot
+    }
+
+    #[test]
+    fn total_device_memory_respects_provider_states() {
+        let device = |dedicated,
+                      shared,
+                      dedicated_state: TelemetryState,
+                      shared_state: TelemetryState| GpuDevice {
+            memory: MemoryTelemetry {
+                dedicated_used_bytes: Some(dedicated),
+                shared_used_bytes: Some(shared),
+                dedicated_state: dedicated_state as i32,
+                shared_state: shared_state as i32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut snapshot = GpuSnapshot::default();
+        snapshot.devices.insert(
+            "a".into(),
+            device(10, 4, TelemetryState::Available, TelemetryState::Partial),
+        );
+        snapshot.devices.insert(
+            "b".into(),
+            device(12, 6, TelemetryState::Partial, TelemetryState::Available),
+        );
+        let partial = snapshot.total();
+        assert_eq!(
+            (partial.dedicated, partial.shared, partial.memory),
+            (Some(22), Some(10), Some(32))
+        );
+        assert_eq!(
+            (
+                partial.dedicated_state,
+                partial.shared_state,
+                partial.memory_state
+            ),
+            (
+                TelemetryState::Partial,
+                TelemetryState::Partial,
+                TelemetryState::Partial
+            )
+        );
+        snapshot.devices.get_mut("b").unwrap().memory.shared_state =
+            TelemetryState::Unsupported as i32;
+        let unavailable = snapshot.total();
+        assert_eq!(unavailable.dedicated, Some(22));
+        assert_eq!(unavailable.shared, None);
+        assert_eq!(unavailable.memory, None);
+        assert_eq!(unavailable.memory_state, TelemetryState::Unsupported);
+    }
+
+    #[test]
+    fn allocated_gpu_total_is_not_mislabeled_as_resident() {
+        let mut r = readings();
+        let client = &mut r
+            .gpus
+            .get_mut("a")
+            .unwrap()
+            .telemetry
+            .as_mut()
+            .unwrap()
+            .clients[0];
+        client.allocated_memory_bytes = Some(8192);
+        let snapshot = checked_snapshot(&r, &mut GpuIndices::default());
+        let stats = snapshot.aggregate([10]);
+        assert_eq!(
+            (stats.memory, stats.dedicated, stats.shared),
+            (Some(8192), Some(1024), Some(2048))
+        );
+        assert!(!stats.memory_is_resident);
+        let mut r = readings();
+        let client = &mut r
+            .gpus
+            .get_mut("a")
+            .unwrap()
+            .telemetry
+            .as_mut()
+            .unwrap()
+            .clients[0];
+        client.allocated_memory_bytes = Some(3072);
+        let snapshot = checked_snapshot(&r, &mut GpuIndices::default());
+        assert!(snapshot.aggregate([10]).memory_is_resident);
     }
 
     #[test]
@@ -1104,7 +1278,7 @@ mod tests {
                 assert_eq!(group.memory, Some(3));
                 assert_eq!(group.memory_state, TelemetryState::Partial);
             }
-            assert!(group.memory_is_resident);
+            assert_eq!(group.memory_is_resident, !allocated);
         }
     }
 

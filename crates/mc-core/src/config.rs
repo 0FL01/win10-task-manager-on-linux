@@ -73,7 +73,12 @@ pub fn serialize_widths<'a>(widths: impl IntoIterator<Item = (&'a str, f32)>) ->
 }
 
 /// Version of the interface defaults applied by [`Config::migrate_layout`].
-pub const LAYOUT_VERSION: u32 = 5;
+pub const LAYOUT_VERSION: u32 = 6;
+
+// The last published layout (v5) has no default Swap or dedicated-GPU column.
+// Keep that exact migration source separate from preview/branch-only layouts.
+const APPS_COLUMNS_V5: &str = "cpu;memory;drive;network;gpu;gpu_engine";
+const APPS_COLUMNS_DEFAULT: &str = "cpu;memory;drive;network;gpu;dedicated_gpu_memory;gpu_engine";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -174,7 +179,7 @@ impl Default for Config {
             apps_page_sorting_column_name: String::new(),
             apps_page_sorting_order: SortOrder::None,
             apps_page_column_order: String::new(),
-            apps_page_visible_columns: "cpu;memory;drive;network;gpu;gpu_engine".into(),
+            apps_page_visible_columns: APPS_COLUMNS_DEFAULT.into(),
             apps_page_group_by_type: true,
             apps_page_column_widths: String::new(),
             // The root control group and PID 1
@@ -282,7 +287,7 @@ impl Config {
     /// defaults (and a warning) so a broken file never prevents startup.
     /// Applies the Win10 interface defaults once to settings written by older versions: the
     /// reference window size when the stored one is smaller than `min_size`, per-processor CPU
-    /// graphs without the bottom graph, swap graph hidden, GPU columns, virtual network adapters
+    /// graphs without the bottom graph, swap graph hidden, GPU and dedicated GPU memory columns, virtual network adapters
     /// (Docker, bridges, veth, Multipass) hidden. Returns `true` if anything changed.
     pub fn migrate_layout(&mut self, min_size: [i32; 2]) -> bool {
         if self.layout_version >= LAYOUT_VERSION {
@@ -301,6 +306,15 @@ impl Config {
                 defaults.performance_page_memory_swap_visible;
         }
         if self.layout_version < 3 && self.apps_page_visible_columns == "cpu;memory;drive;network" {
+            // Preserve the published historical migration, then independently apply
+            // this release's new column only to an untouched layout.
+            self.apps_page_visible_columns = APPS_COLUMNS_V5.into();
+        }
+        if self.layout_version < 6
+            && self.apps_page_visible_columns == APPS_COLUMNS_V5
+            && self.apps_page_column_order.is_empty()
+            && self.apps_page_column_widths.is_empty()
+        {
             self.apps_page_visible_columns = defaults.apps_page_visible_columns;
         }
         if self.layout_version < 4 {
@@ -567,7 +581,7 @@ mod tests {
         )
         .unwrap();
         assert!(old.migrate_layout([760, 540]));
-        assert!(old.apps_page_visible_columns.ends_with(";gpu;gpu_engine"));
+        assert_eq!(old.apps_page_visible_columns, APPS_COLUMNS_DEFAULT);
         old.apps_page_visible_columns = "cpu;memory".into();
         assert!(!old.migrate_layout([760, 540]));
         let mut custom =
@@ -575,6 +589,79 @@ mod tests {
                 .unwrap();
         custom.migrate_layout([760, 540]);
         assert_eq!(custom.apps_page_visible_columns, "cpu;memory;pid");
+    }
+
+    #[test]
+    fn dedicated_memory_migrates_exact_published_v5_defaults_only() {
+        let load = |columns: &str| {
+            let mut config = Config::from_toml(&format!(
+                "layout-version=5\napps-page-visible-columns='{columns}'\nwindow-width=1390\nwindow-height=820\napps-page-expanded='!outside;cgroups/hlocal;processes/hlocal/p1'\n"
+            ))
+            .unwrap();
+            assert!(config.migrate_layout([760, 540]));
+            config
+        };
+        let mut old = load(APPS_COLUMNS_V5);
+        assert_eq!(old.layout_version, LAYOUT_VERSION);
+        assert_eq!(old.apps_page_visible_columns, APPS_COLUMNS_DEFAULT);
+        assert!(
+            !old.apps_page_visible_columns
+                .split(';')
+                .any(|column| column == "swap")
+        );
+        assert_eq!((old.window_width, old.window_height), (1390, 820));
+        assert_eq!(
+            old.apps_page_expanded,
+            "!outside;cgroups/hlocal;processes/hlocal/p1"
+        );
+        assert_eq!(
+            Config::default().apps_page_visible_columns,
+            APPS_COLUMNS_DEFAULT
+        );
+        // Hiding the new column after migration must be sticky across serialization.
+        old.apps_page_visible_columns = APPS_COLUMNS_V5.into();
+        let mut stored = Config::from_toml(&old.to_toml()).unwrap();
+        assert!(!stored.migrate_layout([760, 540]));
+        assert_eq!(stored.apps_page_visible_columns, APPS_COLUMNS_V5);
+
+        for custom in [
+            "cpu;memory;gpu",
+            "cpu;memory;swap;drive;network;gpu;gpu_engine",
+            "cpu;memory;drive;network;gpu_engine;gpu",
+            "memory;dedicated_gpu_memory",
+        ] {
+            let config = load(custom);
+            assert_eq!(config.apps_page_visible_columns, custom);
+        }
+    }
+
+    #[test]
+    fn custom_order_and_widths_are_not_migrated_into_new_visibility() {
+        // Even old visible defaults cease to identify an untouched layout after
+        // a user explicitly reorders columns or saves widths.
+        for (order, widths) in [
+            ("name;memory;cpu;drive;network;gpu;gpu_engine", ""),
+            ("", "name=576;cpu=72;memory=72;gpu=72;gpu_engine=140"),
+            (
+                "name;gpu_engine;cpu;memory;drive;network;gpu",
+                "name=234;cpu=72",
+            ),
+        ] {
+            let mut config = Config {
+                layout_version: 5,
+                apps_page_visible_columns: APPS_COLUMNS_V5.into(),
+                apps_page_column_order: order.into(),
+                apps_page_column_widths: widths.into(),
+                ..Default::default()
+            };
+            assert!(config.migrate_layout([760, 540]));
+            assert_eq!(config.apps_page_visible_columns, APPS_COLUMNS_V5);
+            assert_eq!(config.apps_page_column_order, order);
+            assert_eq!(config.apps_page_column_widths, widths);
+            let mut stored = Config::from_toml(&config.to_toml()).unwrap();
+            assert!(!stored.migrate_layout([760, 540]));
+            assert_eq!(stored, config);
+        }
     }
 
     #[test]
