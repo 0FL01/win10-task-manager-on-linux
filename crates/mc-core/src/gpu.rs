@@ -134,6 +134,21 @@ pub struct GpuStats {
 }
 
 impl GpuStats {
+    /// The same devices with no use at all; values unknown here stay unknown.
+    pub(crate) fn nothing_used(&self) -> Self {
+        Self {
+            usage: GpuUsage {
+                percent: self.usage.percent.map(|_| 0.),
+                engine: None,
+                state: self.usage.state,
+            },
+            dedicated: self.dedicated.map(|_| 0),
+            shared: self.shared.map(|_| 0),
+            memory: self.memory.map(|_| 0),
+            ..self.clone()
+        }
+    }
+
     pub fn memory_tooltip(&self, state: TelemetryState) -> String {
         let mut text = state_reason(state);
         if self.memory.is_some() && !self.memory_is_resident {

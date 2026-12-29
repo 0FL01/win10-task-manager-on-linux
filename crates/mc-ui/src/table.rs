@@ -29,7 +29,8 @@ use egui::{Key, Sense, Ui, Vec2};
 use mc_core::config::{Config, SortOrder};
 use mc_core::format::{DataType, to_human_readable_nice};
 use mc_core::table::{
-    Column, ColumnTotals, Node, RowIcon, RowKind, Tree, ViewOptions, VisibleRow, toggle_expanded,
+    Column, ColumnTotals, Node, RowIcon, RowKind, Tree, Usage, ViewOptions, VisibleRow,
+    toggle_expanded,
 };
 use mc_magpie::{Readings, Request};
 
@@ -63,9 +64,9 @@ pub struct TableView {
     pub(crate) gpu_shared_total: Option<u64>,
     pub(crate) gpu_usage: mc_core::gpu::GpuUsage,
     pub(crate) gpu_summary: String,
-    /// Indexed by tree node, independent of sorting and expansion. Only rows drawn
-    /// with a GPU column need the five strings for this snapshot.
-    gpu_cells: Vec<OnceCell<Box<[String; 5]>>>,
+    /// Indexed by tree node, then by whether the row is expanded (`Node::shown_usage`).
+    /// Only rows drawn with a GPU column need the five strings for this snapshot.
+    gpu_cells: Vec<[OnceCell<Box<[String; 5]>>; 2]>,
 }
 
 fn sort_from_config(config: &Config, kind: TableKind) -> (Option<Column>, SortOrder) {
@@ -90,7 +91,7 @@ impl TableView {
             tree: Tree::default(),
             rows: vec![],
             rows_dirty: true,
-            // Groups and apps keep their expansion across restarts (process keys contain pids)
+            // See `persistent_expanded`
             expanded: match kind {
                 TableKind::Apps => config
                     .apps_page_expanded
@@ -172,7 +173,7 @@ impl TableView {
             .gpu_dedicated_total
             .and_then(|d| d.checked_add(self.gpu_shared_total?));
         self.gpu_cells = (0..self.tree.nodes.len())
-            .map(|_| OnceCell::new())
+            .map(|_| Default::default())
             .collect();
         self.rows_dirty = true;
     }
@@ -185,6 +186,7 @@ impl TableView {
             if node.kind == RowKind::SectionHeader {
                 node.name = match node.key.as_str() {
                     "apps" => i18n("Apps"),
+                    "cgroups" => i18n("Control groups"),
                     "processes" => i18n("Processes"),
                     "user" => i18n("User Services"),
                     "system" => i18n("System Services"),
@@ -192,7 +194,7 @@ impl TableView {
                 };
             }
         }
-        for cells in &mut self.gpu_cells {
+        for cells in self.gpu_cells.iter_mut().flatten() {
             cells.take();
         }
         self.rows_dirty = true;
@@ -210,13 +212,14 @@ impl TableView {
         self.selected.as_deref().and_then(|k| self.node(k))
     }
 
-    /// Expanded/collapsed keys that survive a restart (groups and apps), `;` separated.
+    /// Expanded/collapsed keys that survive a restart, `;` separated: sections, control groups
+    /// and PID 1. Other process keys contain PIDs that mean nothing later.
     pub fn persistent_expanded(&self) -> String {
         let mut keys: Vec<&str> = self
             .expanded
             .iter()
             .map(String::as_str)
-            .filter(|k| !k.contains("/p"))
+            .filter(|k| k.split_once("/p").is_none_or(|(_, pids)| pids == "1"))
             .collect();
         keys.sort_unstable();
         keys.join(";")
@@ -254,9 +257,9 @@ impl TableView {
         }
     }
 
-    pub(crate) fn cell_text(&self, column: Column, node_index: usize) -> String {
+    pub(crate) fn cell_text(&self, column: Column, node_index: usize, expanded: bool) -> String {
         let node = &self.tree.nodes[node_index];
-        let s = &node.stats;
+        let Usage { stats: s, gpu } = node.shown_usage(expanded);
         if node.kind == RowKind::SectionHeader {
             return String::new();
         }
@@ -285,7 +288,7 @@ impl TableView {
                     Column::GpuDedicatedMemory => 3,
                     _ => 4,
                 };
-                let cells = self.gpu_cells[node_index].get_or_init(|| {
+                let cells = self.gpu_cells[node_index][usize::from(expanded)].get_or_init(|| {
                     use mc_magpie::profile::{Phase, Span};
                     let mut stage = Span::new(Phase::TableFormat);
                     stage.items(1);
@@ -296,11 +299,11 @@ impl TableView {
                         )
                     };
                     Box::new([
-                        node.gpu.usage.text(),
-                        node.gpu.usage.engine_text(),
-                        bytes(node.gpu.memory),
-                        bytes(node.gpu.dedicated),
-                        bytes(node.gpu.shared),
+                        gpu.usage.text(),
+                        gpu.usage.engine_text(),
+                        bytes(gpu.memory),
+                        bytes(gpu.dedicated),
+                        bytes(gpu.shared),
                     ])
                 });
                 cells[index].clone()
@@ -479,7 +482,7 @@ mod tests {
             .start_time_ticks = Some(42);
         let mut table = TableView::new(TableKind::Apps, &mut Config::default());
         table.update(&readings, &Default::default());
-        table.selected = Some("processes/p100".into());
+        table.selected = Some("processes/hlocal/p1/p100".into());
         table.update(&readings, &Default::default());
         assert_eq!(table.selected_pids(), [100]);
 
@@ -502,21 +505,28 @@ mod tests {
         stats.dedicated = Some(1024);
         let mut table = TableView::new(TableKind::Apps, &mut Config::default());
         table.update(&readings, &gpu);
-        let row = table.tree.find_by_key("processes/p100").unwrap();
-        assert_eq!(table.cell_text(Column::Pid, row), "100");
-        assert!(table.gpu_cells.iter().all(|slot| slot.get().is_none()));
-        assert_eq!(table.cell_text(Column::Gpu, row), "0%");
-        assert_eq!(table.cell_text(Column::GpuEngine, row), "");
-        assert_eq!(table.cell_text(Column::GpuMemory, row), "—");
+        let row = table.tree.find_by_key("processes/hlocal/p1/p100").unwrap();
+        assert_eq!(table.cell_text(Column::Pid, row, false), "100");
+        assert!(
+            table
+                .gpu_cells
+                .iter()
+                .flatten()
+                .all(|slot| slot.get().is_none())
+        );
+        assert_eq!(table.cell_text(Column::Gpu, row, false), "0%");
+        assert_eq!(table.cell_text(Column::GpuEngine, row, false), "");
+        assert_eq!(table.cell_text(Column::GpuMemory, row, false), "—");
         assert_eq!(
-            table.cell_text(Column::GpuDedicatedMemory, row),
+            table.cell_text(Column::GpuDedicatedMemory, row, false),
             to_human_readable_nice(1024., &DataType::MemoryBytes)
         );
-        assert_eq!(table.cell_text(Column::GpuSharedMemory, row), "—");
+        assert_eq!(table.cell_text(Column::GpuSharedMemory, row, false), "—");
         assert_eq!(
             table
                 .gpu_cells
                 .iter()
+                .flatten()
                 .filter(|slot| slot.get().is_some())
                 .count(),
             1
@@ -524,9 +534,48 @@ mod tests {
 
         gpu.processes.insert(100, Default::default());
         table.update(&readings, &gpu);
-        assert!(table.gpu_cells[row].get().is_none());
-        assert_eq!(table.cell_text(Column::Gpu, row), "—");
-        assert_eq!(table.cell_text(Column::GpuEngine, row), "—");
-        assert_eq!(table.cell_text(Column::GpuDedicatedMemory, row), "—");
+        assert!(table.gpu_cells[row][0].get().is_none());
+        assert_eq!(table.cell_text(Column::Gpu, row, false), "—");
+        assert_eq!(table.cell_text(Column::GpuEngine, row, false), "—");
+        assert_eq!(table.cell_text(Column::GpuDedicatedMemory, row, false), "—");
+    }
+
+    #[test]
+    fn only_lasting_expansion_is_saved() {
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.expanded.extend(
+            [
+                "cgroups/hlocal/cpodman.scope",
+                "processes/hlocal/p1/p100",
+                "processes/hlocal/p100",
+            ]
+            .map(String::from),
+        );
+        assert_eq!(
+            table.persistent_expanded(),
+            "cgroups/hlocal;cgroups/hlocal/cpodman.scope;processes/hlocal/p1"
+        );
+    }
+
+    #[test]
+    fn gpu_text_follows_expansion_within_one_snapshot() {
+        let mut readings = mc_magpie::synthetic_readings(3, 10);
+        let processes = &mut readings.running_processes;
+        processes
+            .get_mut(&1)
+            .unwrap()
+            .children
+            .retain(|pid| *pid != 101);
+        processes.get_mut(&101).unwrap().parent = 100;
+        processes.get_mut(&100).unwrap().children = vec![101];
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&readings, &Default::default());
+        let row = table.tree.find_by_key("processes/hlocal/p1/p100").unwrap();
+        let node = &mut table.tree.nodes[row];
+        node.own.gpu.usage.percent = Some(1.);
+        node.branch.as_mut().unwrap().gpu.usage.percent = Some(80.);
+        assert_eq!(table.cell_text(Column::Gpu, row, false), "80%");
+        assert_eq!(table.cell_text(Column::Gpu, row, true), "1%");
+        assert_eq!(table.cell_text(Column::Gpu, row, false), "80%");
     }
 }

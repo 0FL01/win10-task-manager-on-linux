@@ -1743,7 +1743,12 @@ impl App {
         // The views must reconcile a changed filter before exposing selection-based actions.
         if compact || self.page == MainPage::Processes {
             let enabled = self.apps.selected_node().is_some_and(|node| {
-                filter.is_none() || (node.kind == mc_core::table::RowKind::Process && node.pid != 0)
+                use mc_core::table::RowKind;
+                match node.kind {
+                    RowKind::Cgroup => false,
+                    RowKind::Process if node.pid != 0 => true,
+                    _ => filter.is_none(),
+                }
             });
             if chrome::footer_button(ui, window, line_y, &i18n("End task"), enabled).clicked() {
                 commands.extend(self.apps.process_action(Request::TerminateProcesses));
@@ -3387,17 +3392,17 @@ mod tests {
         let mut app = switching_app(&ctx, 100, MainPage::Processes);
         app.apps.collapse_all();
         let unfiltered = pass(&ctx, &mut app, vec![]);
-        assert!(!shows(&unfiltered, "worker-0000"), "the app is collapsed");
+        assert!(!shows(&unfiltered, "worker-0000"), "the group is collapsed");
         let filtered = pass(
             &ctx,
             &mut app,
             vec![
                 filter_key(Key::F, Modifiers::COMMAND),
-                Event::Text("editor".into()),
+                Event::Text("app-100".into()),
             ],
         );
         let process = text_center(&filtered, "worker-0000").unwrap();
-        let group = text_center(&filtered, "Text Editor").unwrap();
+        let group = text_center(&filtered, "app-100.scope").unwrap();
         pass(&ctx, &mut app, press(process));
         pass(&ctx, &mut app, release(process));
         assert_eq!(app.apps.selected_pids(), [100]);

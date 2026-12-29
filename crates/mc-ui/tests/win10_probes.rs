@@ -1447,8 +1447,8 @@ fn ui_state_survives_restart() {
         drag(&mut h, egui::pos2(520., 110.), egui::pos2(370., 110.));
         // Sort by Disk (now 487–558)
         click(&mut h, egui::pos2(520., 110.));
-        // Collapse "Background processes" (header row at y 246)
-        let row = egui::pos2(100., 252.);
+        // Collapse "Processes" (header row 5 at y 274)
+        let row = egui::pos2(100., 288.);
         h.event(egui::Event::PointerMoved(row));
         h.run_steps(1);
         for _ in 0..2 {

@@ -389,9 +389,16 @@ pub fn synthetic_readings(step: usize, process_count: usize) -> Readings {
         );
     }
     r.running_processes.insert(1, init);
+    r.host.name = "synthetic".into();
     for &pid in r.running_processes.keys() {
         let user = if pid == 1 { "root" } else { "user" };
         r.process_users.insert(pid, user.into());
+        let cgroup = match pid {
+            1 => "/init.scope".to_owned(),
+            100..=102 => format!("/user.slice/app.slice/app-{pid}.scope"),
+            _ => "/system.slice/workers.service".to_owned(),
+        };
+        r.process_cgroups.insert(pid, cgroup);
     }
 
     for (i, (id, name)) in [

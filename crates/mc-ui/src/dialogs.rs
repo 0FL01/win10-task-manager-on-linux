@@ -375,7 +375,9 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
         return false;
     };
     let h = |v: f32, t: DataType| to_human_readable_nice(v, &t);
-    let s = &node.stats;
+    // A process alone, a control group with everything in it
+    let usage = node.shown_usage(node.kind != RowKind::Cgroup);
+    let s = &usage.stats;
     let response = egui::Modal::new(Id::new(("process-details", &node.key))).show(ctx, |ui| {
         ui.set_width(380.);
         ui.horizontal(|ui| {
@@ -388,15 +390,17 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
             RowKind::SectionHeader => i18n("Section Header"),
             RowKind::Service => i18n("Service"),
             RowKind::App => i18n("App"),
+            RowKind::Cgroup => i18n("Control group"),
             RowKind::Process => i18n("Process"),
         };
-        let id_label = if node.kind == RowKind::App {
-            i18n("App ID")
-        } else {
-            i18n("PID")
+        let id_label = match node.kind {
+            RowKind::App => i18n("App ID"),
+            RowKind::Cgroup => i18n("Name"),
+            _ => i18n("PID"),
         };
         let id_value = match node.kind {
             RowKind::App => node.key.trim_start_matches("apps/a").to_owned(),
+            RowKind::Cgroup => node.name.clone(),
             _ => node.pid.to_string(),
         };
         egui::Grid::new("proc-details")
@@ -446,11 +450,11 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
                         i18n("Network"),
                         h(s.network_usage, DataType::NetworkBytesPerSecond),
                     ),
-                    (i18n("GPU"), node.gpu.usage.text()),
-                    (i18n("GPU engine"), node.gpu.usage.engine_text()),
+                    (i18n("GPU"), usage.gpu.usage.text()),
+                    (i18n("GPU engine"), usage.gpu.usage.engine_text()),
                     (
                         i18n("GPU Memory"),
-                        node.gpu.memory.map_or_else(
+                        usage.gpu.memory.map_or_else(
                             || "—".into(),
                             |value| h(value as f32, DataType::MemoryBytes),
                         ),
