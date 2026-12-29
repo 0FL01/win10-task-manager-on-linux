@@ -31,7 +31,7 @@ case $distro in
     arch)
         pacman -Syu --noconfirm
         pacman -S --needed --noconfirm \
-            base-devel binutils cmake curl dbus desktop-file-utils gcc-libs gettext git hicolor-icon-theme \
+            base-devel binutils cmake curl dbus desktop-file-utils libgcc gettext git hicolor-icon-theme \
             gnupg libdrm libglvnd libx11 libxcb libxcursor libxi libxrandr libxkbcommon libxkbcommon-x11 licenses mesa \
             patch pkgconf python python-pip shadow systemd-libs \
             vulkan-icd-loader wayland
