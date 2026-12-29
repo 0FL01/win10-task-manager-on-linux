@@ -3208,7 +3208,7 @@ fn kernel_glyph_is_rendered_symmetric() {
                     mc_ui::win10::processes::kernel_glyph(
                         ui.painter(),
                         rect,
-                        mc_ui::win10::palette::KERNEL_RETURNABLE,
+                        mc_ui::win10::palette::KERNEL_BORDER,
                     );
                 });
             harness.run_steps(2);
