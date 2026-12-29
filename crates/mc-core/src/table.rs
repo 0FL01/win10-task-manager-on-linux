@@ -1131,14 +1131,14 @@ impl Tree {
         }
 
         let entry_name = node.name.to_lowercase();
-        let pid = node.pid.to_string();
-
-        if entry_name.contains(query) || pid.contains(query) {
+        if entry_name.contains(query) || (!entry_name.is_empty() && query.contains(&entry_name)) {
             return true;
         }
-
-        if query.contains(&entry_name) || query.contains(&pid) {
-            return true;
+        if node.pid > 0 {
+            let pid = node.pid.to_string();
+            if pid.contains(query) || query.contains(&pid) {
+                return true;
+            }
         }
 
         levenshtein(&entry_name, query) <= 0.6
@@ -2102,6 +2102,14 @@ mod tests {
             .process_cgroups
             .insert(pids[1], "/user.slice/other".into());
         assert_eq!(link(&readings, &shell), None);
+    }
+
+    #[test]
+    fn read_only_system_counter_has_no_pid_zero_search_match() {
+        let node = Node::outside_memory("system/hlocal/slab".into(), "Slab".into(), 4096);
+        assert!(!Tree::matches_search(&node, "100"));
+        assert!(!Tree::matches_search(&node, "0"));
+        assert!(Tree::matches_search(&node, "slab"));
     }
 
     #[test]

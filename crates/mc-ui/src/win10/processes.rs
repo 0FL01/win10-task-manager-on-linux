@@ -277,6 +277,7 @@ impl ProcessesPage {
             self.clear_popup();
             self.list.offset = 0.;
             table.scroll_to = None;
+            table.reveal_key = None;
             // The scroll offset also jumps to the first result.
             table.selected = None;
         }
@@ -314,6 +315,22 @@ impl ProcessesPage {
             self.rows
                 .retain(|row| table.tree.nodes[row.visible.node].kind != RowKind::SectionHeader);
         }
+    }
+
+    /// Resolve a navigation key against the rows actually drawn after any new readings.
+    fn pending_scroll(&self, table: &mut TableView) -> Option<usize> {
+        if let Some(key) = table.reveal_key.take() {
+            table.scroll_to = None;
+            return self
+                .rows
+                .iter()
+                .position(|row| table.tree.nodes[row.visible.node].key == key);
+        }
+        let index = table.scroll_to.take()?;
+        let source = table.rows.get(index)?;
+        self.rows
+            .iter()
+            .position(|row| row.visible.node == source.node)
     }
 
     /// Share that colours a cell; `None` for text columns. An unknown value (a dash) has the
@@ -525,14 +542,7 @@ impl ProcessesPage {
         // Rows
         self.sync_rows(table, group, filter);
         let count = self.rows.len();
-        if let Some(index) = table.scroll_to.take()
-            && let Some(row) = self.rows.iter().position(|r| {
-                table
-                    .rows
-                    .get(index)
-                    .is_some_and(|v| v.node == r.visible.node)
-            })
-        {
+        if let Some(row) = self.pending_scroll(table) {
             self.list.scroll_to_row(row, ROW_H, body.height());
         }
         listview::scrollbar(
@@ -1444,6 +1454,28 @@ mod tests {
         assert_eq!(page.rows.len(), 3); // section headers
         assert_eq!(table.expanded, original);
         assert_eq!(table.expanded_version, 1);
+    }
+
+    #[test]
+    fn reveal_scroll_uses_current_rows_after_an_intervening_snapshot() {
+        let mut data = mc_magpie::synthetic_readings(0, 100);
+        for path in data.process_cgroups.values_mut() {
+            *path = "/system.slice/sshd.service".into();
+        }
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        let mut page = ProcessesPage::default();
+        table.update(&data, &Default::default());
+        page.sync_rows(&mut table, true, "");
+        table.open_service_group("system/s1");
+        let target = table.selected.clone().expect("group selected");
+        // New snapshot can change sort and tree node indices before rendering.
+        data.process_cgroups
+            .insert(101, "/other.slice/task.scope".into());
+        table.update(&data, &Default::default());
+        page.sync_rows(&mut table, true, "");
+        let index = page.pending_scroll(&mut table).expect("scroll target");
+        assert_eq!(table.tree.nodes[page.rows[index].visible.node].key, target);
+        assert!(page.pending_scroll(&mut table).is_none());
     }
 
     #[test]

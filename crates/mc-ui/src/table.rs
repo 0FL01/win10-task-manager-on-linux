@@ -58,6 +58,8 @@ pub struct TableView {
     pub(crate) hide_swap: bool,
     pub(crate) totals: ColumnTotals,
     pub(crate) scroll_to: Option<usize>,
+    /// A navigation target survives a new snapshot/sort before the next paint.
+    pub(crate) reveal_key: Option<String>,
     host: mc_magpie::host::Host,
     /// Capacities used for heat levels (bytes)
     pub(crate) mem_total: u64,
@@ -128,6 +130,7 @@ impl TableView {
             hide_swap: false,
             totals: ColumnTotals::default(),
             scroll_to: None,
+            reveal_key: None,
             host: Default::default(),
             mem_total: 0,
             mem_available: 0,
@@ -158,14 +161,17 @@ impl TableView {
             TableKind::Services => Tree::services(readings),
         };
         // A reused PID is not the process the user selected on the previous snapshot.
-        if selected_process.is_some_and(|identity| {
-            self.selected_node().is_none_or(|node| {
-                node.kind != RowKind::Process
-                    || (node.pid, node.process_start_time_ticks) != identity
+        if (self.selected.is_some() && self.selected_node().is_none())
+            || selected_process.is_some_and(|identity| {
+                self.selected_node().is_none_or(|node| {
+                    node.kind != RowKind::Process
+                        || (node.pid, node.process_start_time_ticks) != identity
+                })
             })
-        }) {
+        {
             self.selected = None;
             self.scroll_to = None;
+            self.reveal_key = None;
         }
         drop(stage);
         let stage = Span::new(Phase::TableGpu);
@@ -310,11 +316,8 @@ impl TableView {
         self.expanded.extend(expand);
         self.expanded_version += 1;
         self.rows_dirty = true;
-        self.refresh_rows();
-        self.scroll_to = self
-            .rows
-            .iter()
-            .position(|row| self.tree.nodes[row.node].key == key);
+        self.scroll_to = None;
+        self.reveal_key = Some(key.clone());
         self.selected = Some(key);
     }
 
@@ -668,6 +671,31 @@ mod tests {
             sort(&mut config),
             (Some(Column::Name), SortOrder::Ascending)
         );
+    }
+
+    #[test]
+    fn disappeared_system_selection_and_pending_reveal_do_not_return() {
+        let mut r = mc_magpie::synthetic_readings(0, 10);
+        r.outside_memory = Some(Default::default());
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&r, &Default::default());
+        let key = table
+            .tree
+            .nodes
+            .iter()
+            .find(|row| row.kind == RowKind::OutsideMemory)
+            .expect("system row")
+            .key
+            .clone();
+        table.reveal(vec![], key.clone());
+        assert_eq!(table.selected.as_deref(), Some(key.as_str()));
+        r.outside_memory = None;
+        table.update(&r, &Default::default());
+        assert_eq!(table.selected, None);
+        assert_eq!(table.reveal_key, None);
+        r.outside_memory = Some(Default::default());
+        table.update(&r, &Default::default());
+        assert_eq!(table.selected, None);
     }
 
     #[test]
