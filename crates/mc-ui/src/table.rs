@@ -28,13 +28,15 @@ use std::collections::HashSet;
 use egui::{Key, Sense, Ui, Vec2};
 use mc_core::config::{Config, SortOrder};
 use mc_core::format::{DataType, to_human_readable_nice};
+use mc_core::memory::MemoryUsage;
 use mc_core::table::{
     Column, ColumnTotals, Node, RowIcon, RowKind, Tree, Usage, ViewOptions, VisibleRow,
     toggle_expanded,
 };
-use mc_magpie::{Readings, Request};
+use mc_magpie::{Readings, Request, SwapInTarget};
 
 use crate::cx::{Command, Cx};
+use crate::swap_in::SwapInRequest;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TableKind {
@@ -58,6 +60,7 @@ pub struct TableView {
     pub(crate) scroll_to: Option<usize>,
     /// Capacities used for heat levels (bytes)
     pub(crate) mem_total: u64,
+    pub(crate) mem_available: u64,
     pub(crate) swap_total: u64,
     pub(crate) gpu_mem_total: Option<u64>,
     pub(crate) gpu_dedicated_total: Option<u64>,
@@ -121,6 +124,7 @@ impl TableView {
             totals: ColumnTotals::default(),
             scroll_to: None,
             mem_total: 0,
+            mem_available: 0,
             swap_total: 0,
             gpu_mem_total: None,
             gpu_dedicated_total: None,
@@ -164,6 +168,7 @@ impl TableView {
         self.hide_network = readings.network_unavailable;
         self.hide_swap = readings.mem_info.swap_total == 0;
         self.mem_total = readings.mem_info.mem_total;
+        self.mem_available = MemoryUsage::from_memory(&readings.mem_info).available;
         self.swap_total = readings.mem_info.swap_total;
         self.gpu_dedicated_total = gpu.dedicated_capacity();
         self.gpu_shared_total = if gpu.devices.is_empty() {
@@ -482,6 +487,31 @@ impl TableView {
         (!pids.is_empty()).then(|| Command::Magpie(make(pids)))
     }
 
+    /// Swapped memory of the processes whose usage the row shows, `None` without any.
+    pub fn swap_in_request(&self, key: &str, expanded: bool) -> Option<SwapInRequest> {
+        let index = self.tree.find_by_key(key)?;
+        let mut swapped = 0;
+        let targets: Vec<SwapInTarget> = self
+            .tree
+            .shown_processes(index, expanded)
+            .into_iter()
+            .filter(|process| process.own.stats.swap_usage > 0)
+            .filter_map(|process| {
+                let start_time_ticks = process.process_start_time_ticks?;
+                swapped += process.own.stats.swap_usage;
+                Some(SwapInTarget {
+                    pid: process.pid,
+                    start_time_ticks,
+                })
+            })
+            .collect();
+        (!targets.is_empty()).then(|| SwapInRequest {
+            name: self.tree.nodes[index].name.clone(),
+            targets,
+            swapped,
+        })
+    }
+
     pub fn service_action(&self, make: fn(u64) -> Request) -> Option<Command> {
         let id = self.selected_node()?.service.as_ref()?.id;
         (self.selected_node()?.kind == RowKind::Service).then(|| Command::Magpie(make(id)))
@@ -502,6 +532,33 @@ pub fn row_icon(ui: &mut Ui, cx: &mut Cx, icon: &RowIcon, size: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn swap_in_takes_the_processes_whose_swap_the_row_shows() {
+        let mut readings = mc_magpie::synthetic_readings(0, 10);
+        for pid in [1, 100, 101] {
+            let process = readings.running_processes.get_mut(&pid).unwrap();
+            process.usage_stats.swap_usage = u64::from(pid);
+        }
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&readings, &Default::default());
+        let request = |key: &str, expanded| {
+            table.swap_in_request(key, expanded).map(|request| {
+                let mut pids: Vec<u32> = request.targets.iter().map(|t| t.pid).collect();
+                pids.sort_unstable();
+                (pids, request.swapped)
+            })
+        };
+        let root = "processes/hlocal/p1";
+        assert_eq!(request(root, false), Some((vec![1, 100, 101], 202)));
+        assert_eq!(request(root, true), Some((vec![1], 1)));
+        assert_eq!(
+            request("processes/hlocal/p1/p100", false),
+            Some((vec![100], 100))
+        );
+        assert_eq!(request("processes/hlocal/p1/p102", false), None);
+        assert_eq!(request("cgroups/hlocal", true), None);
+    }
 
     #[test]
     fn process_selection_does_not_follow_a_reused_pid() {

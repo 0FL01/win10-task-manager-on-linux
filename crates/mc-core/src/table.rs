@@ -759,6 +759,23 @@ impl Tree {
         tree
     }
 
+    /// Processes whose usage the row shows: the whole branch when collapsed; when expanded, a
+    /// process alone, and none for an app or a control group.
+    pub fn shown_processes(&self, index: usize, expanded: bool) -> Vec<&Node> {
+        let mut out = vec![];
+        let mut pending = vec![index];
+        while let Some(i) = pending.pop() {
+            let node = &self.nodes[i];
+            if node.kind == RowKind::Process {
+                out.push(node);
+            }
+            if !expanded {
+                pending.extend_from_slice(&node.children);
+            }
+        }
+        out
+    }
+
     /// Builds the Services page tree: "User Services" and "System Services" sections.
     pub fn services(readings: &Readings) -> Self {
         let mut tree = Tree::default();
@@ -1576,6 +1593,25 @@ mod tests {
             })
             .sum();
         assert_eq!(shown, 5. + 2. + 3. + 4. + 1. + 7.);
+    }
+
+    #[test]
+    fn shown_processes_match_the_shown_usage() {
+        let tree = Tree::apps(&readings());
+        for (index, node) in tree.nodes.iter().enumerate() {
+            if node.kind == RowKind::SectionHeader {
+                continue;
+            }
+            for expanded in [false, true] {
+                let processes = tree.shown_processes(index, expanded);
+                let cpu: f32 = processes.iter().map(|p| p.own.stats.cpu_usage).sum();
+                let shown = node.shown_usage(expanded).stats.cpu_usage;
+                assert!((cpu - shown).abs() < 1e-3, "{} {expanded}", node.key);
+                if expanded {
+                    assert_eq!(processes.len(), usize::from(node.kind == RowKind::Process));
+                }
+            }
+        }
     }
 
     #[test]

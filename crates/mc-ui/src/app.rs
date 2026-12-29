@@ -39,12 +39,13 @@ use crate::cx::{Command, Cx, Dialog, MainPage};
 use crate::dialogs::Dialogs;
 use crate::icons::IconCache;
 use crate::perf::PerformancePage;
+use crate::swap_in::SwapInDialog;
 use crate::table::{TableKind, TableView};
 use crate::win10::details::DetailsPage;
 use crate::win10::performance::PerformanceView;
 use crate::win10::processes::ProcessesPage;
 use crate::win10::services::ServicesView;
-use crate::win10::{chrome, menu, metrics};
+use crate::win10::{chrome, dialog, menu, metrics};
 use crate::window_geometry::Geometry;
 pub use crate::window_geometry::WindowOutput;
 use crate::{AlwaysOnTopError, AlwaysOnTopMode, AlwaysOnTopRequest, AlwaysOnTopResult};
@@ -126,6 +127,7 @@ pub struct App {
     disable_requested: bool,
     hardware_status: StatusText,
     hardware_notice: bool,
+    swap_in: SwapInDialog,
     magpie: MagpieClient,
     icons: IconCache,
 
@@ -269,6 +271,7 @@ impl App {
             disable_requested: false,
             hardware_status: StatusText::default(),
             hardware_notice: false,
+            swap_in: SwapInDialog::default(),
             config,
             magpie,
             icons: IconCache::new(waker),
@@ -487,6 +490,19 @@ impl App {
             self.config.window_always_on_top = enabled;
             self.persist_config();
         }
+    }
+
+    /// Shows a state of the return from swap (tests).
+    pub fn show_swap_in_for_test(&mut self, status: mc_magpie::SwapInStatus) {
+        self.swap_in.start(
+            crate::swap_in::SwapInRequest {
+                name: "worker-0000".into(),
+                targets: vec![],
+                swapped: 0,
+            },
+            u64::MAX,
+        );
+        self.swap_in.update(status);
     }
 
     /// Adjusts the in-memory settings (tests and benchmarks).
@@ -767,6 +783,14 @@ impl App {
         while let Some(event) = self.magpie.try_event() {
             self.handle_event(event);
         }
+        if let Some(status) = self.magpie.take_swap_in() {
+            let finished = !status.is_active();
+            self.swap_in.update(status);
+            if finished {
+                self.apply_next = true;
+                self.magpie.send(Request::RefreshNow);
+            }
+        }
 
         let held = ctx.input(|i| i.modifiers.command_only() && i.keys_down.is_empty())
             && ctx.input(|i| i.viewport().focused.unwrap_or(false));
@@ -942,6 +966,14 @@ impl App {
         match command {
             Command::Magpie(request) => {
                 self.magpie.send(request);
+            }
+            Command::SwapIn(request) => {
+                if let Some(request) = self.swap_in.start(request, self.apps.mem_available)
+                    && !self.magpie.send(request)
+                {
+                    self.swap_in
+                        .fail(i18n("The request could not be queued. Try again."));
+                }
             }
             Command::CopyText(text) => ctx.copy_text(text),
             Command::OpenUrl(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
@@ -1520,46 +1552,52 @@ impl App {
         let Some(text) = self.run_task.as_mut() else {
             return;
         };
-        let mut open = true;
-        let mut submit = false;
+        let mut text_left = 0.;
+        let mut entered = false;
+        let mut ok = false;
         let mut cancel = false;
-        egui::Window::new(i18n("Create new task"))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
-            .fixed_size([360., 0.])
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.label(i18n(
-                    "Type the name of a program and Task Manager will start it.",
-                ));
-                ui.add_space(4.);
+        let title = i18n("Create new task");
+        let logo = self
+            .icons
+            .app_logo(ctx, metrics::DIALOG_ICON)
+            .map(|texture| texture.id());
+        let filled = !text.trim().is_empty();
+        let open = dialog::window(
+            ctx,
+            egui::Id::new("run-task"),
+            &title,
+            |ui| {
+                ui.horizontal(|ui| {
+                    if let Some(texture) = logo {
+                        ui.image((texture, egui::Vec2::splat(metrics::DIALOG_ICON)));
+                    }
+                    ui.add_space(8.);
+                    text_left = ui.cursor().left();
+                    ui.add(
+                        egui::Label::new(i18n(
+                            "Type the name of a program and Task Manager will start it.",
+                        ))
+                        .wrap(),
+                    );
+                });
+                ui.add_space(6.);
                 ui.horizontal(|ui| {
                     ui.label(i18n("Open:"));
-                    let edit =
-                        ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY));
+                    // The field starts below the text, a longer label moves it
+                    ui.add_space((text_left - ui.cursor().left()).max(0.));
+                    let edit = dialog::text_field(ui, text);
                     if !edit.has_focus() && !edit.lost_focus() {
                         edit.request_focus();
                     }
-                    if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                        submit = true;
-                    }
+                    entered = edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                 });
-                ui.add_space(6.);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .add(egui::Button::new(i18n("Cancel")).min_size([75., 23.].into()))
-                        .clicked()
-                    {
-                        cancel = true;
-                    }
-                    let ok = egui::Button::new(i18n("OK")).min_size([75., 23.].into());
-                    if ui.add_enabled(!text.trim().is_empty(), ok).clicked() {
-                        submit = true;
-                    }
-                });
-            });
-        if submit && !text.trim().is_empty() {
+            },
+            |ui| {
+                cancel = dialog::button(ui, &i18n("Cancel"), true, false).clicked();
+                ok = dialog::button(ui, &i18n("OK"), filled, true).clicked();
+            },
+        );
+        if (entered || ok) && !text.trim().is_empty() {
             commands.push(Command::RunTask(text.trim().to_owned()));
             self.run_task = None;
         } else if cancel || !open || ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -1811,6 +1849,8 @@ impl App {
                 self.hardware_notice = false;
             }
         }
+
+        self.swap_in.ui(&ctx, &mut commands);
 
         if let Some(message) = self.fatal.clone() {
             crate::dialogs::fatal_dialog(&ctx, &message, &mut commands);

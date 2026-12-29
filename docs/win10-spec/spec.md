@@ -202,6 +202,21 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   - Links (Performance, Services): separator "|" after "Fewer details", 16 px icon, link text
     `#0066cc`; link text x ≈ 143.
 
+### Dialogs
+The layout follows public Windows 10 screenshots of "Create new task" and "Run"; parts marked own
+are ours. Windows 10 has a grey strip (`#f0f0f0`, 61 high) under the buttons; we leave it out on
+purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
+- Use `win10::dialog::window`: centred, 377 wide (own), 1 px window outline, the title bar of the
+  main window (white, 12 px title at x 9, close button only, red on hover).
+- Everything is `#ffffff` (own): body margin 11/14, button row 42 high without a separator.
+- `dialog::button`: 86×24, 8 apart, right-aligned 13 from the edge; white with a 1 px `#cccccc`
+  border (own), `#0078d7` for the default one (Enter); hover and press as in the footer. `dialog::text_field`: 1 px border, `#0078d7` with focus.
+- "Create new task": application icon 32×32 left of the text, the field starts below the text.
+- `dialog::progress` (own): 15 high, `#26a541` on the button fill and border.
+- Escape and the close button cancel.
+- Older dialogs (properties, SMART data, About, shortcuts, hardware monitoring) are still
+  `egui::Modal` without a title bar; move them here when they are changed.
+
 ### Optional table search (own design, not measured)
 - Full Processes and Services only. Hidden by default; Ctrl+F or View → Search opens it,
   Escape or Close closes it, and changing tabs discards the query. Compact mode is unchanged.
@@ -241,9 +256,13 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
     ≥ 50 % `#ffb63e`, ≥ 80 % `#ff9a3c`. Capacity: CPU % as is; memory/swap/GPU memory of their
     totals; disk relative to 100 MB/s; network relative to 100 Mbit/s.
   - Separators `#ead5a0` also left of the first heat column (x 235) and after the last (x 527).
-- Columns: Name + visible numeric columns (default CPU, Memory, Disk, Network; header context
-  menu adds PID, Swap, GPU, GPU Memory); widths 234 / 72, resizable by dragging separators.
+- Columns: Name + visible numeric columns (measured CPU, Memory, Disk, Network; the default also
+  shows Swap after Memory, GPU and GPU engine, own design; header context menu adds the others); widths 234 / 72, resizable by dragging separators.
   Clicking a header sorts (numeric columns start descending, Name ascending).
+- Row menu item "Return from swap to memory" (own design), after Kill: acts on the processes whose
+  swap the row shows (collapsed: the whole branch, expanded: the process alone), disabled when
+  they have none. A dialog shows the wait for the password, progress with Cancel, and
+  problems; a completed return closes it.
 - Name cell indent: + 22 px per tree level (expander, icon and text move together).
 - Sections (own design except Apps): "Apps", each app with its associated process trees;
   "Control groups", the cgroup v2 tree from the root group, which is named after the machine,
