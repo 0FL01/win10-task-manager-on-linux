@@ -1,77 +1,115 @@
-# Contributing translations
+# Contributing
 
-Task Manager accepts direct translation pull requests. The local gettext
-catalogs in [po/](po/) are authoritative for this project. They include
-translations inherited from Mission Center under the GPL, with the original
-translator notices and upstream attribution retained. New Task Manager strings
-are maintained here rather than submitted to Mission Center's Weblate. We do
-not replace these files wholesale with an upstream export.
+Task Manager is a familiar Windows 10 style task manager for Linux: light on
+resources, with a clean-room interface built from measurements and real system
+telemetry. It uses the Mission Center statistics backend and preserves its
+attribution. See the [README](README.md), [architecture and rules](AGENTS.md)
+and [project goals](docs/goals/).
 
-## Translate an existing language
+## Rules
 
-1. Edit the corresponding `po/<locale>.po` file. Change `msgstr` (or
-   `msgstr[n]` for plurals) and translator notes, not `msgid`, `msgctxt`,
-   `msgid_plural`, source references or source format flags.
-2. Keep the `Language`, encoding and `Plural-Forms` headers appropriate for
-   the locale, and retain prior translator credits. Clear a `fuzzy` flag only
-   after reviewing that translation. Empty and fuzzy entries are allowed:
-   they fall back to source text; there is no coverage threshold for a PR.
-3. For entries marked `rust-format`, the application supports literal `{}`
-   placeholders only, not `{0}`, named or escaped braces. Preserve the
-   argument order. Some languages have plural forms that do not require an
-   explicitly rendered number; gettext validates those grammatically valid
-   forms. Please do not translate units, identifiers or product names in a
-   way that changes their meaning.
-4. Validate before submitting the PO-only PR. The existing pinned Nix flake
-   provides GNU gettext 1.0 (including Rust extraction) and Python polib:
+- Preserve the clean-room UI, measured geometry and existing interactions. Use
+  the [Win10 specification](docs/win10-spec/spec.md); do not introduce Microsoft
+  assets or code. Keep Mission Center and translator attribution.
+- Keep collectors, data models and the GUI separated. No blocking I/O in the UI,
+  unbounded queues, unconditional repainting or new polling without evidence
+  that it is needed.
+- Show real measurements only. Unknown, unsupported and inaccessible are not
+  zero. Preserve units, identity, availability and sampling semantics across
+  collectors, packages and views. Do not infer missing hardware data.
+- Prefer the smallest architectural fix that addresses the root cause. Preserve
+  existing behavior, configuration and supported environments. Do not add a
+  dependency, workaround or abstraction without a demonstrated need.
 
-       nix develop --no-update-lock-file .#i18n --command python3 support/i18n.py check
+## Regression contract
 
-   Without Nix, use GNU gettext 1.0 and Python 3 with polib. Versions before 0.24 may compile the catalogs but cannot extract Rust
-   strings or validate the rust-format contract; use the pinned version for
-   maintenance. The check is read-only and also verifies LINGUAS.
+For affected paths, prove these invariants rather than just testing the happy
+path. The [PR #19 qualification](docs/goals/2026-12-29-pr19-qualification.md)
+contains concrete regression cases.
 
-## Add a language
+| Area | Required evidence |
+| --- | --- |
+| Process trees and totals | Exercise multiple roots, orphans, cycles, duplicate links, deep trees and incomplete memberships. No silent omissions or duplicate PIDs within a tree; collapsed and expanded totals conserve the represented values. Deduplicate shared GPU clients by device and client identity; do not sum overlapping app or GPU rows as if they were disjoint. |
+| Identity and actions | Test PID reuse, missing data and partial snapshots. Keep row identity, persistence and action targets independent of display order, expansion or promoted roots. Malformed input must not widen a kill target; PID 0/1 must not become actionable. |
+| UI and localization | Exercise selection, filtering, expansion, pause/resume, live language changes and old configuration. Use actual rendered UI for layout, glyph coverage, hit targets and long labels, including non-Latin scripts. Distinguish translated placeholders from literal system names. |
+| Collection and performance | Test normal, missing and denied data sources; run diagnostic-profile paths as well as default builds. Measure the same workload before and after (CPU, memory, I/O, update cadence and latency as relevant), including large or deep inputs. Explain regressions and keep optimizations only when the evidence supports them. |
+| Packaging and portability | Test affected installed artifacts on the supported distribution/runtime matrix, not just a successful source build. Check native, AppImage, Flatpak and Nix paths where affected; validate real IPC, permission boundaries, dependencies and both renderers where relevant. Report untested hardware or DE/WM combinations rather than assuming parity. |
 
-Use an ISO language identifier such as `fr` or a language/region identifier
-such as `pt_BR`. The English source is built in; no `en.po` is necessary.
-Start from the current template:
+For a bug fix, first reproduce the failure on the baseline, then show that the
+same test passes on the candidate and that nearby behavior still passes. Add a
+regression test to the appropriate layer. Synthetic fixtures are useful, but
+do not replace real end-to-end testing when the failure involves the operating
+system, compositor, devices or packaging. Keep private live fixtures out of Git.
 
-    nix develop .#i18n
-    msginit --no-translator --locale=xx -i po/taskmanager.pot -o po/xx.po
+## Verify
 
-Replace `xx` with the actual locale, add it exactly once to `po/LINGUAS`,
-and fill in the correct language/plural headers and translator attribution.
-Run the check and exercise the real app before sending a PR.
+Use the repository's [Verify checklist](AGENTS.md#verify) and exact pinned CI
+toolchain (Rust 1.96.1), including formatting, locked Clippy, workspace and
+backend tests, real/synthetic app smoke tests and the idle benchmark. For
+affected paths, also run the diagnostic-profile tests, localization checks and
+packaging checks from [native CI](.github/workflows/native-release.yml) and
+[Nix CI](.github/workflows/nix.yml). Use the existing [performance
+methodology](perf/README.md) for before/after measurements.
 
-## For developers and maintainers
+After pushing, verify the CI results for the exact SHA and the expected
+artifacts; a passing build on a different commit is not evidence.
 
-Mark new user-facing source strings using the existing `mc_core::i18n` helpers.
-Reuse an existing `msgid` when its meaning is identical, and use context/plural
-helpers when appropriate. Keep the gettext domain `taskmanager` unchanged.
+## Preparing a pull request
 
-When source keys change, regenerate the template and synchronize all catalogs
-in one deliberate commit:
+1. Run every check in [Verify](#verify) on the exact commit that goes into the
+   PR. Name any failed or skipped check in the PR and explain its cause; do not
+   present it as passing. Resolve failures or raise the limitation for review.
+2. Recheck the solution against the overall aim of the project: a familiar
+   Windows 10 style task manager for Linux, light on resources, built clean-room,
+   that shows only real measurements. The aim is stated in the first paragraph
+   of this file, README.md ([introduction](README.md#task-manager),
+   [Features](README.md#features), [Limitations](README.md#limitations)), the
+   Rules section above and the objectives of the related documents in
+   [docs/goals/](docs/goals/). If the change works but pulls away from it,
+   rework the change or raise the question before opening the PR.
+3. Include the problem, root cause, scope, baseline and candidate SHA, test
+   results (including negative controls), relevant before/after measurements
+   and remaining limitations. Link reproducible evidence, not just a summary
+   of the code. Review the final diff for unrelated changes.
 
-    nix develop --no-update-lock-file .#i18n --command python3 support/i18n.py sync
+## Translations
 
-The command extracts Rust, desktop and metainfo messages, then runs
-`msgmerge --no-fuzzy-matching --previous` into temporary files. It checks all
-catalogs before replacing any tracked file. It does not machine-translate
-new entries, change an existing exact-key translation or silently discard
-nonempty historical translations. Removed source entries can remain obsolete
-for historical reference. Retain all translator attribution. Review the
-diff, then run the nonmutating check above.
+The local gettext catalogs in [po/](po/) are authoritative. Direct translation
+PRs are welcome; retain Mission Center translator credits and do not replace
+these catalogs wholesale with an upstream Weblate export.
 
-For compatibility, `cargo xtask pot` still regenerates the template only
-(the same extractor). Use `sync` for normal source changes. The POT
-freshness gate compares active identities, plural forms and format flags,
-not generated timestamps or source line numbers. Extraction intentionally uses
-GNU gettext's generic AppStream ITS rules; localized name, summary and
-description remain supported, but nested developer credits and the
-release changelog are not translation keys here.
+- Edit `msgstr` / `msgstr[n]` and translator notes, not source keys, contexts,
+  references or format flags. Retain the locale's language, plural and encoding
+  headers. Empty and fuzzy entries fall back to English; no coverage threshold
+  is required. Clear fuzzy only after review.
+- Preserve literal `{}` Rust-format placeholders and their argument order;
+  named, indexed or escaped braces are unsupported. Gettext allows
+  grammatically valid plural forms without an explicitly rendered number.
+  Preserve the meaning of units, identifiers and product names.
+- Use ISO locale identifiers, e.g. `fr` or `pt_BR`; English is built in. Create
+  a new catalog from `po/taskmanager.pot` with
+  `msginit --no-translator --locale=xx -i po/taskmanager.pot -o po/xx.po`
+  in the pinned i18n shell, add it exactly once to `po/LINGUAS` and review
+  its headers and attribution.
+- Use the existing `mc_core::i18n` helpers for new strings; reuse keys only when
+  their meaning is identical, and keep the gettext domain `taskmanager`.
+  Synchronize source-key changes (including the POT and all catalogs) and
+  review the diff before committing. The sync preserves exact-key
+  translations, obsolete history and credits; it does not machine-translate.
 
-Native builds continue to compile PO files through `cargo xtask mo` and
-`cargo xtask install`; Flatpak, AppImage and Nix share the same catalog files.
-The maintenance tools are only required for contributors and CI, not for
-installing Task Manager.
+Run the pinned GNU gettext 1.0 / Python polib tools:
+
+```sh
+nix develop --no-update-lock-file .#i18n --command python3 support/i18n.py check
+# Only after source-key changes:
+nix develop --no-update-lock-file .#i18n --command python3 support/i18n.py sync
+```
+
+Without Nix, use GNU gettext 1.0 and Python 3 with polib. Older versions can
+compile catalogs but may not support Rust extraction and format validation.
+The check is read-only and validates LINGUAS. `cargo xtask pot` regenerates
+only the template; use `sync` for source changes. The POT freshness gate checks
+active identities, plural forms and flags, not timestamps or line numbers.
+Source extraction uses the generic AppStream ITS rules, not nested developer
+credits or release changelog keys. Native, Flatpak, AppImage and Nix use the
+same catalogs; contributor maintenance tools are not runtime dependencies.

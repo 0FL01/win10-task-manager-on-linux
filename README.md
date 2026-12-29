@@ -363,7 +363,7 @@ Spanish, Italian, Dutch, Polish, Russian, Ukrainian, Turkish, Simplified and Tra
 Japanese, Korean, Portuguese (Portugal and Brazil), Indonesian and Vietnamese. Other existing
 catalogs are retained (45 shipped in total).
 The project owns its own catalogs, including UI strings not found in the
-upstream Weblate. See [Contributing translations](CONTRIBUTING.md) for the
+upstream Weblate. See [Contributing translations](CONTRIBUTING.md#translations) for the
 workflow and validation commands.
 
 ## License
