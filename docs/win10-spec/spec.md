@@ -245,6 +245,19 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   menu adds PID, Swap, GPU, GPU Memory); widths 234 / 72, resizable by dragging separators.
   Clicking a header sorts (numeric columns start descending, Name ascending).
 - Name cell indent: + 22 px per tree level (expander, icon and text move together).
+- Sections (own design, instead of Windows' Apps and Background processes): "Control groups",
+  the cgroup v2 tree from the root group, which is named after the machine, each group with its nested groups and, flat, its
+  processes; and "Processes", the process tree from PID 1. The number in a section title counts
+  its processes. Both roots are expanded by default. A collapsed group shows the total of
+  everything inside, an expanded one zeros. Groups without processes are not listed; without
+  cgroup v2 data (Flatpak) the section is absent. End task and Kill are not offered for groups.
+  Apps are not listed for now; "Fewer details" still shows them.
+- Process rows with children (own design): collapsed, every value and heat colour is the total of
+  the process and all its descendants; expanded, the process alone, its children following the
+  same rule. Fully expanded, the Processes section is a plain process list with structure. GPU
+  totals count clients shared by several processes once.
+  Siblings are sorted by the branch total in both states, so expanding a row does not move it.
+  While searching, a process with no matching descendants shows its total, otherwise itself.
 - Processes without an app icon get our own generic window glyph (16×16).
 - Network column (own design, not a verified Windows multi-adapter algorithm): the summary is
   `100 × Σ(RX + TX) / Σ(link speed)` over connected or traffic-carrying physical interfaces

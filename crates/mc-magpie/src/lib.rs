@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
 // Verbatim copy of the GTK application's IPC client; kept close to upstream on purpose.
+pub mod cgroups;
 #[allow(clippy::all)]
 mod client;
 mod fixture;
@@ -35,6 +36,7 @@ pub mod footprint;
 mod gatherer;
 mod hardware_access;
 mod hardware_worker;
+pub mod host;
 mod log_compat;
 pub mod profile;
 mod slot;

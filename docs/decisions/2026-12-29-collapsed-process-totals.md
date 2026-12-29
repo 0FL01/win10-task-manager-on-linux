@@ -1,0 +1,25 @@
+# Collapsed process rows show the branch total (2026-12-29)
+
+**Problem.** App rows summed all their processes, but process rows showed only their own usage.
+Opening an app at 80% could reveal three collapsed processes at 1% each, with nothing to say
+which of them held the rest.
+
+**Decision.**
+- A collapsed process row shows itself plus all descendants; an expanded one shows only itself.
+  Leaves show their own values. Fully expanded, the section reads like `top` with structure.
+- App rows keep the total in both states.
+- Siblings are always sorted by the branch total, so a row stays in place when it is expanded.
+- Search has no expanders: a matching process shows its total when no descendant matched,
+  otherwise only itself.
+- The process details dialog keeps showing the process alone.
+
+**Rejected.**
+- Sorting by the shown value: an expanded 80% row would drop to its own 1% and move away from
+  the cursor together with its children.
+- Always showing the total in process rows (branch `process-tree-totals`): with everything
+  expanded the same usage is repeated on every level.
+- Summing GPU rows: clients shared by several processes would be counted twice, so a branch
+  aggregates its set of PIDs again (`Tree::apply_branch_gpu`).
+
+**Code.** `Node::own`, `Node::branch`, `Node::shown_usage` in `crates/mc-core/src/table.rs`; the
+look is specified in `docs/win10-spec/spec.md`, "Processes tab".

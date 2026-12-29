@@ -177,7 +177,8 @@ impl Default for Config {
             apps_page_visible_columns: "cpu;memory;drive;network;gpu;gpu_engine".into(),
             apps_page_group_by_type: true,
             apps_page_column_widths: String::new(),
-            apps_page_expanded: String::new(),
+            // The root control group and PID 1
+            apps_page_expanded: "cgroups/hlocal;processes/hlocal/p1".into(),
             details_page_sorting_column_name: String::new(),
             details_page_sorting_order: SortOrder::Ascending,
             details_page_column_widths: String::new(),

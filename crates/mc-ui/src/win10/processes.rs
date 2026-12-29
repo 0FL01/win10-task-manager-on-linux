@@ -26,7 +26,7 @@ use mc_core::config::{Config, SortOrder};
 use mc_core::config::{parse_widths, serialize_widths};
 use mc_core::i18n::{i18n, n_};
 use mc_core::table::{
-    Column, Node, RowIcon, RowKind, VisibleRow, parse_column_order, serialize_column_order,
+    Column, RowIcon, RowKind, Usage, VisibleRow, parse_column_order, serialize_column_order,
 };
 use mc_magpie::Request;
 
@@ -94,6 +94,8 @@ pub fn column_title(column: Column) -> String {
 #[derive(Debug, Clone, Copy)]
 struct Row {
     visible: VisibleRow,
+    /// Section headers: processes in the section (while searching, the matching ones).
+    /// Other rows: shown children.
     child_count: usize,
     /// During search only a matching individual process may be selected, never its ancestors.
     actionable: bool,
@@ -192,21 +194,22 @@ impl ProcessesPage {
     }
 
     /// Walk the full tree in display order, independent of the saved expansion. Retain the
-    /// path to a hit, but drop empty branches. An app name also matches its primary processes:
-    /// the desktop label and the executable name need not be the same.
+    /// path to a hit, but drop empty branches. A control group name also matches the processes
+    /// directly in it: the unit and the executable name need not be the same.
     fn append_matches(
         &mut self,
         table: &TableView,
         index: usize,
         depth: u16,
         query: &str,
-        matching_app: bool,
+        matching_group: bool,
     ) -> bool {
         let node = &table.tree.nodes[index];
-        let app = node.kind == RowKind::App && super::fold_table_search(&node.name).contains(query);
+        let group = matches!(node.kind, RowKind::App | RowKind::Cgroup)
+            && super::fold_table_search(&node.name).contains(query);
         let actionable = node.kind == RowKind::Process
             && node.pid != 0
-            && (matching_app
+            && (matching_group
                 || super::fold_table_search(&node.name).contains(query)
                 || node.pid.to_string().contains(query));
         let at = self.rows.len();
@@ -223,15 +226,37 @@ impl ProcessesPage {
         let mut children = node.children.clone();
         table.tree.sort_children(&mut children, &table.options);
         for child in children {
-            if self.append_matches(table, child, depth + 1, query, app) {
+            if self.append_matches(table, child, depth + 1, query, group) {
                 self.rows[at].child_count += 1;
             }
         }
-        if !actionable && !app && self.rows[at].child_count == 0 {
+        let has_shown_children = self.rows[at].child_count > 0;
+        if !actionable && !group && !has_shown_children {
             self.rows.pop();
             return false;
         }
+        if node.kind == RowKind::SectionHeader {
+            self.rows[at].child_count = self.rows[at..].iter().filter(|r| r.actionable).count();
+        }
+        // A process whose descendants did not match shows their usage in its own row
+        self.rows[at].visible.expanded = has_shown_children;
         true
+    }
+
+    /// Processes in a section; the number of children for other rows.
+    fn process_count(table: &TableView, index: usize) -> usize {
+        let node = &table.tree.nodes[index];
+        if node.kind != RowKind::SectionHeader {
+            return node.children.len();
+        }
+        let mut count = 0;
+        let mut pending = node.children.clone();
+        while let Some(i) = pending.pop() {
+            let node = &table.tree.nodes[i];
+            count += usize::from(node.kind == RowKind::Process);
+            pending.extend_from_slice(&node.children);
+        }
+        count
     }
 
     fn sync_rows(&mut self, table: &mut TableView, group: bool, filter: &str) {
@@ -255,7 +280,7 @@ impl ProcessesPage {
         if filter.is_empty() {
             self.rows.extend(table.rows.iter().map(|&visible| Row {
                 visible,
-                child_count: table.tree.nodes[visible.node].children.len(),
+                child_count: Self::process_count(table, visible.node),
                 actionable: true,
             }));
         } else {
@@ -280,8 +305,8 @@ impl ProcessesPage {
         }
     }
 
-    fn heat_percent(table: &TableView, column: Column, node: &Node) -> Option<f32> {
-        let s = &node.stats;
+    fn heat_percent(table: &TableView, column: Column, usage: &Usage) -> Option<f32> {
+        let Usage { stats: s, gpu } = usage;
         let share = |v: f64, total: u64| {
             if total == 0 {
                 0.
@@ -295,12 +320,10 @@ impl ProcessesPage {
             Column::Swap => share(s.swap_usage as f64, table.swap_total),
             Column::Drive => s.disk_usage * 100. / DISK_HEAT_FULL,
             Column::Network => s.network_usage * 100. / NETWORK_HEAT_FULL,
-            Column::Gpu => node.gpu.usage.percent?,
-            Column::GpuMemory => share(node.gpu.memory? as f64, table.gpu_mem_total?),
-            Column::GpuDedicatedMemory => {
-                share(node.gpu.dedicated? as f64, table.gpu_dedicated_total?)
-            }
-            Column::GpuSharedMemory => share(node.gpu.shared? as f64, table.gpu_shared_total?),
+            Column::Gpu => gpu.usage.percent?,
+            Column::GpuMemory => share(gpu.memory? as f64, table.gpu_mem_total?),
+            Column::GpuDedicatedMemory => share(gpu.dedicated? as f64, table.gpu_dedicated_total?),
+            Column::GpuSharedMemory => share(gpu.shared? as f64, table.gpu_shared_total?),
             Column::Name | Column::Pid | Column::GpuEngine => return None,
         })
     }
@@ -334,21 +357,21 @@ impl ProcessesPage {
         }
     }
 
-    fn cell_text(table: &TableView, column: Column, node_index: usize) -> String {
+    fn cell_text(table: &TableView, column: Column, node_index: usize, expanded: bool) -> String {
         let node = &table.tree.nodes[node_index];
         match column {
             Column::Cpu => {
-                let v = node.stats.cpu_usage;
+                let v = node.shown_usage(expanded).stats.cpu_usage;
                 if v < 0.05 {
                     "0%".into()
                 } else {
                     format!("{v:.1}%")
                 }
             }
-            Column::Pid if node.kind == RowKind::App => String::new(),
+            Column::Pid if node.kind != RowKind::Process => String::new(),
             // Per-process network data unavailable (no nethogs or no capture permissions)
             Column::Network if table.hide_network => "—".into(),
-            _ => table.cell_text(column, node_index),
+            _ => table.cell_text(column, node_index, expanded),
         }
     }
 
@@ -530,7 +553,7 @@ impl ProcessesPage {
             }
 
             if node.kind == RowKind::SectionHeader {
-                let label = format!("{} ({})", group_title(node), row.child_count);
+                let label = format!("{} ({})", node.name, row.child_count);
                 paint::text(
                     &painter,
                     body.left() + 8.,
@@ -543,14 +566,15 @@ impl ProcessesPage {
                 continue;
             }
 
+            let usage = node.shown_usage(row.visible.expanded);
             for (i, &column) in self.columns.iter().enumerate() {
                 let (x0, sep) = spans[i];
-                if let Some(percent) = Self::heat_percent(table, column, node) {
+                if let Some(percent) = Self::heat_percent(table, column, usage) {
                     if highlight.is_none() {
                         paint::fill(&painter, x0, top, sep - 1., bottom, heat(percent));
                     }
                     paint::vline(&painter, sep, top, bottom, pal::HEAT_SEPARATOR);
-                    if i > 0 && Self::heat_percent(table, self.columns[i - 1], node).is_none() {
+                    if i > 0 && Self::heat_percent(table, self.columns[i - 1], usage).is_none() {
                         paint::vline(&painter, x0 - 1., top, bottom, pal::HEAT_SEPARATOR);
                     }
                 }
@@ -596,7 +620,8 @@ impl ProcessesPage {
                         Align::Min,
                     );
                 } else {
-                    let text = Self::cell_text(table, column, row.visible.node);
+                    let text =
+                        Self::cell_text(table, column, row.visible.node, row.visible.expanded);
                     let rect =
                         Rect::from_min_max(pos2(x0, top), pos2(sep, bottom + 1.)).intersect(body);
                     let cell = painter.with_clip_rect(rect);
@@ -621,15 +646,15 @@ impl ProcessesPage {
                     );
                     if rect.is_positive() && ui.rect_contains_pointer(rect) {
                         let tooltip = match column {
-                            Column::Gpu | Column::GpuEngine => Some(node.gpu.usage.tooltip()),
+                            Column::Gpu | Column::GpuEngine => Some(usage.gpu.usage.tooltip()),
                             Column::GpuMemory => {
-                                Some(node.gpu.memory_tooltip(node.gpu.memory_state))
+                                Some(usage.gpu.memory_tooltip(usage.gpu.memory_state))
                             }
                             Column::GpuDedicatedMemory => {
-                                Some(node.gpu.memory_tooltip(node.gpu.dedicated_state))
+                                Some(usage.gpu.memory_tooltip(usage.gpu.dedicated_state))
                             }
                             Column::GpuSharedMemory => {
-                                Some(node.gpu.memory_tooltip(node.gpu.shared_state))
+                                Some(usage.gpu.memory_tooltip(usage.gpu.shared_state))
                             }
                             _ => None,
                         };
@@ -699,6 +724,8 @@ impl ProcessesPage {
             .iter()
             .any(|r| table.tree.nodes[r.visible.node].key == key && r.visible.expanded);
         let is_section = node.kind == RowKind::SectionHeader;
+        // Ending a whole group (the root one is the entire system) is not offered
+        let can_end = node.kind != RowKind::Cgroup;
         let mut open = true;
         menu::context(ui, Id::new("processes-row-menu"), pos, &mut open, |ui| {
             if has_children
@@ -715,11 +742,11 @@ impl ProcessesPage {
                 if has_children {
                     menu::separator(ui);
                 }
-                if menu::item(ui, &i18n("End task"), "Del", true) {
+                if menu::item(ui, &i18n("End task"), "Del", can_end) {
                     cx.commands
                         .extend(table.process_action(Request::TerminateProcesses));
                 }
-                if menu::item(ui, &i18n("Kill"), "", true) {
+                if menu::item(ui, &i18n("Kill"), "", can_end) {
                     cx.commands
                         .extend(table.process_action(Request::KillProcesses));
                 }
@@ -768,13 +795,6 @@ impl ProcessesPage {
         if !open {
             self.header_menu = None;
         }
-    }
-}
-
-fn group_title(node: &Node) -> String {
-    match node.key.as_str() {
-        "processes" => i18n(n_("Background processes")),
-        _ => node.name.clone(),
     }
 }
 
@@ -853,12 +873,9 @@ impl ProcessesPage {
     pub fn compact_ui(&mut self, ui: &mut Ui, cx: &mut Cx, table: &mut TableView, content: Rect) {
         let apps: Vec<usize> = table
             .tree
-            .roots
-            .iter()
-            .map(|&r| &table.tree.nodes[r])
-            .filter(|n| n.key == "apps")
-            .flat_map(|n| n.children.iter().copied())
-            .collect();
+            .find_by_key("apps")
+            .map(|header| table.tree.nodes[header].children.clone())
+            .unwrap_or_default();
         let mut apps = apps;
         apps.sort_by_key(|&i| table.tree.nodes[i].name.to_lowercase());
 
@@ -955,19 +972,21 @@ mod tests {
         let mut page = ProcessesPage::default();
         table.selected = Some("apps/aorg.example.Editor".into());
         assert_eq!(table.selected_pids(), [103]); // the normal app action follows bwrap
-        page.sync_rows(&mut table, true, "eDitoR");
-        assert_eq!(page.rows.len(), 3); // section, app, primary process
+        page.sync_rows(&mut table, true, "aPp-100");
+        // section, root group, user.slice, app.slice, the unit, its process
+        assert_eq!(page.rows.len(), 6);
         assert_eq!(page.rows[0].child_count, 1);
-        assert!(!page.rows[1].actionable);
+        assert!(page.rows[..5].iter().all(|row| !row.actionable));
         assert!(table.selected.is_none());
-        assert!(page.rows[2].actionable);
-        table.selected = Some(table.tree.nodes[page.rows[2].visible.node].key.clone());
+        assert!(page.rows[5].actionable);
+        table.selected = Some(table.tree.nodes[page.rows[5].visible.node].key.clone());
         assert_eq!(table.selected_pids(), [100]); // never redirect to the hidden child
 
         page.sync_rows(&mut table, false, "103");
         assert!(table.selected.is_none()); // wrapper now visible as context only
-        assert_eq!(page.rows.len(), 5); // app / wrapper / child and background wrapper / child
-        assert_eq!(page.rows[2].visible.depth, 3);
+        // root group / system.slice / service / process and PID 1 / wrapper / process
+        assert_eq!(page.rows.len(), 7);
+        assert_eq!(page.rows[3].visible.depth, 4);
         for row in &page.rows {
             assert_eq!(
                 row.actionable,
@@ -996,19 +1015,19 @@ mod tests {
             .rows
             .iter()
             .map(|r| &table.tree.nodes[r.visible.node])
-            .filter(|n| n.section == 1)
+            .filter(|n| n.section == 1 && n.pid != 1)
             .map(|n| n.pid)
             .collect();
         assert_eq!(background, [104, 103, 102, 101, 100]);
 
-        table.selected = Some("processes/p104".into());
+        table.selected = Some("processes/hlocal/p1/p104".into());
         page.sync_rows(&mut table, false, "104");
         assert!(
             table.selected.is_none(),
             "a new query resets selection with scroll"
         );
         page.sync_rows(&mut table, false, "WoRkEr");
-        let key = "processes/p104".to_owned();
+        let key = "processes/hlocal/p1/p104".to_owned();
         table.selected = Some(key.clone());
         page.context = Some((key, Pos2::ZERO));
         data.running_processes.get_mut(&104).unwrap().exe = "/usr/bin/ДРУГОЙ".into();
@@ -1017,7 +1036,8 @@ mod tests {
         assert!(table.selected.is_none());
         assert!(page.context.is_none());
         page.sync_rows(&mut table, true, "друг");
-        assert_eq!(page.rows.len(), 2);
+        // section, root group, system.slice, service, process and section, PID 1, process
+        assert_eq!(page.rows.len(), 8);
         assert_eq!(page.rows[0].child_count, 1);
         page.sync_rows(&mut table, true, "1049"); // not a reverse substring of PID 104
         assert!(page.rows.is_empty());
