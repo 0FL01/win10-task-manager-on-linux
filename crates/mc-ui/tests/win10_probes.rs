@@ -1551,27 +1551,15 @@ fn dialog_buttons_are_on_the_body_background() {
     check("-dialog-dark", dark, 0x20);
 }
 
-/// The row menu offers the return from swap only where the row shows swapped memory.
+/// Recorded/synthetic data must never offer an actionable privileged operation.
 #[test]
-fn swap_returns_to_memory_from_the_row_menu() {
+fn synthetic_swap_menu_never_starts_an_operation() {
     let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
     std::fs::create_dir_all(&out).unwrap();
     const ITEM: &str = "Return from swap to memory";
     // Sorted by name, worker-0000 is the first row below systemd
     let row = egui::pos2(100., 456.);
-    for (name, swapped, message) in [
-        ("none", 0, None),
-        (
-            "unavailable",
-            300 << 20,
-            Some("Not available for recorded data and in the Flatpak build."),
-        ),
-        (
-            "too-large",
-            1 << 40,
-            Some("Not enough available memory: 1.00 TiB in swap"),
-        ),
-    ] {
+    for (name, swapped) in [("none", 0), ("has-swap", 300 << 20), ("too-large", 1 << 40)] {
         let mut reading = mc_magpie::synthetic_readings(0, 50);
         let process = reading.running_processes.get_mut(&100).unwrap();
         process.usage_stats.swap_usage = swapped;
@@ -1612,10 +1600,15 @@ fn swap_returns_to_memory_from_the_row_menu() {
             .save(out.join(format!("win10-swap-in-{name}-dialog.png")))
             .unwrap();
         let shown = h.output().shapes.iter().any(|s| match &s.shape {
-            egui::Shape::Text(t) => message.is_some_and(|m| t.galley.job.text.starts_with(m)),
+            egui::Shape::Text(t) => {
+                let text = &t.galley.job.text;
+                text.starts_with("Not enough available memory:")
+                    || text.starts_with("Not available for recorded data")
+                    || text.starts_with("Waiting for authorization")
+            }
             _ => false,
         });
-        assert_eq!(shown, message.is_some(), "{name}");
+        assert!(!shown, "synthetic menu opened a swap dialog: {name}");
     }
 }
 

@@ -2541,33 +2541,38 @@ msgstr ""
 
 #: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
 msgid "Return from swap to memory"
-msgstr ""
+msgstr "从交换空间恢复到内存"
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Waiting for authorization…"
-msgstr ""
+msgstr "正在等待授权…"
 
 #: crates/mc-ui/src/swap_in.rs
 #, rust-format
 msgid "Not enough available memory: {} in swap, {} can be used."
-msgstr ""
+msgstr "可用内存不足：交换空间中有 {}，可使用 {}。"
 
 #: crates/mc-ui/src/swap_in.rs
 #, rust-format
 msgid "Stopped to keep memory available for other programs. Left in swap: {}."
-msgstr ""
+msgstr "已停止，以便为其他程序保留可用内存。交换空间中剩余：{}。"
+
+#: crates/mc-ui/src/swap_in.rs
+#, rust-format
+msgid "Left in swap: {}."
+msgstr "交换空间中剩余：{}。"
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Authorization was not granted."
-msgstr ""
+msgstr "未获得授权。"
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Not available for recorded data and in the Flatpak build."
-msgstr ""
+msgstr "不适用于录制的数据及 Flatpak 版本。"
 
 #: crates/mc-ui/src/app.rs
 msgid "The request could not be queued. Try again."
-msgstr ""
+msgstr "无法将请求加入队列。请重试。"
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"

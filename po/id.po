@@ -2580,33 +2580,38 @@ msgstr ""
 
 #: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
 msgid "Return from swap to memory"
-msgstr ""
+msgstr "Kembalikan dari swap ke RAM"
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Waiting for authorization…"
-msgstr ""
+msgstr "Menunggu otorisasi…"
 
 #: crates/mc-ui/src/swap_in.rs
 #, rust-format
 msgid "Not enough available memory: {} in swap, {} can be used."
-msgstr ""
+msgstr "Memori yang tersedia tidak cukup: {} di swap, {} dapat digunakan."
 
 #: crates/mc-ui/src/swap_in.rs
 #, rust-format
 msgid "Stopped to keep memory available for other programs. Left in swap: {}."
-msgstr ""
+msgstr "Dihentikan agar memori tersedia untuk program lain. Tersisa di swap: {}."
+
+#: crates/mc-ui/src/swap_in.rs
+#, rust-format
+msgid "Left in swap: {}."
+msgstr "Tersisa di swap: {}."
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Authorization was not granted."
-msgstr ""
+msgstr "Otorisasi tidak diberikan."
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Not available for recorded data and in the Flatpak build."
-msgstr ""
+msgstr "Tidak tersedia untuk data rekaman dan versi Flatpak."
 
 #: crates/mc-ui/src/app.rs
 msgid "The request could not be queued. Try again."
-msgstr ""
+msgstr "Permintaan tidak dapat dimasukkan ke antrean. Coba lagi."
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"

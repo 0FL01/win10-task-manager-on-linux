@@ -2537,6 +2537,11 @@ msgid "Stopped to keep memory available for other programs. Left in swap: {}."
 msgstr ""
 
 #: crates/mc-ui/src/swap_in.rs
+#, rust-format
+msgid "Left in swap: {}."
+msgstr ""
+
+#: crates/mc-ui/src/swap_in.rs
 msgid "Authorization was not granted."
 msgstr ""
 

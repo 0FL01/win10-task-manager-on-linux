@@ -262,26 +262,14 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
     totals; disk relative to 100 MB/s; network relative to 100 Mbit/s.
   - Separators `#ead5a0` also left of the first heat column (x 235) and after the last (x 527).
 - Columns: Name + visible numeric columns (measured CPU, Memory, Disk, Network; the default also
-  shows Swap after Memory, GPU, GPU memory and GPU engine, own design; the memory
-  column is titled CPU Memory: GPU Memory is what is on the adapter, CPU Memory what is in the RAM,
-  also for the GPU; header context menu adds the others); widths 360 (own; measured 234) / 72,
+  shows Swap after Memory, GPU and GPU engine, own design; header context menu adds the others); widths 234 / 72,
   resizable by dragging separators.
   Clicking a header sorts (numeric columns start descending, Name ascending).
-  Default sort: Memory, descending (own design).
-- Section "System" (own design), second after Apps, without a count: the whole machine under its host
-  name with the totals of the Performance tab. Rows below: Processes (all of them, one row), the RAM
-  used for the GPU without a known owner, the RAM the GPU driver keeps for reuse, slab, page tables, kernel stacks, per-CPU data, zram, and
-  Other, what belongs to none of them. Columns that do not apply show "—" on the lightest heat colour,
-  the same as every unknown value.
-- The menu of the row "RAM kept by the GPU driver for reuse" has one item, "Return to the system"
-  (own design): the root helper gives that RAM back, with the dialog of "Return from swap to memory".
-- Double click on a value of a row with children (own design): opens the branch down to the process
-  that itself uses the most of that resource, selects it and scrolls to it. On the name, or when
-  nobody uses the resource, it opens or closes the row.
 - Row menu item "Return from swap to memory" (own design), after Kill: acts on the processes whose
   swap the row shows (collapsed: the whole branch, expanded: the process alone), disabled when
-  they have none. A dialog shows the wait for the password, progress with Cancel, and
-  problems; a completed return closes it.
+  they have none or the runtime is unsupported. Protected PID 0/1 are excluded. The helper
+  accepts only the authorizing user's private swapped pages. A dialog shows per-operation
+  authorization, progress with Cancel, and problems or incomplete returns; a completed return closes it.
 - Name cell indent: + 22 px per tree level (expander, icon and text move together).
 - Sections (own design except Apps): "Apps", each app with its associated process trees;
   "Control groups", the cgroup v2 tree from the root group, which is named after the machine,
@@ -632,15 +620,8 @@ typefaces, grid and one-pixel paint helpers; the following geometry is our own a
 - Header labels at column left + 7 (Name: x 9).
 - Rows 19 px from y 114; own gear icon 16×16 at x 9, row top + 2; name text x 27; Description
   at column left + 6, Status left + 7, Group left + 6; cap top row top + 5.
-- Footer of Processes (own design): when more than 1 % of the RAM has no known owner, a warning
-  triangle (`palette::CGROUP_FILL`, `CGROUP_BORDER`) and a link 24 px after the text of "Fewer details",
-  underlined while hovered (as remembered from Windows, not measured).
-  It asks for the root password; then the RAM is added to its processes in every section, those
-  have a shield after the name, and the warning goes away.
 - Footer: "Fewer details" only (own decision: no external service manager link).
 - Status: Running / Failed / Stopped / Disabled; Group: the unit's Group= value.
-  Default sort (own design): by Status in the order Running, Stopped, Disabled, Failed; one click
-  on the header reverses it and brings the failed services to the top.
 - Context menu: Start, Stop, Restart, Details.
 
 ## Palette
@@ -675,15 +656,6 @@ The look is light: a pale fill, a thin darker border of the same hue, no heavy s
 - Control group: a block above two blocks, fill `#ffe8a6`, border `#f0ae00`
   (`palette::CGROUP_FILL`, `CGROUP_BORDER`), the same in the dark theme.
 - Process: a small window, frame `#4a7cb5`, white body, without a shadow.
-  With a gear in its body when the process belongs to a service (its control group is a unit the
-  Services tab lists).
-- Whole machine: a monitor on its stand, border `#4a7cb5`, screen `#cce4f7`; the roots of System,
-  Control groups and Processes (PID 1).
-- Kernel: a chip with three pins on each side, border `#4a7cb5`, fill `#cce4f7`. The
-  middle is `#4a7cb5` too, gold `#f0ae00` where the menu of the row can return the memory.
-- Read as root: a shield after the name, `palette::SHIELD_FILL`, `SHIELD_BORDER`.
-- Service: a large and a small gear in mesh (12 and 6 smooth teeth of the same pitch, plain holes),
-  one colour `#7c8c96`; also the control groups of services.
 
 ## Probes
 Machine-readable probes (canonical coordinates, expected colour, description) are in

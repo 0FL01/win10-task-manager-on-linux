@@ -628,7 +628,7 @@ impl TableView {
             .tree
             .shown_processes(index, expanded)
             .into_iter()
-            .filter(|process| process.own.stats.swap_usage > 0)
+            .filter(|process| process.pid > 1 && process.own.stats.swap_usage > 0)
             .filter_map(|process| {
                 let start_time_ticks = process.process_start_time_ticks?;
                 swapped += process.own.stats.swap_usage;
@@ -681,8 +681,8 @@ mod tests {
             })
         };
         let root = "processes/hlocal/p1";
-        assert_eq!(request(root, false), Some((vec![1, 100, 101], 202)));
-        assert_eq!(request(root, true), Some((vec![1], 1)));
+        assert_eq!(request(root, false), Some((vec![100, 101], 201)));
+        assert_eq!(request(root, true), None);
         assert_eq!(
             request("processes/hlocal/p1/p100", false),
             Some((vec![100], 100))

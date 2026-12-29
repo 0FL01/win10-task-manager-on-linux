@@ -2549,33 +2549,38 @@ msgstr ""
 
 #: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
 msgid "Return from swap to memory"
-msgstr ""
+msgstr "스왑에서 메모리로 되돌리기"
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Waiting for authorization…"
-msgstr ""
+msgstr "인증 대기 중…"
 
 #: crates/mc-ui/src/swap_in.rs
 #, rust-format
 msgid "Not enough available memory: {} in swap, {} can be used."
-msgstr ""
+msgstr "사용 가능한 메모리가 부족합니다. 스왑에 {}, 사용 가능 {}."
 
 #: crates/mc-ui/src/swap_in.rs
 #, rust-format
 msgid "Stopped to keep memory available for other programs. Left in swap: {}."
-msgstr ""
+msgstr "다른 프로그램에 메모리를 남겨 두기 위해 중지했습니다. 스왑에 남은 용량: {}."
+
+#: crates/mc-ui/src/swap_in.rs
+#, rust-format
+msgid "Left in swap: {}."
+msgstr "스왑에 남은 용량: {}."
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Authorization was not granted."
-msgstr ""
+msgstr "인증이 승인되지 않았습니다."
 
 #: crates/mc-ui/src/swap_in.rs
 msgid "Not available for recorded data and in the Flatpak build."
-msgstr ""
+msgstr "기록된 데이터 및 Flatpak 빌드에서는 사용할 수 없습니다."
 
 #: crates/mc-ui/src/app.rs
 msgid "The request could not be queued. Try again."
-msgstr ""
+msgstr "요청을 대기열에 추가할 수 없습니다. 다시 시도하십시오."
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"

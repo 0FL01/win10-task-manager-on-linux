@@ -110,6 +110,7 @@ rustPlatform.buildRustPackage (common // {
   buildInputs = [ openssl dbus libx11 libxcursor libxi libxcb libxkbcommon libxrandr libxinerama wayland ] ++ graphics;
   cargoBuildFlags = [ "--locked" "-p" "taskmanager-app" "-p" "xtask" ];
   env.MC_LOCALEDIR = "${placeholder "out"}/share/locale";
+  env.MC_SWAP_PYTHON = "${python3}/bin/python3";
   installPhase = ''
     runHook preInstall
     install -Dm755 ${target}/taskmanager "$out/bin/taskmanager"

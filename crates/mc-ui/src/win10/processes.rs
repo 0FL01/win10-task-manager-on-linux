@@ -50,8 +50,7 @@ const NETWORK_LINK_HINT: &str =
     n_("Utilization is relative to the reported local link speed, not your Internet plan's speed.");
 const NETWORK_LINK_UNKNOWN_HINT: &str =
     n_("Link utilization is unavailable: no usable link speed data.");
-/// Own: wider than the measured 234, nested trees need the room.
-const NAME_W: f32 = 360.;
+const NAME_W: f32 = 234.;
 const VALUE_W: f32 = 72.;
 /// The default columns fit the default window
 const GPU_ENGINE_W: f32 = 104.;
@@ -814,7 +813,10 @@ impl ProcessesPage {
                     cx.commands
                         .extend(table.process_action(Request::KillProcesses));
                 }
-                let swap_in = table.swap_in_request(&key, expanded);
+                let swap_in = cx
+                    .swap_in_available
+                    .then(|| table.swap_in_request(&key, expanded))
+                    .flatten();
                 if menu::item(
                     ui,
                     &i18n("Return from swap to memory"),

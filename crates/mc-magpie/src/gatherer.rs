@@ -562,6 +562,10 @@ impl MagpieClient {
     }
 
     /// Latest progress or result of [`Request::SwapIn`] since the last call.
+    pub fn supports_swap_in(&self) -> bool {
+        self.swap_in.available()
+    }
+
     pub fn take_swap_in(&self) -> Option<crate::SwapInStatus> {
         self.swap_in.take_status()
     }
