@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 # Copyright 2026 Mission Center Developers
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Runs the swap-in helper without root on a process of our own that is pushed to swap first.
+"""Owned process page-in test; MADV_PAGEOUT targets only the fixture mapping.
 
-The parts that need real swap are skipped where a control group cannot be reclaimed (CI)."""
+The real swap cases skip when the kernel cannot page out the fixture (e.g. CI without swap)."""
 import importlib.machinery
 import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import select
+import time
 import sys
 import unittest
+from unittest.mock import patch, MagicMock
+import threading
 
 HELPER = Path(__file__).with_name("taskmanager-swap-in")
 LOADER = importlib.machinery.SourceFileLoader("swap_in", str(HELPER))
@@ -19,16 +23,20 @@ swap_in = importlib.util.module_from_spec(SPEC)
 sys.dont_write_bytecode = True
 LOADER.exec_module(swap_in)
 
-SIZE_MB = 200
+SIZE_MB = 96
 SHARED_MB = 20
 VICTIM = f"""
 import ctypes, mmap, os, time
-ctypes.CDLL(None).prctl(0x59616d61, ctypes.c_ulong(-1), 0, 0, 0)  # PR_SET_PTRACER, ANY
-data = bytearray(os.urandom({SIZE_MB} << 20))
+lib = ctypes.CDLL(None, use_errno=True)
+lib.prctl(0x59616d61, ctypes.c_ulong(-1), 0, 0, 0)  # PR_SET_PTRACER on this fixture
+data = mmap.mmap(-1, {SIZE_MB} << 20, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)
+data[::4096] = b"x" * (len(data) // 4096)
 reserve = mmap.mmap(-1, 4 << 30, flags=mmap.MAP_PRIVATE | mmap.MAP_NORESERVE)
 shared = mmap.mmap(-1, {SHARED_MB} << 20)
-shared.write(os.urandom({SHARED_MB} << 20))
-print(os.getpid(), flush=True)
+shared.write(b"x" * ({SHARED_MB} << 20))
+addr = ctypes.addressof(ctypes.c_char.from_buffer(data))
+rc = lib.madvise(ctypes.c_void_p(addr), ctypes.c_size_t(len(data)), 21)  # MADV_PAGEOUT
+print(os.getpid(), rc, flush=True)
 time.sleep(120)
 """
 
@@ -60,7 +68,9 @@ class Parsing(unittest.TestCase):
         smaps = (b"7f00-8f00 rw-p 00000000 00:00 0 \nSize: 4 kB\nSwap:      0 kB\nSwapPss: 0 kB\n"
                  b"9f00-af00 rw-s 00001000 00:01 5 /memfd:x\xff (deleted)\n"
                  b"Swap:     12 kB\nSwapPss: 12 kB\n")
-        self.assertEqual(list(swap_in.swapped_mappings(smaps)), [(0x9f00, 0xaf00, 0x1000, True)])
+        self.assertEqual(list(swap_in.swapped_mappings(smaps)), [])
+        private = smaps.replace(b"rw-s", b"rw-p")
+        self.assertEqual(list(swap_in.swapped_mappings(private)), [(0x9f00, 0xaf00, 0x1000, False)])
 
     def test_input_end_stops_the_helper(self):
         self.assertEqual(Helper().close(), 0)
@@ -68,37 +78,113 @@ class Parsing(unittest.TestCase):
     def test_processes_without_swap_or_gone_finish_at_once(self):
         helper = Helper()
         # PID 1 with a foreign start time is a reused PID
-        self.assertEqual(helper.load((1, 1 << 60)), ["finished", "completed", "0", "0"])
-        self.assertEqual(helper.load(), ["finished", "completed", "0", "0"])
+        self.assertEqual(helper.load((1, 1 << 60))[0], "failed")
         helper.close()
+        helper = Helper()
+        self.assertEqual(helper.load()[0], "failed")
+        helper.close()
+
+
+    def test_targets_are_bounded_and_unique(self):
+        for line in ("load", "load 1:10", "load 2:0", "load 2:10 2:10",
+                     "load -2:10", "load 2:10:20",
+                     "load " + " ".join(f"{pid}:1" for pid in range(2, 260))):
+            with self.assertRaises(ValueError, msg=line[:64]):
+                swap_in.target_list(line)
+        self.assertEqual(swap_in.target_list("load 10:20"), [(10, 20)])
+
+    def test_wrong_owner_and_protected_pid(self):
+        self.assertFalse(swap_in.uid_matches(b"Uid:  1000 0 0 1000\n", 1000))
+        self.assertTrue(swap_in.uid_matches(b"Uid:  1000 1000 1000 1000\n", 1000))
+        with self.assertRaises(ValueError):
+            swap_in.Target(1, 1, os.getuid())
+        with self.assertRaises(PermissionError):
+            swap_in.Target(os.getpid(), swap_in.start_ticks(os.getpid()), os.getuid() + 1)
+
+    def test_pre_cancel_never_reads_or_plans(self):
+        job = swap_in.SwapIn.__new__(swap_in.SwapIn)
+        cancel = threading.Event()
+        cancel.set()
+        with patch.object(job, "fits", create=True) as fits:
+            self.assertEqual(job.run(cancel), "cancelled")
+            fits.assert_not_called()
+
+    def test_budget_not_reclaimable_cache(self):
+        values = {"memory.high": b"100", "memory.max": b"150", "memory.current": b"95"}
+        with patch.object(swap_in, "read", side_effect=lambda path: values[path.rsplit("/", 1)[-1]]):
+            self.assertEqual(swap_in.cgroup_room("/synthetic"), 5)
+        with patch.object(swap_in, "read", side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                swap_in.cgroup_room("/synthetic")
+
+    def test_group_parent_and_root_are_checked(self):
+        self.assertEqual(list(swap_in.group_dirs(b"0::/a/b\n")), [
+            swap_in.CGROUP_ROOT + "/a/b", swap_in.CGROUP_ROOT + "/a", swap_in.CGROUP_ROOT])
+        for record in (b"0::/a/../b\n", b"0::/../b\n", b"1:memory:/x\n"):
+            with self.assertRaises(OSError):
+                list(swap_in.group_dirs(record))
+
+    def test_failed_or_short_read_does_not_advance(self):
+        # All OS reads are mocked: no process memory opened.
+        job = swap_in.SwapIn.__new__(swap_in.SwapIn)
+        target = MagicMock()
+        target.open.side_effect = [100, 101]
+        job.targets = [target]
+        job.before = [4096]
+        job.total = 4096
+        job.done = 0
+        job.fits = lambda: True
+        job.permits = lambda _target, _length: True
+        with patch.object(swap_in, "send"), patch.object(swap_in, "read", return_value=b""), \
+             patch.object(swap_in, "swapped_mappings", return_value=[(0, 4096, 0, False)]), \
+             patch.object(swap_in, "swapped_ranges", return_value=[(0, 4096)]), \
+             patch.object(swap_in.os, "close"), patch.object(swap_in.os, "preadv", return_value=0):
+            with self.assertRaises(OSError):
+                job.run(threading.Event())
+        self.assertEqual(job.done, 0)
+
+    def test_group_budget_rejects_insufficient_room(self):
+        job = swap_in.SwapIn.__new__(swap_in.SwapIn)
+        job.reserve = 0
+        target = MagicMock()
+        target.directories.return_value = ["/group"]
+        job.targets = [target]
+        job.before = [4096]
+        job.total = 4096
+        with patch.object(swap_in, "available", return_value=4095):
+            self.assertFalse(job.fits())
+        with patch.object(swap_in, "available", return_value=8192), \
+             patch.object(swap_in, "cgroup_room", return_value=4095):
+            self.assertFalse(job.fits())
 
 
 class RealSwap(unittest.TestCase):
     def setUp(self):
-        try:
-            self.victim = subprocess.Popen(
-                ["systemd-run", "--user", "--scope", "-q", sys.executable, "-c", VICTIM],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-        except FileNotFoundError:
-            self.skipTest("no systemd")
+        if os.geteuid() == 0:
+            self.skipTest("run the unprivileged integration as an ordinary user")
+        self.victim = subprocess.Popen([sys.executable, "-c", VICTIM],
+                                           stdout=subprocess.PIPE, text=True)
         self.addCleanup(self.stop)
+        self.assertTrue(select.select([self.victim.stdout], [], [], 10)[0], "fixture startup timed out")
         line = self.victim.stdout.readline()
-        if not line:
-            self.skipTest("no user control group")
-        self.pid = int(line)
-        try:
-            with open(next(swap_in.cgroup_dirs(self.pid)) + "/memory.reclaim", "w") as file:
-                file.write(f"{SIZE_MB + SHARED_MB}M")
-        except OSError:
-            pass  # Less was reclaimed than asked for
-        self.before = swap_in.swapped(self.pid)
+        self.assertTrue(line, "fixture did not start")
+        self.pid, rc = map(int, line.split())
+        self.assertEqual(self.pid, self.victim.pid)
+        if rc != 0:
+            self.skipTest("MADV_PAGEOUT is unavailable")
+        for _ in range(50):
+            self.before = swap_in.swapped(self.pid)
+            if self.before >= SIZE_MB // 2 << 20:
+                break
+            time.sleep(.1)
         if self.before < SIZE_MB // 2 << 20:
-            self.skipTest("the test process could not be swapped out")
+            self.skipTest("the owned fixture could not be swapped out")
         self.target = (self.pid, swap_in.start_ticks(self.pid))
 
     def stop(self):
-        self.victim.kill()
-        self.victim.wait()
+        if self.victim.poll() is None:
+            self.victim.terminate()
+        self.victim.wait(timeout=5)
         self.victim.stdout.close()
 
     def assert_still_swapped(self, amount):
@@ -122,21 +208,14 @@ class RealSwap(unittest.TestCase):
         self.assertEqual(outcome, "low-memory")
         self.assert_still_swapped(int(after))
 
-    def test_an_unreadable_mapping_does_not_hide_the_others(self):
-        # Without root the file behind a shared mapping cannot be opened
+    def test_shared_ranges_are_not_read(self):
         mappings = list(swap_in.swapped_mappings(swap_in.read(f"/proc/{self.pid}/smaps")))
-        shared = [index for index, mapping in enumerate(mappings) if mapping[3]]
-        if not shared or os.geteuid() == 0:
-            self.skipTest("the shared memory was not swapped out, or is readable")
-        self.assertLess(shared[0], len(mappings) - 1, "private mappings follow the shared one")
-        job = swap_in.SwapIn([self.target], 0)
-        self.addCleanup(job.close)
-        self.assertIsInstance(job.error, PermissionError)
-        self.assertGreater(job.total, SIZE_MB // 2 << 20)
+        self.assertTrue(all(not mapping[3] for mapping in mappings))
+        self.assertTrue(mappings)
 
     def test_a_reused_pid_is_left_alone(self):
         helper = Helper()
-        helper.load((self.pid, self.target[1] + 1))
+        self.assertEqual(helper.load((self.pid, self.target[1] + 1))[0], "failed")
         helper.close()
         self.assert_still_swapped(swap_in.swapped(self.pid))
 

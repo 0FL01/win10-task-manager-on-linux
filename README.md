@@ -226,10 +226,15 @@ Available sources and installation details are in [hardware monitoring](docs/har
 ### Returning swapped memory
 
 Processes shows a Swap column by default. "Return from swap to memory" in a row's context menu
-reads the swapped memory of what the row shows back into RAM: of the whole branch when the row is
-collapsed, of the process alone when it is expanded. A password is asked once per run, because
-reading another process's memory needs root. It needs Linux 6.7, keeps 2 GiB of RAM available and
-does not work in the Flatpak build.
+can prefetch private pages currently in swap for processes owned by the authorizing user.
+A collapsed row targets the represented branch; an expanded process targets only itself.
+Each operation requires authorization and the helper exits afterwards. It checks process identity,
+the 2 GiB available-memory reserve and visible cgroup v2 limits before bounded batches, and reports
+partial returns instead of treating them as success. Concurrent allocations can still change
+available memory. It requires the kernel PAGEMAP_SCAN interface (introduced in Linux 6.7),
+pkexec and Python 3; unavailable in Flatpak and recorded/synthetic data. Shared memory is excluded
+from VmSwap and is not prefetched. This is a manual prewarm, not a way to increase available RAM
+or a guarantee of faster overall completion.
 
 ### Peripheral batteries
 

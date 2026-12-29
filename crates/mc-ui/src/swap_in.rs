@@ -142,6 +142,13 @@ fn state_ui(ui: &mut Ui, state: &State) {
             dialog::progress(ui, *done as f32 / (*total).max(1) as f32);
             ui.label(format!("{} / {}", bytes(*done), bytes(*total)));
         }
+        SwapInStatus::Finished {
+            outcome: SwapInOutcome::Incomplete,
+            after,
+            ..
+        } => {
+            ui.label(i18n_f("Left in swap: {}.", &[&bytes(*after)]));
+        }
         SwapInStatus::Finished { after, .. } => {
             ui.label(i18n_f(
                 "Stopped to keep memory available for other programs. Left in swap: {}.",

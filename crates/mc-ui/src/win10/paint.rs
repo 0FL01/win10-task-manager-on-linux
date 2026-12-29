@@ -125,17 +125,18 @@ pub enum Direction {
 
 /// Columns of a chevron pointing down in physical pixels: `(top, bottom)` of each, from the left.
 /// `length` and `stroke` are logical, `ppp` physical pixels per logical one.
-fn chevron_columns(length: f32, stroke: f32, ppp: f32) -> Vec<(f32, f32)> {
-    // As odd or even as `length`: the tip stays one or two pixels wide and both arms are equal
+fn chevron_columns(
+    length: f32,
+    stroke: f32,
+    ppp: f32,
+) -> impl ExactSizeIterator<Item = (f32, f32)> + Clone {
     let parity = length % 2.;
     let columns = (parity + 2. * ((length * ppp - parity) / 2.).round()) as i32;
     let stroke = (stroke * ppp).round().max(1.);
-    (0..columns)
-        .map(|c| {
-            let depth = c.min(columns - 1 - c) as f32;
-            (depth, depth + stroke)
-        })
-        .collect()
+    (0..columns).map(move |c| {
+        let depth = c.min(columns - 1 - c) as f32;
+        (depth, depth + stroke)
+    })
 }
 
 /// Chevron `length` long between the ends of its arms, `stroke` thick along its axis, with its
@@ -175,7 +176,7 @@ fn arrow_head(
     let color = super::palette::resolve(painter.ctx(), color);
     let ppp = painter.ctx().pixels_per_point();
     let columns = chevron_columns(length, stroke, ppp);
-    let height = columns.iter().fold(0., |h: f32, c| h.max(c.1));
+    let height = columns.clone().fold(0., |h: f32, c| h.max(c.1));
     // Centred on the logical box
     let logical_height = (length / 2.).ceil() - 1. + stroke;
     let along = |start: f32| (start * ppp + (length * ppp - columns.len() as f32) / 2.).round();
@@ -184,7 +185,8 @@ fn arrow_head(
         Direction::Up | Direction::Down => (along(x), across(y)),
         Direction::Left | Direction::Right => (across(x), along(y)),
     };
-    for (i, &(near, far)) in columns.iter().enumerate() {
+    let mut mesh = Mesh::default();
+    for (i, (near, far)) in columns.enumerate() {
         let i = i as f32;
         let near = if solid { 0. } else { near };
         let (left, top, right, bottom) = match direction {
@@ -193,8 +195,15 @@ fn arrow_head(
             Direction::Right => (near, i, far, i + 1.),
             Direction::Left => (height - far, i, height - near, i + 1.),
         };
-        mesh_rect(painter, x + left, y + top, x + right, y + bottom, color);
+        mesh.add_colored_rect(
+            Rect::from_min_max(
+                pos2((x + left) / ppp, (y + top) / ppp),
+                pos2((x + right) / ppp, (y + bottom) / ppp),
+            ),
+            color,
+        );
     }
+    painter.add(Shape::mesh(mesh));
 }
 
 /// Vertical 1 px line whose grey level falls linearly from `top` to `bottom` (truncating, as
@@ -431,7 +440,7 @@ mod tests {
         for percent in (100..=400).step_by(5) {
             let ppp = percent as f32 / 100.;
             for (length, stroke) in [(7., 1.), (8., 1.), (9., 1.), (7., 2.)] {
-                let columns = chevron_columns(length, stroke, ppp);
+                let columns: Vec<_> = chevron_columns(length, stroke, ppp).collect();
                 let mirrored: Vec<_> = columns.iter().rev().copied().collect();
                 assert_eq!(columns, mirrored, "{length} at {ppp}");
                 assert_eq!(columns.len() % 2, length as usize % 2);
