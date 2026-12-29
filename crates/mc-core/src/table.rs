@@ -274,6 +274,9 @@ impl Column {
 
     /// Value siblings are sorted by: the whole branch, so expanding a row does not move it.
     fn sort_value(&self, node: &Node) -> Option<f64> {
+        if node.memory_only && *self != Self::Memory {
+            return None;
+        }
         self.value(node.branch_usage())
     }
 
@@ -327,12 +330,19 @@ impl Column {
         }
     }
 
-    fn gpu_known(&self, node: &Node) -> Option<bool> {
+    fn value_known(&self, node: &Node) -> Option<bool> {
         match self {
-            Self::GpuEngine => Some(node.branch_usage().gpu.usage.engine.is_some()),
-            Self::Gpu | Self::GpuMemory | Self::GpuDedicatedMemory | Self::GpuSharedMemory => {
-                Some(self.sort_value(node).is_some())
+            Self::GpuEngine => {
+                Some(!node.memory_only && node.branch_usage().gpu.usage.engine.is_some())
             }
+            Self::Cpu
+            | Self::Swap
+            | Self::Drive
+            | Self::Network
+            | Self::Gpu
+            | Self::GpuMemory
+            | Self::GpuDedicatedMemory
+            | Self::GpuSharedMemory => Some(self.sort_value(node).is_some()),
             _ => None,
         }
     }
@@ -1197,7 +1207,7 @@ impl Tree {
         children.sort_by(|&a, &b| {
             let (lhs, rhs) = (&self.nodes[a], &self.nodes[b]);
             if lhs.section == rhs.section
-                && let (Some(l), Some(r)) = (column.gpu_known(lhs), column.gpu_known(rhs))
+                && let (Some(l), Some(r)) = (column.value_known(lhs), column.value_known(rhs))
                 && l != r
             {
                 return r.cmp(&l); // Unknown stays last in either direction.
@@ -1705,6 +1715,37 @@ mod tests {
             "outside/hlocal/page-tables",
         ] {
             assert!(tree.find_by_key(key).is_none());
+        }
+    }
+
+    #[test]
+    fn memory_only_rows_sort_unknown_after_measured_non_memory_values() {
+        let mut r = readings();
+        r.outside_memory = Some(mc_magpie::OutsideMemory {
+            gpu: Some(0),
+            gpu_pool: Some(10),
+            zram: None,
+        });
+        let mut tree = Tree::apps(&r);
+        tree.add_system(&r, &GpuSnapshot::default());
+        let root = tree.find_by_key("outside/hlocal").unwrap();
+        let all = tree.find_by_key("outside/hlocal/all").unwrap();
+        let gpu = tree.find_by_key("outside/hlocal/gpu").unwrap();
+        assert_eq!(Column::Memory.sort_value(&tree.nodes[gpu]), Some(0.));
+        for column in [Column::Cpu, Column::Swap, Column::Drive, Column::Network] {
+            assert_eq!(column.sort_value(&tree.nodes[gpu]), None);
+            for sort_order in [SortOrder::Ascending, SortOrder::Descending] {
+                let mut children = tree.nodes[root].children.clone();
+                tree.sort_children(
+                    &mut children,
+                    &ViewOptions {
+                        sort_column: Some(column),
+                        sort_order,
+                        ..Default::default()
+                    },
+                );
+                assert_eq!(children[0], all, "{column:?} {sort_order:?}");
+            }
         }
     }
 
