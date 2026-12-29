@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 21:06+0000\n"
+"POT-Creation-Date: 2026-12-29 21:09+0000\n"
 "PO-Revision-Date: 2026-08-01 07:01+0000\n"
 "Last-Translator: Doyoung Park <doyoungp.00@gmail.com>\n"
 "Language-Team: Korean <https://hosted.weblate.org/projects/mission-center/"
@@ -154,11 +154,11 @@ msgid "Only overall utilization is available; the active engine is unknown"
 msgstr "전체 사용률만 확인할 수 있으며 활성 엔진은 알 수 없습니다"
 
 #: crates/mc-core/src/gpu.rs:157
-msgid "Driver-reported allocation; residency is not available"
-msgstr "드라이버가 보고한 할당량이며 상주량은 확인할 수 없습니다"
+msgid "Driver-reported allocation; not a resident-memory total"
+msgstr "드라이버가 보고한 할당량으로, 상주 메모리 합계가 아닙니다"
 
 #: crates/mc-core/src/i18n.rs:640 crates/mc-core/src/i18n.rs:645
-#: crates/mc-core/src/table.rs:860 crates/mc-ui/src/app.rs:2480
+#: crates/mc-core/src/table.rs:870 crates/mc-ui/src/app.rs:2480
 #: crates/mc-ui/src/app.rs:2488 crates/mc-ui/src/cx.rs:66
 #: crates/mc-ui/src/perf/cpu.rs:569 crates/mc-ui/src/table.rs:216
 msgid "Processes"
@@ -188,40 +188,40 @@ msgstr "지원되는 CAS 지연 시간"
 msgid "JEDEC CL-tRCD-tRP-tRAS"
 msgstr "JEDEC CL-tRCD-tRP-tRAS"
 
-#: crates/mc-core/src/table.rs:426
+#: crates/mc-core/src/table.rs:436
 msgid "Processes (sum of process memory)"
 msgstr "프로세스 (프로세스 메모리 합계)"
 
-#: crates/mc-core/src/table.rs:427
+#: crates/mc-core/src/table.rs:437
 msgid "Active GPU objects (RAM)"
 msgstr "활성 GPU 객체 (RAM)"
 
-#: crates/mc-core/src/table.rs:428
+#: crates/mc-core/src/table.rs:438
 msgid "RAM kept by the GPU driver for reuse"
 msgstr "GPU 드라이버가 재사용을 위해 보관하는 RAM"
 
-#: crates/mc-core/src/table.rs:429
+#: crates/mc-core/src/table.rs:439
 msgid "Unreclaimable slab"
 msgstr "회수 불가능한 slab"
 
-#: crates/mc-core/src/table.rs:430
+#: crates/mc-core/src/table.rs:440
 msgid "Page tables"
 msgstr "페이지 테이블"
 
-#: crates/mc-core/src/table.rs:431
+#: crates/mc-core/src/table.rs:441
 msgid "Kernel stacks"
 msgstr "커널 스택"
 
-#: crates/mc-core/src/table.rs:432
+#: crates/mc-core/src/table.rs:442
 msgid "Per-CPU data"
 msgstr "CPU별 데이터"
 
-#: crates/mc-core/src/table.rs:433
+#: crates/mc-core/src/table.rs:443
 msgid "Zram allocator memory"
 msgstr "zram 할당자 메모리"
 
 #. Synthetic bucket: a real cgroup's literal name is never localized.
-#: crates/mc-core/src/table.rs:701 crates/mc-ui/src/dialogs.rs:288
+#: crates/mc-core/src/table.rs:711 crates/mc-ui/src/dialogs.rs:288
 #: crates/mc-ui/src/perf/batteries.rs:208 crates/mc-ui/src/perf/battery.rs:59
 #: crates/mc-ui/src/perf/battery.rs:370 crates/mc-ui/src/perf/cpu.rs:243
 #: crates/mc-ui/src/perf/cpu.rs:247 crates/mc-ui/src/perf/cpu.rs:257
@@ -243,23 +243,23 @@ msgstr "zram 할당자 메모리"
 msgid "Unknown"
 msgstr "알 수 없음"
 
-#: crates/mc-core/src/table.rs:757 crates/mc-ui/src/table.rs:217
+#: crates/mc-core/src/table.rs:767 crates/mc-ui/src/table.rs:217
 msgid "System (non-additive)"
 msgstr "시스템 (합산 불가)"
 
-#: crates/mc-core/src/table.rs:854 crates/mc-ui/src/table.rs:214
+#: crates/mc-core/src/table.rs:864 crates/mc-ui/src/table.rs:214
 msgid "Apps"
 msgstr "앱"
 
-#: crates/mc-core/src/table.rs:911 crates/mc-ui/src/table.rs:215
+#: crates/mc-core/src/table.rs:921 crates/mc-ui/src/table.rs:215
 msgid "Control groups"
 msgstr "제어 그룹"
 
-#: crates/mc-core/src/table.rs:988 crates/mc-ui/src/table.rs:218
+#: crates/mc-core/src/table.rs:998 crates/mc-ui/src/table.rs:218
 msgid "User Services"
 msgstr "사용자 서비스"
 
-#: crates/mc-core/src/table.rs:994 crates/mc-ui/src/table.rs:219
+#: crates/mc-core/src/table.rs:1004 crates/mc-ui/src/table.rs:219
 msgid "System Services"
 msgstr "시스템 서비스"
 
@@ -515,7 +515,7 @@ msgstr "자세히"
 
 #: crates/mc-ui/src/app.rs:1751 crates/mc-ui/src/app.rs:1818
 #: crates/mc-ui/src/win10/details.rs:324
-#: crates/mc-ui/src/win10/processes.rs:801
+#: crates/mc-ui/src/win10/processes.rs:814
 msgid "End task"
 msgstr "작업 끝내기"
 
@@ -787,7 +787,7 @@ msgstr "GPU 엔진"
 msgid "GPU Memory"
 msgstr "GPU 메모리"
 
-#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/win10/processes.rs:828
+#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/win10/processes.rs:841
 msgid "Properties"
 msgstr "속성"
 
@@ -2414,7 +2414,7 @@ msgid "Failed To Eject"
 msgstr "꺼내기 실패"
 
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
-#: crates/mc-ui/src/win10/processes.rs:805
+#: crates/mc-ui/src/win10/processes.rs:818
 msgid "Kill"
 msgstr "강제 종료"
 
@@ -2458,7 +2458,7 @@ msgstr "윈도잉 시스템"
 msgid "Virtual Terminal"
 msgstr "가상 터미널"
 
-#: crates/mc-ui/src/swap_in.rs:102 crates/mc-ui/src/win10/processes.rs:815
+#: crates/mc-ui/src/swap_in.rs:102 crates/mc-ui/src/win10/processes.rs:828
 msgid "Return from swap to memory"
 msgstr "스왑에서 메모리로 되돌리기"
 
@@ -2601,7 +2601,7 @@ msgstr "디스크"
 msgid "All network interfaces: {}"
 msgstr "모든 네트워크 인터페이스: {}"
 
-#: crates/mc-ui/src/win10/processes.rs:823
+#: crates/mc-ui/src/win10/processes.rs:836
 msgid "Go to service"
 msgstr "서비스로 이동"
 
@@ -2670,6 +2670,9 @@ msgstr ""
 "작업 관리자는 Mission Center를 기반으로 하며 Mission Center Developers의 "
 "Mission Center 프로젝트에서 통계 백엔드(magpie)와 코드(GPL-3.0-or-later)를 사"
 "용합니다. 인터페이스는 egui를 사용하여 처음부터 작성되었습니다."
+
+#~ msgid "Driver-reported allocation; residency is not available"
+#~ msgstr "드라이버가 보고한 할당량이며 상주량은 확인할 수 없습니다"
 
 #~ msgid "Fan"
 #~ msgstr "팬"

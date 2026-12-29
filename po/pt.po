@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 21:06+0000\n"
+"POT-Creation-Date: 2026-12-29 21:09+0000\n"
 "PO-Revision-Date: 2026-01-27 03:17+0000\n"
 "Last-Translator: Hugo Carvalho <hugokarvalho@hotmail.com>\n"
 "Language-Team: Portuguese <https://hosted.weblate.org/projects/mission-"
@@ -162,13 +162,11 @@ msgid "Only overall utilization is available; the active engine is unknown"
 msgstr "Só está disponível a utilização global; desconhece-se o motor ativo"
 
 #: crates/mc-core/src/gpu.rs:157
-msgid "Driver-reported allocation; residency is not available"
-msgstr ""
-"Alocação indicada pelo controlador; informação de residência em memória "
-"indisponível"
+msgid "Driver-reported allocation; not a resident-memory total"
+msgstr "Alocação indicada pelo controlador; não é o total da memória residente"
 
 #: crates/mc-core/src/i18n.rs:640 crates/mc-core/src/i18n.rs:645
-#: crates/mc-core/src/table.rs:860 crates/mc-ui/src/app.rs:2480
+#: crates/mc-core/src/table.rs:870 crates/mc-ui/src/app.rs:2480
 #: crates/mc-ui/src/app.rs:2488 crates/mc-ui/src/cx.rs:66
 #: crates/mc-ui/src/perf/cpu.rs:569 crates/mc-ui/src/table.rs:216
 msgid "Processes"
@@ -198,40 +196,40 @@ msgstr "Latências CAS suportadas"
 msgid "JEDEC CL-tRCD-tRP-tRAS"
 msgstr "CL-tRCD-tRP-tRAS JEDEC"
 
-#: crates/mc-core/src/table.rs:426
+#: crates/mc-core/src/table.rs:436
 msgid "Processes (sum of process memory)"
 msgstr "Processos (soma da memória dos processos)"
 
-#: crates/mc-core/src/table.rs:427
+#: crates/mc-core/src/table.rs:437
 msgid "Active GPU objects (RAM)"
 msgstr "Objetos ativos da GPU (RAM)"
 
-#: crates/mc-core/src/table.rs:428
+#: crates/mc-core/src/table.rs:438
 msgid "RAM kept by the GPU driver for reuse"
 msgstr "RAM conservada pelo controlador da GPU para reutilização"
 
-#: crates/mc-core/src/table.rs:429
+#: crates/mc-core/src/table.rs:439
 msgid "Unreclaimable slab"
 msgstr "Slab não recuperável"
 
-#: crates/mc-core/src/table.rs:430
+#: crates/mc-core/src/table.rs:440
 msgid "Page tables"
 msgstr "Tabelas de páginas"
 
-#: crates/mc-core/src/table.rs:431
+#: crates/mc-core/src/table.rs:441
 msgid "Kernel stacks"
 msgstr "Pilhas do núcleo"
 
-#: crates/mc-core/src/table.rs:432
+#: crates/mc-core/src/table.rs:442
 msgid "Per-CPU data"
 msgstr "Dados por CPU"
 
-#: crates/mc-core/src/table.rs:433
+#: crates/mc-core/src/table.rs:443
 msgid "Zram allocator memory"
 msgstr "Memória do alocador zram"
 
 #. Synthetic bucket: a real cgroup's literal name is never localized.
-#: crates/mc-core/src/table.rs:701 crates/mc-ui/src/dialogs.rs:288
+#: crates/mc-core/src/table.rs:711 crates/mc-ui/src/dialogs.rs:288
 #: crates/mc-ui/src/perf/batteries.rs:208 crates/mc-ui/src/perf/battery.rs:59
 #: crates/mc-ui/src/perf/battery.rs:370 crates/mc-ui/src/perf/cpu.rs:243
 #: crates/mc-ui/src/perf/cpu.rs:247 crates/mc-ui/src/perf/cpu.rs:257
@@ -253,23 +251,23 @@ msgstr "Memória do alocador zram"
 msgid "Unknown"
 msgstr "Desconhecido"
 
-#: crates/mc-core/src/table.rs:757 crates/mc-ui/src/table.rs:217
+#: crates/mc-core/src/table.rs:767 crates/mc-ui/src/table.rs:217
 msgid "System (non-additive)"
 msgstr "Sistema (valores não somáveis)"
 
-#: crates/mc-core/src/table.rs:854 crates/mc-ui/src/table.rs:214
+#: crates/mc-core/src/table.rs:864 crates/mc-ui/src/table.rs:214
 msgid "Apps"
 msgstr "Aplicações"
 
-#: crates/mc-core/src/table.rs:911 crates/mc-ui/src/table.rs:215
+#: crates/mc-core/src/table.rs:921 crates/mc-ui/src/table.rs:215
 msgid "Control groups"
 msgstr "Grupos de controlo"
 
-#: crates/mc-core/src/table.rs:988 crates/mc-ui/src/table.rs:218
+#: crates/mc-core/src/table.rs:998 crates/mc-ui/src/table.rs:218
 msgid "User Services"
 msgstr "Serviços do Utilizador"
 
-#: crates/mc-core/src/table.rs:994 crates/mc-ui/src/table.rs:219
+#: crates/mc-core/src/table.rs:1004 crates/mc-ui/src/table.rs:219
 msgid "System Services"
 msgstr "Serviços do Sistema"
 
@@ -530,7 +528,7 @@ msgstr "Mais detalhes"
 
 #: crates/mc-ui/src/app.rs:1751 crates/mc-ui/src/app.rs:1818
 #: crates/mc-ui/src/win10/details.rs:324
-#: crates/mc-ui/src/win10/processes.rs:801
+#: crates/mc-ui/src/win10/processes.rs:814
 msgid "End task"
 msgstr "Terminar tarefa"
 
@@ -803,7 +801,7 @@ msgstr "Motor da GPU"
 msgid "GPU Memory"
 msgstr "Memória da GPU"
 
-#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/win10/processes.rs:828
+#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/win10/processes.rs:841
 msgid "Properties"
 msgstr "Propriedades"
 
@@ -2438,7 +2436,7 @@ msgid "Failed To Eject"
 msgstr "Falha ao ejetar"
 
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
-#: crates/mc-ui/src/win10/processes.rs:805
+#: crates/mc-ui/src/win10/processes.rs:818
 msgid "Kill"
 msgstr "Forçar a terminação"
 
@@ -2482,7 +2480,7 @@ msgstr "Sistema de janelas"
 msgid "Virtual Terminal"
 msgstr "Terminal Virtual"
 
-#: crates/mc-ui/src/swap_in.rs:102 crates/mc-ui/src/win10/processes.rs:815
+#: crates/mc-ui/src/swap_in.rs:102 crates/mc-ui/src/win10/processes.rs:828
 msgid "Return from swap to memory"
 msgstr "Retornar da memória de troca para a RAM"
 
@@ -2631,7 +2629,7 @@ msgstr "Disco"
 msgid "All network interfaces: {}"
 msgstr "Todas as interfaces de rede: {}"
 
-#: crates/mc-ui/src/win10/processes.rs:823
+#: crates/mc-ui/src/win10/processes.rs:836
 msgid "Go to service"
 msgstr "Ir para o serviço"
 
@@ -2704,6 +2702,11 @@ msgstr ""
 "estatísticas do Mission Center (magpie) e código do projeto Mission Center "
 "dos seus programadores (GPL-3.0-or-later). A sua interface foi escrita de "
 "raiz com egui."
+
+#~ msgid "Driver-reported allocation; residency is not available"
+#~ msgstr ""
+#~ "Alocação indicada pelo controlador; informação de residência em memória "
+#~ "indisponível"
 
 #~ msgid "Fan"
 #~ msgstr "Ventoinha"

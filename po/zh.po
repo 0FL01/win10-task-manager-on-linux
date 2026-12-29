@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 21:06+0000\n"
+"POT-Creation-Date: 2026-12-29 21:09+0000\n"
 "PO-Revision-Date: 2026-09-10 01:51+0000\n"
 "Last-Translator: ZhangPeng <scbeta@qq.com>\n"
 "Language-Team: Chinese (Simplified Han script) <https://hosted.weblate.org/"
@@ -152,11 +152,11 @@ msgid "Only overall utilization is available; the active engine is unknown"
 msgstr "仅有总使用率数据，当前活动引擎未知"
 
 #: crates/mc-core/src/gpu.rs:157
-msgid "Driver-reported allocation; residency is not available"
-msgstr "驱动报告的分配量，无法获取驻留量"
+msgid "Driver-reported allocation; not a resident-memory total"
+msgstr "驱动程序报告的分配量，并非驻留内存总量"
 
 #: crates/mc-core/src/i18n.rs:640 crates/mc-core/src/i18n.rs:645
-#: crates/mc-core/src/table.rs:860 crates/mc-ui/src/app.rs:2480
+#: crates/mc-core/src/table.rs:870 crates/mc-ui/src/app.rs:2480
 #: crates/mc-ui/src/app.rs:2488 crates/mc-ui/src/cx.rs:66
 #: crates/mc-ui/src/perf/cpu.rs:569 crates/mc-ui/src/table.rs:216
 msgid "Processes"
@@ -186,40 +186,40 @@ msgstr "支持的 CAS 延迟"
 msgid "JEDEC CL-tRCD-tRP-tRAS"
 msgstr "JEDEC CL-tRCD-tRP-tRAS"
 
-#: crates/mc-core/src/table.rs:426
+#: crates/mc-core/src/table.rs:436
 msgid "Processes (sum of process memory)"
 msgstr "进程（进程内存之和）"
 
-#: crates/mc-core/src/table.rs:427
+#: crates/mc-core/src/table.rs:437
 msgid "Active GPU objects (RAM)"
 msgstr "活动 GPU 对象（内存）"
 
-#: crates/mc-core/src/table.rs:428
+#: crates/mc-core/src/table.rs:438
 msgid "RAM kept by the GPU driver for reuse"
 msgstr "GPU 驱动程序保留以供重用的内存"
 
-#: crates/mc-core/src/table.rs:429
+#: crates/mc-core/src/table.rs:439
 msgid "Unreclaimable slab"
 msgstr "不可回收的 slab"
 
-#: crates/mc-core/src/table.rs:430
+#: crates/mc-core/src/table.rs:440
 msgid "Page tables"
 msgstr "页表"
 
-#: crates/mc-core/src/table.rs:431
+#: crates/mc-core/src/table.rs:441
 msgid "Kernel stacks"
 msgstr "内核栈"
 
-#: crates/mc-core/src/table.rs:432
+#: crates/mc-core/src/table.rs:442
 msgid "Per-CPU data"
 msgstr "每 CPU 数据"
 
-#: crates/mc-core/src/table.rs:433
+#: crates/mc-core/src/table.rs:443
 msgid "Zram allocator memory"
 msgstr "zram 分配器内存"
 
 #. Synthetic bucket: a real cgroup's literal name is never localized.
-#: crates/mc-core/src/table.rs:701 crates/mc-ui/src/dialogs.rs:288
+#: crates/mc-core/src/table.rs:711 crates/mc-ui/src/dialogs.rs:288
 #: crates/mc-ui/src/perf/batteries.rs:208 crates/mc-ui/src/perf/battery.rs:59
 #: crates/mc-ui/src/perf/battery.rs:370 crates/mc-ui/src/perf/cpu.rs:243
 #: crates/mc-ui/src/perf/cpu.rs:247 crates/mc-ui/src/perf/cpu.rs:257
@@ -241,23 +241,23 @@ msgstr "zram 分配器内存"
 msgid "Unknown"
 msgstr "未知"
 
-#: crates/mc-core/src/table.rs:757 crates/mc-ui/src/table.rs:217
+#: crates/mc-core/src/table.rs:767 crates/mc-ui/src/table.rs:217
 msgid "System (non-additive)"
 msgstr "系统（数值不可相加）"
 
-#: crates/mc-core/src/table.rs:854 crates/mc-ui/src/table.rs:214
+#: crates/mc-core/src/table.rs:864 crates/mc-ui/src/table.rs:214
 msgid "Apps"
 msgstr "应用"
 
-#: crates/mc-core/src/table.rs:911 crates/mc-ui/src/table.rs:215
+#: crates/mc-core/src/table.rs:921 crates/mc-ui/src/table.rs:215
 msgid "Control groups"
 msgstr "控制组"
 
-#: crates/mc-core/src/table.rs:988 crates/mc-ui/src/table.rs:218
+#: crates/mc-core/src/table.rs:998 crates/mc-ui/src/table.rs:218
 msgid "User Services"
 msgstr "用户服务"
 
-#: crates/mc-core/src/table.rs:994 crates/mc-ui/src/table.rs:219
+#: crates/mc-core/src/table.rs:1004 crates/mc-ui/src/table.rs:219
 msgid "System Services"
 msgstr "系统服务"
 
@@ -509,7 +509,7 @@ msgstr "详细信息"
 
 #: crates/mc-ui/src/app.rs:1751 crates/mc-ui/src/app.rs:1818
 #: crates/mc-ui/src/win10/details.rs:324
-#: crates/mc-ui/src/win10/processes.rs:801
+#: crates/mc-ui/src/win10/processes.rs:814
 msgid "End task"
 msgstr "结束任务"
 
@@ -781,7 +781,7 @@ msgstr "GPU 引擎"
 msgid "GPU Memory"
 msgstr "显存"
 
-#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/win10/processes.rs:828
+#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/win10/processes.rs:841
 msgid "Properties"
 msgstr "属性"
 
@@ -2398,7 +2398,7 @@ msgid "Failed To Eject"
 msgstr "弹出失败"
 
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
-#: crates/mc-ui/src/win10/processes.rs:805
+#: crates/mc-ui/src/win10/processes.rs:818
 msgid "Kill"
 msgstr "强制结束"
 
@@ -2442,7 +2442,7 @@ msgstr "窗口系统"
 msgid "Virtual Terminal"
 msgstr "虚拟终端"
 
-#: crates/mc-ui/src/swap_in.rs:102 crates/mc-ui/src/win10/processes.rs:815
+#: crates/mc-ui/src/swap_in.rs:102 crates/mc-ui/src/win10/processes.rs:828
 msgid "Return from swap to memory"
 msgstr "从交换空间恢复到内存"
 
@@ -2582,7 +2582,7 @@ msgstr "磁盘"
 msgid "All network interfaces: {}"
 msgstr "所有网络接口: {}"
 
-#: crates/mc-ui/src/win10/processes.rs:823
+#: crates/mc-ui/src/win10/processes.rs:836
 msgid "Go to service"
 msgstr "转到服务"
 
@@ -2649,6 +2649,9 @@ msgstr ""
 "任务管理器基于 Mission Center，使用 Mission Center Developers 开发的 Mission "
 "Center 项目统计后端（magpie）和代码（GPL-3.0-or-later）。界面使用 egui 从头编"
 "写。"
+
+#~ msgid "Driver-reported allocation; residency is not available"
+#~ msgstr "驱动报告的分配量，无法获取驻留量"
 
 #~ msgid "Fan"
 #~ msgstr "风扇"

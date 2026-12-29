@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-29 21:06+0000\n"
+"POT-Creation-Date: 2026-12-29 21:09+0000\n"
 "PO-Revision-Date: 2026-08-21 02:52+0000\n"
 "Last-Translator: Dacchiii <dacchihii@gmail.com>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/mission-center/"
@@ -154,11 +154,11 @@ msgid "Only overall utilization is available; the active engine is unknown"
 msgstr "全体の使用率のみ取得可能で、稼働中のエンジンは不明です"
 
 #: crates/mc-core/src/gpu.rs:157
-msgid "Driver-reported allocation; residency is not available"
-msgstr "ドライバー報告の割り当て量。常駐量は取得できません"
+msgid "Driver-reported allocation; not a resident-memory total"
+msgstr "ドライバー報告の割り当て量。常駐メモリの合計ではありません"
 
 #: crates/mc-core/src/i18n.rs:640 crates/mc-core/src/i18n.rs:645
-#: crates/mc-core/src/table.rs:860 crates/mc-ui/src/app.rs:2480
+#: crates/mc-core/src/table.rs:870 crates/mc-ui/src/app.rs:2480
 #: crates/mc-ui/src/app.rs:2488 crates/mc-ui/src/cx.rs:66
 #: crates/mc-ui/src/perf/cpu.rs:569 crates/mc-ui/src/table.rs:216
 msgid "Processes"
@@ -188,40 +188,40 @@ msgstr "対応 CAS レイテンシ"
 msgid "JEDEC CL-tRCD-tRP-tRAS"
 msgstr "JEDEC CL-tRCD-tRP-tRAS"
 
-#: crates/mc-core/src/table.rs:426
+#: crates/mc-core/src/table.rs:436
 msgid "Processes (sum of process memory)"
 msgstr "プロセス (プロセスメモリの合計)"
 
-#: crates/mc-core/src/table.rs:427
+#: crates/mc-core/src/table.rs:437
 msgid "Active GPU objects (RAM)"
 msgstr "アクティブな GPU オブジェクト (RAM)"
 
-#: crates/mc-core/src/table.rs:428
+#: crates/mc-core/src/table.rs:438
 msgid "RAM kept by the GPU driver for reuse"
 msgstr "GPU ドライバーが再利用のために保持する RAM"
 
-#: crates/mc-core/src/table.rs:429
+#: crates/mc-core/src/table.rs:439
 msgid "Unreclaimable slab"
 msgstr "回収不能な slab"
 
-#: crates/mc-core/src/table.rs:430
+#: crates/mc-core/src/table.rs:440
 msgid "Page tables"
 msgstr "ページテーブル"
 
-#: crates/mc-core/src/table.rs:431
+#: crates/mc-core/src/table.rs:441
 msgid "Kernel stacks"
 msgstr "カーネルスタック"
 
-#: crates/mc-core/src/table.rs:432
+#: crates/mc-core/src/table.rs:442
 msgid "Per-CPU data"
 msgstr "CPU ごとのデータ"
 
-#: crates/mc-core/src/table.rs:433
+#: crates/mc-core/src/table.rs:443
 msgid "Zram allocator memory"
 msgstr "zram アロケーターのメモリ"
 
 #. Synthetic bucket: a real cgroup's literal name is never localized.
-#: crates/mc-core/src/table.rs:701 crates/mc-ui/src/dialogs.rs:288
+#: crates/mc-core/src/table.rs:711 crates/mc-ui/src/dialogs.rs:288
 #: crates/mc-ui/src/perf/batteries.rs:208 crates/mc-ui/src/perf/battery.rs:59
 #: crates/mc-ui/src/perf/battery.rs:370 crates/mc-ui/src/perf/cpu.rs:243
 #: crates/mc-ui/src/perf/cpu.rs:247 crates/mc-ui/src/perf/cpu.rs:257
@@ -243,23 +243,23 @@ msgstr "zram アロケーターのメモリ"
 msgid "Unknown"
 msgstr "不明"
 
-#: crates/mc-core/src/table.rs:757 crates/mc-ui/src/table.rs:217
+#: crates/mc-core/src/table.rs:767 crates/mc-ui/src/table.rs:217
 msgid "System (non-additive)"
 msgstr "システム (値の合算不可)"
 
-#: crates/mc-core/src/table.rs:854 crates/mc-ui/src/table.rs:214
+#: crates/mc-core/src/table.rs:864 crates/mc-ui/src/table.rs:214
 msgid "Apps"
 msgstr "アプリ"
 
-#: crates/mc-core/src/table.rs:911 crates/mc-ui/src/table.rs:215
+#: crates/mc-core/src/table.rs:921 crates/mc-ui/src/table.rs:215
 msgid "Control groups"
 msgstr "コントロールグループ"
 
-#: crates/mc-core/src/table.rs:988 crates/mc-ui/src/table.rs:218
+#: crates/mc-core/src/table.rs:998 crates/mc-ui/src/table.rs:218
 msgid "User Services"
 msgstr "ユーザーサービス"
 
-#: crates/mc-core/src/table.rs:994 crates/mc-ui/src/table.rs:219
+#: crates/mc-core/src/table.rs:1004 crates/mc-ui/src/table.rs:219
 msgid "System Services"
 msgstr "システムサービス"
 
@@ -524,7 +524,7 @@ msgstr "詳細表示"
 
 #: crates/mc-ui/src/app.rs:1751 crates/mc-ui/src/app.rs:1818
 #: crates/mc-ui/src/win10/details.rs:324
-#: crates/mc-ui/src/win10/processes.rs:801
+#: crates/mc-ui/src/win10/processes.rs:814
 msgid "End task"
 msgstr "タスクの終了"
 
@@ -798,7 +798,7 @@ msgstr "GPU エンジン"
 msgid "GPU Memory"
 msgstr "GPU メモリ"
 
-#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/win10/processes.rs:828
+#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/win10/processes.rs:841
 msgid "Properties"
 msgstr "プロパティ"
 
@@ -2429,7 +2429,7 @@ msgid "Failed To Eject"
 msgstr "取り出しに失敗しました"
 
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
-#: crates/mc-ui/src/win10/processes.rs:805
+#: crates/mc-ui/src/win10/processes.rs:818
 msgid "Kill"
 msgstr "強制終了"
 
@@ -2473,7 +2473,7 @@ msgstr "ウィンドウシステム"
 msgid "Virtual Terminal"
 msgstr "仮想端末"
 
-#: crates/mc-ui/src/swap_in.rs:102 crates/mc-ui/src/win10/processes.rs:815
+#: crates/mc-ui/src/swap_in.rs:102 crates/mc-ui/src/win10/processes.rs:828
 msgid "Return from swap to memory"
 msgstr "スワップからメモリに戻す"
 
@@ -2617,7 +2617,7 @@ msgstr "ディスク"
 msgid "All network interfaces: {}"
 msgstr "すべてのネットワークインターフェイス: {}"
 
-#: crates/mc-ui/src/win10/processes.rs:823
+#: crates/mc-ui/src/win10/processes.rs:836
 msgid "Go to service"
 msgstr "サービスへ移動"
 
@@ -2689,6 +2689,9 @@ msgstr ""
 "による Mission Center プロジェクトの統計バックエンド (magpie) およびコード "
 "(GPL-3.0-or-later) を使用しています。インターフェイスは egui を使用して最初か"
 "ら作成されています。"
+
+#~ msgid "Driver-reported allocation; residency is not available"
+#~ msgstr "ドライバー報告の割り当て量。常駐量は取得できません"
 
 #~ msgid "Fan"
 #~ msgstr "ファン"
