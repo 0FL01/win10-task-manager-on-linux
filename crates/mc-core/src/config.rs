@@ -73,7 +73,7 @@ pub fn serialize_widths<'a>(widths: impl IntoIterator<Item = (&'a str, f32)>) ->
 }
 
 /// Version of the interface defaults applied by [`Config::migrate_layout`].
-pub const LAYOUT_VERSION: u32 = 5;
+pub const LAYOUT_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -303,7 +303,7 @@ impl Config {
         // Only the defaults of older versions are replaced, not a set chosen by the user
         let old_default_columns = match self.apps_page_visible_columns.as_str() {
             "cpu;memory;drive;network" => self.layout_version < 3,
-            "cpu;memory;drive;network;gpu;gpu_engine" => self.layout_version < 5,
+            "cpu;memory;drive;network;gpu;gpu_engine" => self.layout_version < 6,
             _ => false,
         };
         if old_default_columns {
@@ -585,9 +585,10 @@ mod tests {
 
     #[test]
     fn swap_column_is_added_once_without_replacing_custom_columns() {
+        // Version 5 was released without the Swap column
         let load = |columns: &str| {
             let mut config = Config::from_toml(&format!(
-                "layout-version=4\napps-page-visible-columns='{columns}'\n"
+                "layout-version=5\napps-page-visible-columns='{columns}'\n"
             ))
             .unwrap();
             assert!(config.migrate_layout([760, 540]));
