@@ -51,7 +51,7 @@ pub use client::{
     MemoryDevice, Process, Service, SmartData, TemperatureSensor,
 };
 pub use fixture::{load_fixture_dir, write_fixture_dir};
-pub use gatherer::{Event, MagpieClient, Readings, Request, Waker};
+pub use gatherer::{Event, MagpieClient, OutsideMemory, Readings, Request, Waker};
 pub use hardware_access::{
     HardwareGrant, HardwareMode, HardwareOperation, HardwareStatus, HardwareTelemetry,
 };
@@ -60,7 +60,9 @@ pub use magpie_types::about::About;
 pub use magpie_types::apps::icon::Icon;
 pub use slot::LatestSlot;
 pub use spd::SpdEeprom;
-pub use swap_in::{SwapInOutcome, SwapInStatus, SwapInTarget, SWAP_IN_RESERVE};
+pub use swap_in::{
+    GpuMemoryOwner, GpuMemoryOwners, SwapInOutcome, SwapInStatus, SwapInTarget, SWAP_IN_RESERVE,
+};
 pub use synthetic::{synthetic_readings, synthetic_series};
 
 pub type Pid = u32;

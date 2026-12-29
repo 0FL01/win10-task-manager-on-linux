@@ -29,7 +29,7 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use mc_magpie::magpie_types::processes::ProcessUsageStats;
-use mc_magpie::{App, Process, Readings, Service};
+use mc_magpie::{App, GpuMemoryOwner, Process, Readings, Service};
 use textdistance::nstr::levenshtein;
 
 use crate::config::SortOrder;
@@ -43,6 +43,8 @@ pub enum RowKind {
     /// A control group (cgroup v2) with its nested groups and processes
     Cgroup,
     Process,
+    /// The whole machine and its parts that are not processes or control groups
+    OutsideMemory,
     Service,
 }
 
@@ -50,8 +52,16 @@ pub enum RowKind {
 pub enum RowIcon {
     /// Generic executable icon
     Default,
+    /// Generic icon of a process that belongs to a service
+    ServiceProcess,
     /// Control group
     Cgroup,
+    /// The whole machine: roots of the sections
+    Computer,
+    /// The kernel and its memory
+    Kernel,
+    /// A memory module: kept for later, no row has it now
+    Memory,
     /// Icon of the app with this id (resolved through the app icon cache)
     App(String),
     /// One of the bundled service state icons
@@ -126,12 +136,19 @@ pub struct Node {
     /// processes. Control groups: every process inside, nested groups included.
     pub branch: Option<Box<Usage>>,
     pub service: Option<ServiceInfo>,
+    /// Control group rows of a service and the processes in them: key of its row in
+    /// [`Tree::services`]
+    pub linked_service: Option<String>,
     /// For app rows: every pid belonging to the app.
     pub app_pids: Vec<u32>,
     /// Semantic primary app members eligible for an app action. Presentation-only recovery
     /// roots (e.g. a depth-cap tail) must not expand the signal authority of an app row.
     pub app_action_pids: Vec<u32>,
     pub children: Vec<usize>,
+    /// Only the memory is known: the other columns show a dash
+    pub memory_only: bool,
+    /// Part of the memory was read as root
+    pub privileged: bool,
 }
 
 impl Node {
@@ -148,9 +165,12 @@ impl Node {
             own: Usage::default(),
             branch: None,
             service: None,
+            linked_service: None,
             app_pids: vec![],
             app_action_pids: vec![],
             children: vec![],
+            memory_only: false,
+            privileged: false,
         }
     }
 
@@ -180,7 +200,27 @@ impl Node {
     /// An expanded app or control group has no usage of its own to show: everything is in the
     /// rows below it. Its zeros are not measurements.
     pub fn usage_is_in_children(&self, expanded: bool) -> bool {
-        expanded && !self.children.is_empty() && matches!(self.kind, RowKind::App | RowKind::Cgroup)
+        expanded
+            && !self.children.is_empty()
+            && matches!(
+                self.kind,
+                RowKind::App | RowKind::Cgroup | RowKind::OutsideMemory
+            )
+    }
+
+    fn outside_memory(key: String, name: String, bytes: u64) -> Self {
+        let mut node = Self::new(key, RowKind::OutsideMemory, SYSTEM_SECTION, name);
+        node.icon = RowIcon::Kernel;
+        let mut usage = Usage::default();
+        usage.stats.memory_usage = bytes;
+        node.branch = Some(Box::new(usage));
+        node.memory_only = true;
+        node
+    }
+
+    fn set_usage(&mut self, stats: ProcessUsageStats, gpu: GpuStats) {
+        self.branch = Some(Box::new(Usage { stats, gpu }));
+        self.memory_only = false;
     }
 }
 
@@ -210,10 +250,10 @@ impl Column {
         Column::Drive,
         Column::Network,
         Column::Gpu,
-        Column::GpuEngine,
-        Column::GpuMemory,
         Column::GpuDedicatedMemory,
+        Column::GpuMemory,
         Column::GpuSharedMemory,
+        Column::GpuEngine,
     ];
 
     /// Identifier persisted in the settings (same as the GTK column ids).
@@ -240,7 +280,12 @@ impl Column {
 
     /// Value siblings are sorted by: the whole branch, so expanding a row does not move it.
     fn sort_value(&self, node: &Node) -> Option<f64> {
-        let Usage { stats: s, gpu } = node.branch_usage();
+        self.value(node.branch_usage())
+    }
+
+    /// The number a numeric column shows, `None` for text and what is not known.
+    fn value(&self, usage: &Usage) -> Option<f64> {
+        let Usage { stats: s, gpu } = usage;
         Some(match self {
             Column::Cpu => s.cpu_usage as f64,
             Column::Memory => s.memory_usage as f64,
@@ -372,13 +417,37 @@ pub struct VisibleRow {
 
 /// Order of the sections in the Processes tab ([`Node::section`]).
 const APPS_SECTION: u8 = 0;
-const CGROUPS_SECTION: u8 = 1;
-const PROCESSES_SECTION: u8 = 2;
+const SYSTEM_SECTION: u8 = 1;
+const CGROUPS_SECTION: u8 = 2;
+const PROCESSES_SECTION: u8 = 3;
+
+/// Key of the section "System": what belongs to the machine and to no process.
+pub const SYSTEM_SECTION_KEY: &str = "outside";
+
+const OUTSIDE_MEMORY_KEY: &str = "outside/";
+
+/// Name of a row about memory outside processes that is not a process.
+pub fn outside_memory_name(key: &str, host: &str) -> String {
+    match key.rsplit_once('/').map_or("", |(_, id)| id) {
+        "all" => i18n("Processes"),
+        "gpu" => i18n("RAM used for the GPU, owner unknown"),
+        "slab" => i18n("Kernel objects (slab)"),
+        "page-tables" => i18n("Page tables"),
+        "stacks" => i18n("Kernel stacks"),
+        "percpu" => i18n("Per-CPU data"),
+        "zram" => i18n("Compressed swap (zram)"),
+        "other" => i18n("Other"),
+        _ if host.is_empty() => "/".into(),
+        _ => host.to_owned(),
+    }
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct Tree {
     pub nodes: Vec<Node>,
     pub roots: Vec<usize>,
+    /// RAM without a known owner, while reading the owners as root may still find them
+    pub unowned_memory: Option<u64>,
 }
 
 /// Mirrors the "pretty name" computation of the GTK process rows.
@@ -582,7 +651,7 @@ impl Tree {
         };
         let key = format!("cgroups/h{}", host.id);
         let mut root = Node::new(key, RowKind::Cgroup, CGROUPS_SECTION, name.to_owned());
-        root.icon = RowIcon::Cgroup;
+        root.icon = RowIcon::Computer;
         let root = self.push(root);
         let mut groups: HashMap<String, usize> = HashMap::new();
         let mut unknown = None;
@@ -593,7 +662,10 @@ impl Tree {
                 .get(&pid)
                 .filter(|p| p.starts_with('/'))
             {
+                let mut group_path = String::new();
                 for name in path.split('/').filter(|name| !name.is_empty()) {
+                    let user_manager = group_path.contains("/user@");
+                    group_path = format!("{group_path}/{name}");
                     // The marker keeps group names apart from the `/p<pid>` of process keys.
                     // Escape the settings delimiter and escape marker, not the display name.
                     let key_name = name.replace('%', "%25").replace(';', "%3B");
@@ -607,7 +679,18 @@ impl Tree {
                                 CGROUPS_SECTION,
                                 name.to_owned(),
                             );
-                            node.icon = RowIcon::Cgroup;
+                            if name.ends_with(".service") {
+                                node.icon = RowIcon::Service(ServiceIcon::Running);
+                                node.linked_service =
+                                    linked_service(readings, &group_path, name, user_manager);
+                            } else {
+                                node.icon = RowIcon::Cgroup;
+                                // Groups inside a service belong to it; a slice inside the
+                                // user's manager holds services of its own
+                                if !name.ends_with(".slice") {
+                                    node.linked_service = self.nodes[parent].linked_service.clone();
+                                }
+                            }
                             let index = self.push(node);
                             self.nodes[parent].children.push(index);
                             groups.insert(key, index);
@@ -635,6 +718,7 @@ impl Tree {
             let process = &readings.running_processes[&pid];
             let mut node = Node::process(key, CGROUPS_SECTION, process);
             node.icon = icons.get(&pid).cloned().unwrap_or(RowIcon::Default);
+            node.linked_service = self.nodes[parent].linked_service.clone();
             let index = self.push(node);
             self.nodes[parent].children.push(index);
         }
@@ -654,6 +738,177 @@ impl Tree {
             }));
         }
         Some(root)
+    }
+
+    /// Adds the section "System" after "Apps": the whole machine with the same totals as the
+    /// Performance tab, split into all processes, the memory of the kernel, and "Other": what
+    /// belongs to none of them. Parts are shown as measured.
+    ///
+    /// The RAM used for the GPU is in no process's memory: it is added to the processes that own
+    /// it, in every section. `gpu` has it for those that can be read without a password, `owners`
+    /// for all of them, `None` until reading them as root is authorized.
+    pub fn add_system(
+        &mut self,
+        readings: &Readings,
+        gpu: &GpuSnapshot,
+        owners: Option<&[GpuMemoryOwner]>,
+    ) {
+        let Some(outside) = &readings.outside_memory else {
+            return;
+        };
+        let mem = &readings.mem_info;
+        let process_map = &readings.running_processes;
+        let mut processes = ProcessUsageStats::default();
+        for process in process_map.values() {
+            processes.merge(&process.usage_stats);
+        }
+        let machine = machine_usage(readings);
+        let total = machine.memory_usage.saturating_sub(processes.memory_usage);
+
+        let host = &readings.host;
+        let mut header = Node::new(
+            SYSTEM_SECTION_KEY.into(),
+            RowKind::SectionHeader,
+            SYSTEM_SECTION,
+            i18n("System"),
+        );
+        let key = format!("{OUTSIDE_MEMORY_KEY}h{}", host.id);
+        let row = |key: String, bytes: u64| {
+            let name = outside_memory_name(&key, &host.name);
+            Node::outside_memory(key, name, bytes)
+        };
+        let mut root = row(key.clone(), 0);
+        root.icon = RowIcon::Computer;
+        root.set_usage(machine, gpu.total());
+        let root = self.push(root);
+        header.children.push(root);
+        let header = self.push(header);
+        self.roots.insert(1, header); // After "Apps"
+
+        let pids: HashSet<u32> = process_map.keys().copied().collect();
+        let mut all = row(format!("{key}/all"), 0);
+        all.icon = RowIcon::Default;
+        all.set_usage(processes, gpu.aggregate(pids.iter().copied()));
+        let all = self.push(all);
+        self.nodes[root].children.push(all);
+
+        let mut gpu_ram: HashMap<u32, (u64, bool)> = process_map
+            .keys()
+            .filter_map(|pid| {
+                let bytes = gpu.processes.get(pid)?.shared.filter(|&bytes| bytes > 0)?;
+                Some((*pid, (bytes, false)))
+            })
+            .collect();
+        for owner in owners.unwrap_or_default() {
+            // The PID may be another process by now
+            let is_owner = process_map.get(&owner.pid).is_some_and(|process| {
+                process
+                    .start_time_ticks
+                    .is_none_or(|start| start == owner.start_time_ticks)
+            });
+            if owner.privileged && is_owner {
+                gpu_ram.insert(owner.pid, (owner.bytes, true));
+            }
+        }
+        let owned: u64 = gpu_ram.values().map(|(bytes, _)| bytes).sum();
+        if let Some(branch) = &mut self.nodes[all].branch {
+            branch.stats.memory_usage += owned;
+        }
+
+        let kernel = [
+            ("slab", mem.s_unreclaim),
+            ("page-tables", mem.page_tables + mem.sec_page_tables),
+            ("stacks", mem.kernel_stack),
+            ("percpu", mem.percpu),
+            ("zram", outside.zram.unwrap_or(0)),
+            // Zero when this kernel does not report the total
+            ("gpu", outside.gpu.unwrap_or(0).saturating_sub(owned)),
+        ];
+        let known = owned + kernel.iter().map(|(_, bytes)| bytes).sum::<u64>();
+        let unexplained = total.saturating_sub(known);
+        self.unowned_memory = match outside.gpu {
+            _ if owners.is_some() => None,
+            Some(gpu) => Some(gpu.saturating_sub(owned)),
+            None => (!gpu.devices.is_empty()).then_some(unexplained),
+        };
+        let mut parts: Vec<Node> = kernel
+            .into_iter()
+            .filter(|(_, bytes)| *bytes > 0)
+            .map(|(id, bytes)| row(format!("{key}/{id}"), bytes))
+            .collect();
+        let mut other = row(format!("{key}/other"), 0);
+        other.set_usage(
+            ProcessUsageStats {
+                memory_usage: unexplained,
+                cpu_usage: (machine.cpu_usage - processes.cpu_usage).max(0.),
+                swap_usage: machine.swap_usage.saturating_sub(processes.swap_usage),
+                disk_usage: (machine.disk_usage - processes.disk_usage).max(0.),
+                network_usage: (machine.network_usage - processes.network_usage).max(0.),
+                ..Default::default()
+            },
+            unowned_gpu_memory(gpu, &pids),
+        );
+        parts.push(other);
+        self.push_children(root, parts);
+        self.link_processes_to_services();
+
+        // The machine's own total has it already
+        let sections = self.roots.clone();
+        for section in sections {
+            for row in self.nodes[section].children.clone() {
+                if row != root {
+                    self.add_gpu_ram(row, &gpu_ram);
+                }
+            }
+        }
+    }
+
+    /// Adds the RAM used for the GPU, (bytes, read as root) by PID, to the processes of a branch
+    /// and to the totals above them. Returns what was added.
+    fn add_gpu_ram(&mut self, index: usize, gpu_ram: &HashMap<u32, (u64, bool)>) -> u64 {
+        let mut added = 0;
+        let node = &mut self.nodes[index];
+        if node.kind == RowKind::Process
+            && let Some(&(bytes, privileged)) = gpu_ram.get(&node.pid)
+        {
+            node.own.stats.memory_usage += bytes;
+            node.privileged = privileged;
+            added = bytes;
+        }
+        for child in node.children.clone() {
+            added += self.add_gpu_ram(child, gpu_ram);
+        }
+        if let Some(branch) = &mut self.nodes[index].branch {
+            branch.stats.memory_usage += added;
+        }
+        added
+    }
+
+    /// Carries the service found through the control group to every row of a process.
+    fn link_processes_to_services(&mut self) {
+        let is_process = |node: &Node| node.pid != 0 && node.kind != RowKind::App;
+        let services: HashMap<u32, String> = self
+            .nodes
+            .iter()
+            .filter(|node| is_process(node))
+            .filter_map(|node| Some((node.pid, node.linked_service.clone()?)))
+            .collect();
+        for node in self.nodes.iter_mut().filter(|node| is_process(node)) {
+            let Some(service) = services.get(&node.pid) else {
+                continue;
+            };
+            node.linked_service = Some(service.clone());
+            if node.icon == RowIcon::Default {
+                node.icon = RowIcon::ServiceProcess;
+            }
+        }
+    }
+
+    fn push_children(&mut self, parent: usize, children: Vec<Node>) {
+        for child in children {
+            let child = self.push(child);
+            self.nodes[parent].children.push(child);
+        }
     }
 
     /// Builds the Processes tab tree: the sections "Apps", "Control groups" and "Processes",
@@ -712,6 +967,12 @@ impl Tree {
             .filter(|n| n.kind == RowKind::Process)
             .map(|n| (n.pid, n.icon.clone()))
             .collect();
+        // PID 1 stands for the machine where it is the root of everything
+        for index in tree.nodes[procs_header].children.clone() {
+            if tree.nodes[index].pid == 1 {
+                tree.nodes[index].icon = RowIcon::Computer;
+            }
+        }
         if let Some(root) = tree.add_cgroups(readings, &icons) {
             let mut header = Node::new(
                 "cgroups".into(),
@@ -764,6 +1025,7 @@ impl Tree {
             tree.nodes[apps_header].children.push(index);
         }
 
+        tree.link_processes_to_services();
         tree
     }
 
@@ -811,7 +1073,7 @@ impl Tree {
             services.sort_by(|a, b| a.name.cmp(&b.name));
 
             for service in services {
-                let key = format!("{prefix}/s{}", service.id);
+                let key = service_key(prefix, service.id);
                 let mut node =
                     Node::new(key.clone(), RowKind::Service, section, service.name.clone());
                 let info = ServiceInfo {
@@ -863,7 +1125,7 @@ impl Tree {
     pub fn apply_gpu(&mut self, readings: &Readings, gpu: &GpuSnapshot) {
         self.apply_branch_gpu(gpu);
         for node in &mut self.nodes {
-            if node.kind == RowKind::SectionHeader {
+            if matches!(node.kind, RowKind::SectionHeader | RowKind::OutsideMemory) {
                 continue;
             }
             if node.kind == RowKind::Cgroup {
@@ -905,7 +1167,12 @@ impl Tree {
         // A depth-limited or repaired subtree can have different membership under an
         // app than under the process forest, so a PID alone is not a cache key.
         for index in 0..self.nodes.len() {
-            if self.nodes[index].branch.is_none() || self.nodes[index].kind == RowKind::App {
+            if self.nodes[index].branch.is_none()
+                || matches!(
+                    self.nodes[index].kind,
+                    RowKind::App | RowKind::OutsideMemory
+                )
+            {
                 continue;
             }
             let total = if gpu.devices.is_empty() {
@@ -946,6 +1213,28 @@ impl Tree {
         }
 
         levenshtein(&entry_name, query) <= 0.6
+    }
+
+    /// The largest user of a resource in a branch: the row with the highest usage of its own, not
+    /// counting the rows below it. Returns the way to it, from `index` to the row; `None` when
+    /// the column has no numbers or nothing is used.
+    pub fn way_to_largest_user(&self, index: usize, column: Column) -> Option<Vec<usize>> {
+        let mut largest: Option<(f64, Vec<usize>)> = None;
+        let mut pending = vec![vec![index]];
+        while let Some(way) = pending.pop() {
+            let node = &self.nodes[*way.last()?];
+            // A row without children may keep its usage as that of the branch
+            let value = column.value(node.shown_usage(!node.children.is_empty()));
+            if let Some(value) = value.filter(|value| *value > 0.)
+                && largest.as_ref().is_none_or(|(most, _)| value > *most)
+            {
+                largest = Some((value, way.clone()));
+            }
+            for &child in node.children.iter().rev() {
+                pending.push([&way[..], &[child]].concat());
+            }
+        }
+        largest.map(|(_, way)| way)
     }
 
     /// Sort sibling indices from this tree for a view that traverses collapsed nodes, too.
@@ -1059,6 +1348,85 @@ pub fn toggle_expanded(expanded: &mut HashSet<String>, node: &Node) {
     }
 }
 
+/// Key of the service row of a control group. `user_manager`: the group is below `user@UID.service`.
+fn linked_service(
+    readings: &Readings,
+    group_path: &str,
+    name: &str,
+    user_manager: bool,
+) -> Option<String> {
+    let (prefix, services) = if user_manager {
+        ("user", &readings.user_services)
+    } else {
+        ("system", &readings.system_services)
+    };
+    let service = services.values().find(|service| service.name == name)?;
+    // The list has the user's own services: the same name may run for another user as well
+    let elsewhere = service
+        .pid
+        .and_then(|pid| readings.process_cgroups.get(&pid))
+        .is_some_and(|path| {
+            path.strip_prefix(group_path)
+                .is_none_or(|rest| !rest.is_empty() && !rest.starts_with('/'))
+        });
+    (!elsewhere).then(|| service_key(prefix, service.id))
+}
+
+fn service_key(prefix: &str, id: u64) -> String {
+    format!("{prefix}/s{id}")
+}
+
+/// Connected or traffic-carrying physical interfaces: the others repeat their traffic.
+fn physical_connections(
+    readings: &Readings,
+) -> impl Iterator<Item = &mc_magpie::magpie_types::network::Connection> {
+    use mc_magpie::magpie_types::network::{ConnectionKind as K, ConnectionState};
+    readings.network_connections.values().filter(|c| {
+        matches!(
+            K::try_from(c.kind),
+            Ok(K::Wired | K::Wireless | K::Wwan | K::Bluetooth | K::InfiniBand)
+        ) && (c.state == ConnectionState::Connected as i32
+            || c.tx_rate_bytes_ps != 0.
+            || c.rx_rate_bytes_ps != 0.)
+    })
+}
+
+fn machine_network_bytes_ps(readings: &Readings) -> f32 {
+    physical_connections(readings)
+        .map(|c| c.tx_rate_bytes_ps + c.rx_rate_bytes_ps)
+        .sum()
+}
+
+/// Memory on the GPUs that no readable process accounts for.
+fn unowned_gpu_memory(gpu: &GpuSnapshot, pids: &HashSet<u32>) -> GpuStats {
+    let owned = gpu.aggregate(pids.iter().copied()).dedicated;
+    match gpu.total().dedicated.zip(owned) {
+        Some((used, owned)) => GpuStats {
+            dedicated: Some(used.saturating_sub(owned)),
+            dedicated_state: mc_magpie::magpie_types::gpus::TelemetryState::Available,
+            ..Default::default()
+        },
+        None => GpuStats::default(),
+    }
+}
+
+/// The machine as the Performance tab measures it, not as a sum of processes.
+fn machine_usage(readings: &Readings) -> ProcessUsageStats {
+    let mem = &readings.mem_info;
+    ProcessUsageStats {
+        cpu_usage: readings.cpu.total_usage_percent,
+        memory_usage: crate::memory::MemoryUsage::from_memory(mem).in_use,
+        swap_usage: mem.swap_total.saturating_sub(mem.swap_free),
+        disk_usage: readings
+            .disks_info
+            .iter()
+            .map(|disk| (disk.rx_speed_bytes_ps + disk.tx_speed_bytes_ps) as f32)
+            .sum(),
+        network_usage: machine_network_bytes_ps(readings),
+        ..Default::default()
+    }
+}
+
 /// Totals shown under the column titles, as in the GTK `update_column_titles`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ColumnTotals {
@@ -1074,6 +1442,8 @@ pub struct ColumnTotals {
     pub system_network_capacity_bytes_ps: Option<f32>,
     pub gpu_percent: Option<f32>,
     pub gpu_memory_percent: Option<f32>,
+    /// Used share of the memory on the GPUs, without the RAM they use
+    pub gpu_dedicated_percent: Option<f32>,
 }
 
 impl ColumnTotals {
@@ -1101,19 +1471,8 @@ impl ColumnTotals {
             .map(|p| p.usage_stats.network_usage.round())
             .sum();
 
-        let mut physical = readings.network_connections.values().filter(|c| {
-            use mc_magpie::magpie_types::network::{ConnectionKind as K, ConnectionState};
-            matches!(
-                K::try_from(c.kind),
-                Ok(K::Wired | K::Wireless | K::Wwan | K::Bluetooth | K::InfiniBand)
-            ) && (c.state == ConnectionState::Connected as i32
-                || c.tx_rate_bytes_ps != 0.
-                || c.rx_rate_bytes_ps != 0.)
-        });
-        let system_network_bytes_ps: f32 = physical
-            .clone()
-            .map(|c| c.tx_rate_bytes_ps + c.rx_rate_bytes_ps)
-            .sum();
+        let mut physical = physical_connections(readings);
+        let system_network_bytes_ps = machine_network_bytes_ps(readings);
         let system_network_capacity_bytes_ps = physical
             .try_fold(0., |sum, c| {
                 if !c.tx_rate_bytes_ps.is_finite()
@@ -1151,6 +1510,12 @@ impl ColumnTotals {
             .filter(|(_, total)| *total > 0)
             .map(|(used, total)| used as f64 * 100. / total as f64)
             .map(|value| value as f32);
+        let gpu_dedicated_percent = gpu
+            .total()
+            .dedicated
+            .zip(gpu.dedicated_capacity())
+            .filter(|(_, total)| *total > 0)
+            .map(|(used, total)| (used as f64 * 100. / total as f64) as f32);
 
         Self {
             cpu_percent: readings.cpu.total_usage_percent,
@@ -1162,6 +1527,7 @@ impl ColumnTotals {
             system_network_capacity_bytes_ps,
             gpu_percent,
             gpu_memory_percent,
+            gpu_dedicated_percent,
         }
     }
 }
@@ -1212,6 +1578,139 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn system_has_the_totals_of_the_machine_and_where_they_go() {
+        const G: u64 = 1 << 30;
+        let mut readings = readings();
+        for process in readings.running_processes.values_mut() {
+            process.usage_stats.memory_usage = 0;
+            process.start_time_ticks = Some(7);
+        }
+        let pid = *readings.running_processes.keys().min().unwrap();
+        readings
+            .running_processes
+            .get_mut(&pid)
+            .unwrap()
+            .usage_stats
+            .memory_usage = G;
+        readings.mem_info = Default::default();
+        readings.mem_info.mem_total = 32 * G;
+        readings.mem_info.mem_available = 11 * G;
+        readings.mem_info.page_tables = G;
+        let owner = |start_time_ticks, bytes| mc_magpie::GpuMemoryOwner {
+            pid,
+            start_time_ticks,
+            bytes,
+            privileged: true,
+        };
+        let mut gpu = GpuSnapshot::default();
+        let readable = *readings.running_processes.keys().max().unwrap();
+        gpu.processes.insert(
+            readable,
+            GpuStats {
+                shared: Some(G),
+                ..Default::default()
+            },
+        );
+        // (id, GiB) of the row and of everything below it, and the RAM root may find an owner for
+        let build = |readings: &Readings, owners: Option<&[GpuMemoryOwner]>| {
+            let mut tree = Tree::apps(readings);
+            tree.add_system(readings, &gpu, owners);
+            let rows = tree
+                .nodes
+                .iter()
+                .filter(|node| node.kind == RowKind::OutsideMemory)
+                .map(|node| {
+                    let id = node.key.strip_prefix("outside/hlocal").unwrap();
+                    format!("{id} {}", node.branch_usage().stats.memory_usage / G)
+                })
+                .collect::<Vec<_>>();
+            (rows, tree.unowned_memory.map(|bytes| bytes / G))
+        };
+        assert!(build(&readings, None).0.is_empty(), "nothing is known");
+
+        readings.outside_memory = Some(mc_magpie::OutsideMemory {
+            gpu: Some(10 * G),
+            zram: Some(2 * G),
+        });
+        let rows = |all: &str, unknown: &str| {
+            [" 21", all, "/page-tables 1", "/zram 2", unknown, "/other 7"].map(str::to_owned)
+        };
+        let (shown, unowned) = build(&readings, None);
+        assert_eq!(shown, rows("/all 2", "/gpu 9"));
+        assert_eq!(unowned, Some(9));
+        // The second is of a reused PID
+        let (shown, unowned) = build(&readings, Some(&[owner(7, 6 * G), owner(6, G)]));
+        assert_eq!(shown, rows("/all 8", "/gpu 3"));
+        assert_eq!(unowned, None, "root has no more to tell");
+
+        // Every section has it in the process and in the totals above
+        let mut tree = Tree::apps(&readings);
+        tree.add_system(&readings, &gpu, Some(&[owner(7, 6 * G)]));
+        let mut sections = HashSet::new();
+        for node in tree.nodes.iter().filter(|node| node.pid == pid) {
+            if node.kind == RowKind::Process {
+                sections.insert(node.section);
+                assert_eq!(node.shown_usage(true).stats.memory_usage, 7 * G);
+                assert!(node.privileged);
+            }
+        }
+        assert!(sections.contains(&PROCESSES_SECTION));
+        for node in &tree.nodes {
+            if node.section == PROCESSES_SECTION && !node.children.is_empty() {
+                let below: u64 = node
+                    .children
+                    .iter()
+                    .map(|&child| tree.nodes[child].branch_usage().stats.memory_usage)
+                    .sum();
+                if node.kind == RowKind::Process {
+                    let own = node.own.stats.memory_usage;
+                    assert_eq!(node.branch_usage().stats.memory_usage, own + below);
+                }
+            }
+        }
+
+        // The machine is measured by itself; what no process explains is in "Other"
+        let cpu: f32 = readings
+            .running_processes
+            .values()
+            .map(|process| process.usage_stats.cpu_usage)
+            .sum();
+        readings.cpu.total_usage_percent = cpu + 3.;
+        readings.mem_info.swap_total = 9 * G;
+        readings.mem_info.swap_free = 4 * G;
+        let mut tree = Tree::apps(&readings);
+        tree.add_system(&readings, &gpu, None);
+        tree.apply_gpu(&readings, &gpu);
+        let usage = |key: &str| {
+            let index = tree.find_by_key(&format!("outside/hlocal{key}")).unwrap();
+            tree.nodes[index].branch_usage().stats
+        };
+        assert_eq!(usage("").cpu_usage, cpu + 3.);
+        assert_eq!(usage("").swap_usage, 5 * G);
+        assert_eq!(usage("/all").cpu_usage, cpu);
+        assert!((usage("/other").cpu_usage - 3.).abs() < 0.01);
+        assert_eq!(
+            usage("").swap_usage,
+            usage("/all").swap_usage + usage("/other").swap_usage
+        );
+        let root = tree.find_by_key("outside/hlocal").unwrap();
+        let memory: u64 = tree.nodes[root]
+            .children
+            .iter()
+            .map(|&child| tree.nodes[child].branch_usage().stats.memory_usage)
+            .sum();
+        assert_eq!(memory, usage("").memory_usage, "the parts add up");
+
+        // A kernel that does not report the total of the GPU
+        readings.outside_memory = Some(Default::default());
+        let (shown, unowned) = build(&readings, None);
+        assert_eq!(shown, [" 21", "/all 2", "/page-tables 1", "/other 18"]);
+        assert_eq!(unowned, None, "there is no GPU to own it");
+        let (shown, _) = build(&readings, Some(&[owner(7, 8 * G)]));
+        assert_eq!(shown, [" 21", "/all 10", "/page-tables 1", "/other 10"]);
     }
 
     fn process(pid: u32, parent: u32, name: &str, children: &[u32], cpu: f32) -> Process {
@@ -1466,6 +1965,151 @@ mod tests {
         tree.apply_gpu(&r, &GpuSnapshot::default());
         let root = &tree.nodes[tree.find_by_key("cgroups/hlocal").unwrap()];
         assert_eq!(root.shown_usage(true).gpu.usage.percent, None);
+    }
+
+    #[test]
+    fn gpu_memory_of_the_system_adds_up_and_roots_are_computers() {
+        let mut readings = mc_magpie::synthetic_readings(0, 100);
+        readings.outside_memory = Some(Default::default());
+        let mut gpu =
+            GpuSnapshot::from_readings(&readings, &mut crate::gpu::GpuIndices::default(), 1000);
+        // The synthetic processes own more than the synthetic devices report
+        for device in gpu.devices.values_mut() {
+            *device.memory.dedicated_used_bytes.as_mut().unwrap() += 4 << 30;
+        }
+        let mut tree = Tree::apps(&readings);
+        tree.add_system(&readings, &gpu, None);
+        let dedicated = |id: &str| {
+            let index = tree.find_by_key(&format!("outside/hlocal{id}")).unwrap();
+            tree.nodes[index].shown_usage(false).gpu.dedicated
+        };
+        assert!(dedicated("/other").unwrap() > 0);
+        let total = dedicated("").expect("synthetic GPUs report their memory");
+        assert_eq!(Some(total), gpu.total().dedicated);
+        let computers: Vec<&str> = tree
+            .nodes
+            .iter()
+            .filter(|node| node.icon == RowIcon::Computer)
+            .map(|node| node.key.as_str())
+            .collect();
+        for root in ["outside/hlocal", "cgroups/hlocal", "processes/hlocal/p1"] {
+            assert!(computers.contains(&root), "{root}");
+        }
+        assert_eq!(computers.len(), 3);
+        assert_eq!(
+            dedicated("/all")
+                .zip(dedicated("/other"))
+                .map(|(a, b)| a + b),
+            Some(total)
+        );
+    }
+
+    #[test]
+    fn the_largest_user_is_found_by_its_own_usage() {
+        let mut readings = readings();
+        for process in readings.running_processes.values_mut() {
+            process.usage_stats = Default::default();
+            process.usage_stats.memory_usage = 10;
+        }
+        let mut pids: Vec<u32> = readings.running_processes.keys().copied().collect();
+        pids.sort_unstable();
+        let (heavy, busy) = (pids[pids.len() - 1], pids[1]);
+        let processes = &mut readings.running_processes;
+        processes.get_mut(&heavy).unwrap().usage_stats.memory_usage = 25;
+        processes.get_mut(&busy).unwrap().usage_stats.cpu_usage = 3.;
+        let tree = Tree::apps(&readings);
+        for root in ["processes", "cgroups"] {
+            let Some(section) = tree.find_by_key(root) else {
+                continue;
+            };
+            let find = |column| {
+                let way = tree.way_to_largest_user(section, column)?;
+                assert_eq!(way[0], section);
+                for pair in way.windows(2) {
+                    assert!(tree.nodes[pair[0]].children.contains(&pair[1]));
+                }
+                Some(tree.nodes[*way.last().unwrap()].pid)
+            };
+            assert_eq!(find(Column::Memory), Some(heavy));
+            assert_eq!(find(Column::Cpu), Some(busy));
+            assert_eq!(find(Column::Swap), None, "nobody uses it");
+            assert_eq!(find(Column::Name), None);
+        }
+    }
+
+    #[test]
+    fn groups_and_processes_are_linked_to_their_service() {
+        let mut readings = readings();
+        let mut pids: Vec<u32> = readings.running_processes.keys().copied().collect();
+        pids.sort_unstable();
+        let manager = "/user.slice/user-1000.slice/user@1000.service";
+        let paths = [
+            "/system.slice/sshd.service".to_owned(),
+            format!("{manager}/session.slice/shell.service/inner"),
+            format!("{manager}/app.slice/app.scope"),
+        ];
+        for (pid, path) in pids.iter().zip(&paths) {
+            readings.process_cgroups.insert(*pid, path.clone());
+        }
+        let service = |id: u64, name: &str, pid: Option<u32>| Service {
+            id,
+            name: name.into(),
+            pid,
+            ..Default::default()
+        };
+        readings.system_services = [
+            (1, service(1, "sshd.service", Some(pids[0]))),
+            (2, service(2, "shell.service", None)),
+            (3, service(3, "user@1000.service", None)),
+        ]
+        .into();
+        readings.user_services = [(1, service(1, "shell.service", Some(pids[1])))].into();
+        let link = |readings: &Readings, key: &str| {
+            let tree = Tree::apps(readings);
+            let index = tree.find_by_key(&format!("cgroups/hlocal{key}")).unwrap();
+            tree.nodes[index].linked_service.clone()
+        };
+        let sshd = "/csystem.slice/csshd.service";
+        let user = "/cuser.slice/cuser-1000.slice/cuser@1000.service";
+        let shell = format!("{user}/csession.slice/cshell.service");
+        for (key, service) in [
+            ("/csystem.slice".to_owned(), None),
+            (sshd.to_owned(), Some("system/s1")),
+            (format!("{sshd}/p{}", pids[0]), Some("system/s1")),
+            (user.to_owned(), Some("system/s3")),
+            (format!("{user}/csession.slice"), None),
+            (shell.clone(), Some("user/s1")),
+            (format!("{shell}/cinner/p{}", pids[1]), Some("user/s1")),
+            (format!("{user}/capp.slice/capp.scope"), None),
+        ] {
+            assert_eq!(link(&readings, &key).as_deref(), service, "{key}");
+        }
+        // Every row of a process knows its service, in the other sections too
+        let tree = Tree::apps(&readings);
+        for (pid, service) in [(pids[0], Some("system/s1")), (pids[2], None)] {
+            let rows = tree
+                .nodes
+                .iter()
+                .filter(|n| n.pid == pid && n.kind == RowKind::Process);
+            let mut sections = HashSet::new();
+            for node in rows {
+                sections.insert(node.section);
+                assert_eq!(node.linked_service.as_deref(), service);
+                // The root of all processes has the icon of the machine
+                if node.icon != RowIcon::Computer {
+                    assert_eq!(node.icon == RowIcon::ServiceProcess, service.is_some());
+                }
+            }
+            assert!(sections.is_superset(&[CGROUPS_SECTION, PROCESSES_SECTION].into()));
+        }
+        // The same service of another user is not the one in the list
+        readings
+            .process_cgroups
+            .insert(pids[2], format!("{manager}/session.slice/shell.service"));
+        readings
+            .process_cgroups
+            .insert(pids[1], "/user.slice/other".into());
+        assert_eq!(link(&readings, &shell), None);
     }
 
     #[test]

@@ -2535,6 +2535,63 @@ msgstr "Контрольные группы"
 msgid "Control group"
 msgstr "Контрольная группа"
 
+#: crates/mc-core/src/table.rs
+msgid "RAM used for the GPU, owner unknown"
+msgstr "ОЗУ под нужды ГП, владелец неизвестен"
+
+#: crates/mc-core/src/table.rs
+msgid "Kernel objects (slab)"
+msgstr "Объекты ядра (slab)"
+
+#: crates/mc-core/src/table.rs
+msgid "Page tables"
+msgstr "Таблицы страниц"
+
+#: crates/mc-core/src/table.rs
+msgid "Kernel stacks"
+msgstr "Стеки ядра"
+
+#: crates/mc-core/src/table.rs
+msgid "Per-CPU data"
+msgstr "Данные процессоров (per-CPU)"
+
+#: crates/mc-core/src/table.rs
+msgid "Compressed swap (zram)"
+msgstr "Сжатая подкачка (zram)"
+
+#: crates/mc-core/src/table.rs
+msgid "Other"
+msgstr "Прочее"
+
+#: crates/mc-ui/src/app.rs
+msgid "Memory without a known owner"
+msgstr "Память без известного владельца"
+
+#: crates/mc-ui/src/app.rs
+#, rust-format
+msgid "{} of memory has no known owner. Find it as root"
+msgstr "{} памяти без известного владельца. Найти с правами root"
+
+#: crates/mc-ui/src/dialogs.rs crates/mc-ui/src/win10/processes.rs
+msgid "CPU Memory"
+msgstr "Память ЦП"
+
+#: crates/mc-ui/src/win10/processes.rs
+msgid "Total GPU memory"
+msgstr "Вся память ГП"
+
+#: crates/mc-ui/src/win10/processes.rs
+msgid "Includes memory that was read as root."
+msgstr "Включает память, прочитанную с правами root."
+
+#: crates/mc-ui/src/win10/processes.rs
+msgid "Go to service"
+msgstr "Перейти к службе"
+
+#: crates/mc-ui/src/win10/services.rs
+msgid "Go to processes"
+msgstr "Перейти к процессам"
+
 #: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
 msgid "Return from swap to memory"
 msgstr "Вернуть из подкачки в память"

@@ -64,6 +64,42 @@ impl SwapInStatus {
     }
 }
 
+/// RAM used by the GPU buffers of one process
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GpuMemoryOwner {
+    pub pid: Pid,
+    pub start_time_ticks: u64,
+    pub bytes: u64,
+    /// Only root could read it
+    pub privileged: bool,
+}
+
+/// Answer to [`crate::Request::ReadGpuMemoryOwners`]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GpuMemoryOwners {
+    Read(Vec<GpuMemoryOwner>),
+    NotAuthorized,
+    /// Recorded or synthetic data, or the Flatpak build
+    Unavailable,
+    Failed(String),
+}
+
+fn parse_owners(line: &str) -> Option<Vec<GpuMemoryOwner>> {
+    line.strip_prefix("owners")?
+        .split_whitespace()
+        .map(|owner| {
+            let mut fields = owner.split(':');
+            let pid = fields.next()?.parse().ok()?;
+            Some(GpuMemoryOwner {
+                pid,
+                start_time_ticks: fields.next()?.parse().ok()?,
+                bytes: fields.next()?.parse().ok()?,
+                privileged: std::fs::read_dir(format!("/proc/{pid}/fdinfo")).is_err(),
+            })
+        })
+        .collect()
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum Reply {
     Ready,
@@ -113,6 +149,7 @@ fn privileged_helper() -> Command {
 
 enum Message {
     Load(Vec<SwapInTarget>),
+    Owners,
     Cancel,
     Close,
     /// A line of the helper with this number, or its end
@@ -124,6 +161,7 @@ pub(crate) struct Handle {
     helper: Option<fn() -> Command>,
     worker: OnceLock<SyncSender<Message>>,
     status: Arc<LatestSlot<SwapInStatus>>,
+    owners: Arc<LatestSlot<GpuMemoryOwners>>,
     waker: Waker,
 }
 
@@ -133,6 +171,7 @@ impl Handle {
             helper: available.then_some(privileged_helper as fn() -> Command),
             worker: OnceLock::new(),
             status: Default::default(),
+            owners: Default::default(),
             waker,
         }
     }
@@ -144,6 +183,24 @@ impl Handle {
             (self.waker)();
             return true;
         };
+        self.submit(helper, Message::Load(targets))
+    }
+
+    /// Asks for the owners of the RAM used by GPU buffers.
+    pub fn read_owners(&self) -> bool {
+        let Some(helper) = self.helper else {
+            self.owners.publish(GpuMemoryOwners::Unavailable);
+            (self.waker)();
+            return true;
+        };
+        self.submit(helper, Message::Owners)
+    }
+
+    pub fn take_owners(&self) -> Option<GpuMemoryOwners> {
+        self.owners.take()
+    }
+
+    fn submit(&self, helper: fn() -> Command, message: Message) -> bool {
         self.worker
             .get_or_init(|| {
                 let (sender, messages) = sync_channel(CAPACITY);
@@ -152,6 +209,8 @@ impl Handle {
                     messages,
                     sender: sender.clone(),
                     status: self.status.clone(),
+                    owners: self.owners.clone(),
+                    owners_wanted: false,
                     waker: self.waker.clone(),
                     session: None,
                     retired: vec![],
@@ -165,7 +224,7 @@ impl Handle {
                     .expect("Failed to spawn the swap-in thread");
                 sender
             })
-            .try_send(Message::Load(targets))
+            .try_send(message)
             .is_ok()
     }
 
@@ -202,6 +261,9 @@ struct Worker {
     messages: Receiver<Message>,
     sender: SyncSender<Message>,
     status: Arc<LatestSlot<SwapInStatus>>,
+    owners: Arc<LatestSlot<GpuMemoryOwners>>,
+    /// Asked for and not answered yet
+    owners_wanted: bool,
     waker: Waker,
     session: Option<Session>,
     /// Helpers told to end, waited for once their output closes
@@ -218,6 +280,7 @@ impl Worker {
             match message {
                 Message::Load(_) if self.active => {}
                 Message::Load(targets) => self.load_or_fail(targets),
+                Message::Owners => self.read_owners(),
                 Message::Cancel => self.cancel(),
                 Message::Close => return self.retire(),
                 Message::Helper(number, line) => self.helper_output(number, line),
@@ -229,6 +292,28 @@ impl Worker {
         self.active = status.is_active();
         self.status.publish(status);
         (self.waker)();
+    }
+
+    fn publish_owners(&mut self, owners: GpuMemoryOwners) {
+        self.owners_wanted = false;
+        self.owners.publish(owners);
+        (self.waker)();
+    }
+
+    fn read_owners(&mut self) {
+        if self.owners_wanted {
+            return;
+        }
+        self.owners_wanted = true;
+        let result = match &mut self.session {
+            Some(session) if session.ready => session.stdin.write_all(b"owners\n"),
+            // Sent when the prompt that is already open is answered
+            Some(_) => Ok(()),
+            None => self.start_helper(),
+        };
+        if let Err(error) = result {
+            self.publish_owners(GpuMemoryOwners::Failed(error.to_string()));
+        }
     }
 
     fn load_or_fail(&mut self, targets: Vec<SwapInTarget>) {
@@ -244,8 +329,10 @@ impl Worker {
                 session.stdin.write_all(load_line(&targets).as_bytes())?;
                 self.publish(SwapInStatus::Running { done: 0, total: 0 });
             }
-            _ => {
-                self.start_helper()?;
+            session => {
+                if session.is_none() {
+                    self.start_helper()?;
+                }
                 self.waiting = Some(targets);
                 self.publish(SwapInStatus::Authorizing);
             }
@@ -301,6 +388,9 @@ impl Worker {
     /// Ends the helper, or the password prompt that would start it.
     fn retire(&mut self) {
         self.waiting = None;
+        if self.owners_wanted {
+            self.publish_owners(GpuMemoryOwners::NotAuthorized);
+        }
         if let Some(session) = self.session.take() {
             let mut child = session.child;
             drop(session.stdin);
@@ -322,9 +412,16 @@ impl Worker {
         let Some(line) = line else {
             return self.helper_ended();
         };
+        if let Some(owners) = parse_owners(&line) {
+            return self.publish_owners(GpuMemoryOwners::Read(owners));
+        }
         match parse_reply(&line) {
             Some(Reply::Ready) => {
                 session.ready = true;
+                if self.owners_wanted {
+                    // A write error also ends the helper's output, reported there
+                    let _ = session.stdin.write_all(b"owners\n");
+                }
                 if let Some(targets) = self.waiting.take() {
                     self.load_or_fail(targets);
                 }
@@ -340,10 +437,17 @@ impl Worker {
         };
         self.waiting = None;
         let status = session.child.wait();
+        // 126: the prompt was dismissed, 127: refused (pkexec(1))
+        let refused =
+            !session.ready && matches!(status.as_ref().map(|s| s.code()), Ok(Some(126 | 127)));
+        if self.owners_wanted {
+            self.publish_owners(match &status {
+                _ if refused => GpuMemoryOwners::NotAuthorized,
+                Ok(status) => GpuMemoryOwners::Failed(status.to_string()),
+                Err(error) => GpuMemoryOwners::Failed(error.to_string()),
+            });
+        }
         if self.active {
-            // 126: the prompt was dismissed, 127: refused (pkexec(1))
-            let refused =
-                !session.ready && matches!(status.as_ref().map(|s| s.code()), Ok(Some(126 | 127)));
             self.publish(if refused {
                 SwapInStatus::NotAuthorized
             } else {
@@ -432,6 +536,40 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn owners_and_a_return_share_one_helper() {
+        let handle = handle(unprivileged_helper);
+        assert!(handle.read_owners());
+        assert!(handle.load(vec![]));
+        assert!(matches!(result(&handle), SwapInStatus::Finished { .. }));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let owners = loop {
+            if let Some(owners) = handle.take_owners() {
+                break owners;
+            }
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert!(matches!(owners, GpuMemoryOwners::Read(_)), "{owners:?}");
+    }
+
+    #[test]
+    fn owner_lines_are_parsed() {
+        let me = std::process::id();
+        assert_eq!(
+            parse_owners(&format!("owners {me}:5:4096")),
+            Some(vec![GpuMemoryOwner {
+                pid: me,
+                start_time_ticks: 5,
+                bytes: 4096,
+                privileged: false,
+            }])
+        );
+        assert_eq!(parse_owners("owners"), Some(vec![]));
+        assert_eq!(parse_owners("owners 1:2"), None);
+        assert_eq!(parse_owners("ready"), None);
     }
 
     #[test]

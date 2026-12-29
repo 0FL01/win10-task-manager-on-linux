@@ -389,6 +389,35 @@ impl GpuSnapshot {
         snapshot
     }
 
+    /// The devices as a whole; memory unknown for one of them is unknown for all.
+    pub fn total(&self) -> GpuStats {
+        if self.devices.is_empty() {
+            return self.aggregate([]);
+        }
+        let sum = |used: fn(&GpuDevice) -> Option<u64>| {
+            self.devices
+                .values()
+                .try_fold(0u64, |sum, device| sum.checked_add(used(device)?))
+        };
+        let state = |value: Option<u64>| match value {
+            Some(_) => TelemetryState::Available,
+            None => TelemetryState::Unknown,
+        };
+        let dedicated = sum(|device| device.memory.dedicated_used_bytes);
+        let shared = sum(|device| device.memory.shared_used_bytes);
+        let memory = dedicated.zip(shared).and_then(|(d, s)| d.checked_add(s));
+        GpuStats {
+            usage: self.usage.clone(),
+            dedicated,
+            shared,
+            memory,
+            dedicated_state: state(dedicated),
+            shared_state: state(shared),
+            memory_state: state(memory),
+            memory_is_resident: true,
+        }
+    }
+
     pub fn aggregate(&self, pids: impl IntoIterator<Item = u32>) -> GpuStats {
         let pids: HashSet<_> = pids.into_iter().collect();
         let clients = self.clients_for_pids(&pids);

@@ -145,7 +145,31 @@ fn parse(text: &str) -> Parsed {
             result.allocated.entry(region).or_insert(bytes);
         }
     }
+    if result.driver == "amdgpu" {
+        cap_resident(&mut result);
+    }
     result
+}
+
+/// amdgpu keeps counting a discardable buffer as resident after dropping its memory, so
+/// `drm-resident-` grows without bound under memory pressure while `drm-total-` stays right.
+/// The totals go by the preferred region: a buffer that prefers VRAM may be in system memory,
+/// but not the other way round.
+fn cap_resident(parsed: &mut Parsed) {
+    if parsed.allocated.is_empty() {
+        return; // Kernels before drm-total-
+    }
+    let everything = parsed
+        .allocated
+        .values()
+        .fold(0u64, |sum, bytes| sum.saturating_add(*bytes));
+    for (region, bytes) in &mut parsed.resident {
+        let limit = match parsed.allocated.get(region) {
+            Some(total) if region == "vram" => *total,
+            _ => everything,
+        };
+        *bytes = (*bytes).min(limit);
+    }
 }
 
 /// amdgpu engines present in the hardware, from the IP discovery table in sysfs, and whether video
@@ -1178,6 +1202,23 @@ mod tests {
             std::io::ErrorKind::PermissionDenied
         )));
     }
+    #[test]
+    fn amdgpu_resident_memory_is_capped_by_the_allocated() {
+        let resident = |text: &str| parse(&format!("drm-driver: amdgpu\n{text}")).resident;
+        let phantom = resident(
+            "drm-total-vram: 488 KiB\ndrm-resident-vram: 1769 KiB\n\
+             drm-total-gtt: 38 KiB\ndrm-resident-gtt: 38 KiB\n",
+        );
+        assert_eq!((phantom["vram"], phantom["gtt"]), (488 << 10, 38 << 10));
+        // Buffers evicted to system memory still have their total in VRAM
+        let evicted = resident(
+            "drm-total-vram: 100 KiB\ndrm-resident-vram: 10 KiB\n\
+             drm-total-gtt: 5 KiB\ndrm-resident-gtt: 95 KiB\n",
+        );
+        assert_eq!((evicted["vram"], evicted["gtt"]), (10 << 10, 95 << 10));
+        assert_eq!(resident("drm-resident-vram: 7 KiB\n")["vram"], 7 << 10);
+    }
+
     #[test]
     fn allocated_memory_is_never_promoted_to_resident() {
         let parsed = parse("drm-driver: i915\ndrm-total-system: 2 MiB\ndrm-shared-system: 1 MiB\n");

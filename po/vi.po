@@ -2515,6 +2515,63 @@ msgstr "Nhóm kiểm soát"
 msgid "Control group"
 msgstr "Nhóm kiểm soát"
 
+#: crates/mc-core/src/table.rs
+msgid "RAM used for the GPU, owner unknown"
+msgstr ""
+
+#: crates/mc-core/src/table.rs
+msgid "Kernel objects (slab)"
+msgstr ""
+
+#: crates/mc-core/src/table.rs
+msgid "Page tables"
+msgstr ""
+
+#: crates/mc-core/src/table.rs
+msgid "Kernel stacks"
+msgstr ""
+
+#: crates/mc-core/src/table.rs
+msgid "Per-CPU data"
+msgstr ""
+
+#: crates/mc-core/src/table.rs
+msgid "Compressed swap (zram)"
+msgstr ""
+
+#: crates/mc-core/src/table.rs
+msgid "Other"
+msgstr ""
+
+#: crates/mc-ui/src/app.rs
+msgid "Memory without a known owner"
+msgstr ""
+
+#: crates/mc-ui/src/app.rs
+#, rust-format
+msgid "{} of memory has no known owner. Find it as root"
+msgstr ""
+
+#: crates/mc-ui/src/dialogs.rs crates/mc-ui/src/win10/processes.rs
+msgid "CPU Memory"
+msgstr ""
+
+#: crates/mc-ui/src/win10/processes.rs
+msgid "Total GPU memory"
+msgstr ""
+
+#: crates/mc-ui/src/win10/processes.rs
+msgid "Includes memory that was read as root."
+msgstr ""
+
+#: crates/mc-ui/src/win10/processes.rs
+msgid "Go to service"
+msgstr ""
+
+#: crates/mc-ui/src/win10/services.rs
+msgid "Go to processes"
+msgstr ""
+
 #: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
 msgid "Return from swap to memory"
 msgstr ""

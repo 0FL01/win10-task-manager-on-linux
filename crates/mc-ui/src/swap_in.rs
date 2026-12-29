@@ -72,6 +72,13 @@ impl SwapInDialog {
         fits.then_some(Request::SwapIn(request.targets))
     }
 
+    /// Problem of the helper outside a return from swap.
+    pub fn show_error(&mut self, title: String, message: String) {
+        if !self.is_active() {
+            self.open = Some((title, State::Helper(SwapInStatus::Failed(message))));
+        }
+    }
+
     pub fn fail(&mut self, message: String) {
         if let Some((_, state)) = &mut self.open {
             *state = State::Helper(SwapInStatus::Failed(message));

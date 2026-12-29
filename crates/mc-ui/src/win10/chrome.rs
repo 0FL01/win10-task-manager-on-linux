@@ -563,6 +563,76 @@ pub fn details_toggle(
     response
 }
 
+/// Own: a warning after the details toggle (whose text is `toggle`) that is a link to its remedy.
+pub fn footer_alert(ui: &mut Ui, window: Rect, line_y: f32, toggle: &str, label: &str) -> Response {
+    let painter = ui.painter().clone();
+    let toggle_width = paint::text_width(&painter, toggle, Font::Body).round();
+    let x = window.left() + m::FOOTER_TEXT_X + toggle_width + m::FOOTER_ALERT_GAP;
+    let y = line_y + m::FOOTER_ICON_DY;
+    let text_x = x + m::FOOTER_ICON_SIZE + 7.;
+    let right = window.right() - m::FOOTER_BUTTON_RIGHT - m::FOOTER_BUTTON_W - 12.;
+    let label = paint::elide(&painter, label, Font::Body, right - text_x);
+    let width = paint::text_width(&painter, &label, Font::Body).round();
+    let rect = Rect::from_min_max(
+        pos2(x, y),
+        pos2(text_x + width + 1., y + m::FOOTER_ICON_SIZE),
+    );
+    let response = ui
+        .interact(rect, ui.id().with("footer-alert"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let ink = if response.hovered() {
+        pal::BUTTON_HOVER_BORDER
+    } else {
+        pal::LINK
+    };
+    warning_glyph(
+        &painter,
+        Rect::from_min_size(pos2(x + 1., y + 1.), egui::Vec2::splat(16.)),
+    );
+    paint::text(
+        &painter,
+        text_x,
+        line_y + m::FOOTER_CAP_DY,
+        &label,
+        Font::Body,
+        ink,
+        Align::Min,
+    );
+    if response.hovered() {
+        let y = line_y + m::FOOTER_CAP_DY + m::LINK_UNDERLINE_DY;
+        paint::hline(&painter, text_x, text_x + width - 1., y, ink);
+    }
+    response
+}
+
+/// Own warning glyph: a triangle with an exclamation mark.
+fn warning_glyph(painter: &egui::Painter, rect: Rect) {
+    let ppp = painter.pixels_per_point();
+    // An odd number of physical pixels has a middle column for the mark
+    let line = (rect.width() / 16. * ppp).round().max(1.);
+    let left = (rect.left() * ppp).round();
+    let top = (rect.top() * ppp).round();
+    let size = |steps: f32| (steps * rect.width() / 16. * ppp).round();
+    let half = size(7.5);
+    let mark = line.max(size(1.6));
+    let middle = left + half + (mark % 2.) / 2.;
+    let point = |x: f32, y: f32| pos2(x / ppp, y / ppp);
+    painter.add(egui::Shape::convex_polygon(
+        vec![
+            point(middle, top + size(1.)),
+            point(middle + half, top + size(15.)),
+            point(middle - half, top + size(15.)),
+        ],
+        pal::resolve(painter.ctx(), pal::CGROUP_FILL),
+        egui::Stroke::new(line / ppp, pal::resolve(painter.ctx(), pal::CGROUP_BORDER)),
+    ));
+    let ink = pal::resolve(painter.ctx(), pal::WARNING_MARK);
+    let (x0, x1) = (middle - mark / 2., middle + mark / 2.);
+    for (y0, y1) in [(5.5, 10.5), (11.7, 13.3)] {
+        paint::mesh_rect(painter, x0, top + size(y0), x1, top + size(y1), ink);
+    }
+}
+
 /// Win32 push button at the right of the footer ("End task").
 pub fn footer_button(
     ui: &mut Ui,

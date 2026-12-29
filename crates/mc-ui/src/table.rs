@@ -30,10 +30,10 @@ use mc_core::config::{Config, SortOrder};
 use mc_core::format::{DataType, to_human_readable_nice};
 use mc_core::memory::MemoryUsage;
 use mc_core::table::{
-    Column, ColumnTotals, Node, RowIcon, RowKind, Tree, Usage, ViewOptions, VisibleRow,
-    toggle_expanded,
+    Column, ColumnTotals, Node, RowIcon, RowKind, SYSTEM_SECTION_KEY, Tree, Usage, ViewOptions,
+    VisibleRow, outside_memory_name, toggle_expanded,
 };
-use mc_magpie::{Readings, Request, SwapInTarget};
+use mc_magpie::{GpuMemoryOwner, GpuMemoryOwners, Readings, Request, SwapInTarget};
 
 use crate::cx::{Command, Cx};
 use crate::swap_in::SwapInRequest;
@@ -58,6 +58,11 @@ pub struct TableView {
     pub(crate) hide_swap: bool,
     pub(crate) totals: ColumnTotals,
     pub(crate) scroll_to: Option<usize>,
+    /// Owners of the RAM used by GPU buffers, once reading them as root was authorized
+    gpu_memory_owners: Option<Vec<GpuMemoryOwner>>,
+    host: mc_magpie::host::Host,
+    /// The user was asked for the root password
+    unlocking: bool,
     /// Capacities used for heat levels (bytes)
     pub(crate) mem_total: u64,
     pub(crate) mem_available: u64,
@@ -74,6 +79,10 @@ pub struct TableView {
 
 fn sort_from_config(config: &Config, kind: TableKind) -> (Option<Column>, SortOrder) {
     let (name, order) = match kind {
+        // Until the user picks a sort: the largest users of memory first
+        TableKind::Apps if config.apps_page_sorting_column_name.is_empty() => {
+            return (Some(Column::Memory), SortOrder::Descending);
+        }
         TableKind::Apps => (
             &config.apps_page_sorting_column_name,
             config.apps_page_sorting_order,
@@ -123,6 +132,9 @@ impl TableView {
             hide_swap: false,
             totals: ColumnTotals::default(),
             scroll_to: None,
+            gpu_memory_owners: None,
+            host: Default::default(),
+            unlocking: false,
             mem_total: 0,
             mem_available: 0,
             swap_total: 0,
@@ -142,8 +154,13 @@ impl TableView {
             .selected_node()
             .filter(|node| node.kind == RowKind::Process)
             .map(|node| (node.pid, node.process_start_time_ticks));
+        self.host = readings.host.clone();
         self.tree = match self.kind {
-            TableKind::Apps => Tree::apps(readings),
+            TableKind::Apps => {
+                let mut tree = Tree::apps(readings);
+                tree.add_system(readings, gpu, self.gpu_memory_owners.as_deref());
+                tree
+            }
             TableKind::Services => Tree::services(readings),
         };
         // A reused PID is not the process the user selected on the previous snapshot.
@@ -197,6 +214,7 @@ impl TableView {
                     "apps" => i18n("Apps"),
                     "cgroups" => i18n("Control groups"),
                     "processes" => i18n("Processes"),
+                    SYSTEM_SECTION_KEY => i18n("System"),
                     "user" => i18n("User Services"),
                     "system" => i18n("System Services"),
                     _ => continue,
@@ -210,6 +228,8 @@ impl TableView {
             {
                 // Synthetic bucket: a real cgroup's literal name is never localized.
                 node.name = i18n("Unknown");
+            } else if node.kind == RowKind::OutsideMemory && node.pid == 0 {
+                node.name = outside_memory_name(&node.key, &self.host.name);
             }
         }
         for cells in self.gpu_cells.iter_mut().flatten() {
@@ -224,6 +244,83 @@ impl TableView {
 
     pub fn node(&self, key: &str) -> Option<&Node> {
         self.tree.find_by_key(key).map(|i| &self.tree.nodes[i])
+    }
+
+    fn service_group_rows(&self) -> impl Iterator<Item = (&Node, &String)> {
+        self.tree
+            .nodes
+            .iter()
+            .filter(|node| matches!(node.icon, RowIcon::Service(_)))
+            .filter_map(|node| Some((node, node.linked_service.as_ref()?)))
+    }
+
+    /// Services that have a control group here.
+    pub(crate) fn service_groups(&self) -> HashSet<String> {
+        self.service_group_rows()
+            .map(|(_, service)| service.clone())
+            .collect()
+    }
+
+    /// Expands the control group of a service with everything above it, selects it and brings it
+    /// into view.
+    pub(crate) fn open_service_group(&mut self, service: &str) {
+        let Some(key) = self
+            .service_group_rows()
+            .find(|(_, linked)| *linked == service)
+            .map(|(node, _)| node.key.clone())
+        else {
+            return;
+        };
+        // The keys of the groups above are prefixes of the key
+        self.expanded.remove("!cgroups");
+        let above: Vec<String> = self
+            .tree
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.kind == RowKind::Cgroup
+                    && key
+                        .strip_prefix(&node.key)
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+            })
+            .map(|node| node.key.clone())
+            .collect();
+        self.reveal(above, key);
+    }
+
+    /// Expands the branch of a row down to the process that uses the most of a resource itself,
+    /// selects it and brings it into view. Returns `false` if there is none.
+    pub(crate) fn open_largest_user(&mut self, key: &str, column: Column) -> bool {
+        let way = self
+            .tree
+            .find_by_key(key)
+            .and_then(|index| self.tree.way_to_largest_user(index, column));
+        let Some(way) = way else {
+            return false;
+        };
+        // The user too, if it has children: then its row shows its own usage, not the branch
+        let keys: Vec<String> = way
+            .iter()
+            .map(|&index| &self.tree.nodes[index])
+            .filter(|node| !node.children.is_empty())
+            .map(|node| node.key.clone())
+            .collect();
+        let target = self.tree.nodes[way[way.len() - 1]].key.clone();
+        self.reveal(keys, target);
+        true
+    }
+
+    /// Expands rows, then selects one and brings it into view.
+    fn reveal(&mut self, expand: Vec<String>, key: String) {
+        self.expanded.extend(expand);
+        self.expanded_version += 1;
+        self.rows_dirty = true;
+        self.refresh_rows();
+        self.scroll_to = self
+            .rows
+            .iter()
+            .position(|row| self.tree.nodes[row.node].key == key);
+        self.selected = Some(key);
     }
 
     pub fn selected_node(&self) -> Option<&Node> {
@@ -423,6 +520,42 @@ impl TableView {
         self.scroll_to = Some(next);
     }
 
+    /// RAM without a known owner that is worth asking for the root password: more than 1 % of it all.
+    pub(crate) fn unowned_memory(&self) -> Option<u64> {
+        self.tree
+            .unowned_memory
+            .filter(|&bytes| bytes > self.mem_total / 100)
+    }
+
+    /// Whether to ask for the owners now; not while the last question is open.
+    pub(crate) fn start_unlocking(&mut self) -> bool {
+        !std::mem::replace(&mut self.unlocking, true)
+    }
+
+    /// Whether the memory has owners read as root, which have to be kept up to date.
+    pub(crate) fn has_gpu_memory_owners(&self) -> bool {
+        self.gpu_memory_owners.is_some()
+    }
+
+    /// Takes the answer over for the next snapshot. Returns an error to show.
+    pub(crate) fn set_gpu_memory_owners(&mut self, owners: GpuMemoryOwners) -> Option<String> {
+        let asked = std::mem::take(&mut self.unlocking);
+        let (owners, error) = match owners {
+            GpuMemoryOwners::Read(owners) => (Some(owners), None),
+            // Nothing more to find out: do not offer it again
+            GpuMemoryOwners::Unavailable => (
+                Some(vec![]),
+                asked.then(|| {
+                    mc_core::i18n::i18n("Not available for recorded data and in the Flatpak build.")
+                }),
+            ),
+            GpuMemoryOwners::NotAuthorized => (None, None),
+            GpuMemoryOwners::Failed(message) => (None, Some(message)),
+        };
+        self.gpu_memory_owners = owners;
+        error
+    }
+
     pub(crate) fn set_expanded(&mut self, key: &str, expand: bool) {
         let Some(index) = self.tree.find_by_key(key) else {
             return;
@@ -522,9 +655,7 @@ impl TableView {
 pub fn row_icon(ui: &mut Ui, cx: &mut Cx, icon: &RowIcon, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
     match icon {
-        RowIcon::Service(_) => {
-            crate::win10::flatlist::gear(ui.painter(), rect, crate::win10::palette::SERVICES_ICON)
-        }
+        RowIcon::Service(_) => crate::win10::flatlist::service_glyph(ui.painter(), rect),
         _ => crate::win10::processes::row_icon(ui.painter(), ui.ctx(), cx, icon, rect),
     }
 }
@@ -558,6 +689,55 @@ mod tests {
         );
         assert_eq!(request("processes/hlocal/p1/p102", false), None);
         assert_eq!(request("cgroups/hlocal", true), None);
+    }
+
+    /// Only opening the row itself asks for the password, once, and the answer opens it.
+    #[test]
+    fn processes_are_sorted_by_memory_until_another_sort_is_picked() {
+        let sort = |config: &mut Config| {
+            let options = TableView::new(TableKind::Apps, config).options;
+            (options.sort_column, options.sort_order)
+        };
+        let mut config = Config::default();
+        assert_eq!(
+            sort(&mut config),
+            (Some(Column::Memory), SortOrder::Descending)
+        );
+        config.apps_page_sorting_column_name = "name".into();
+        config.apps_page_sorting_order = SortOrder::Ascending;
+        assert_eq!(
+            sort(&mut config),
+            (Some(Column::Name), SortOrder::Ascending)
+        );
+    }
+
+    #[test]
+    fn root_is_offered_for_unowned_memory_until_its_owners_are_read() {
+        let mut readings = mc_magpie::synthetic_readings(0, 10);
+        let percent = readings.mem_info.mem_total / 100;
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        let mut offered = |table: &mut TableView, unowned| {
+            readings.outside_memory = Some(mc_magpie::OutsideMemory {
+                gpu: Some(unowned),
+                zram: None,
+            });
+            table.update(&readings, &Default::default());
+            table.unowned_memory()
+        };
+        assert_eq!(offered(&mut table, percent), None, "too little");
+        assert_eq!(offered(&mut table, 5 * percent), Some(5 * percent));
+
+        assert!(table.start_unlocking());
+        assert!(!table.start_unlocking(), "one prompt");
+        table.set_gpu_memory_owners(GpuMemoryOwners::NotAuthorized);
+        assert!(!table.has_gpu_memory_owners());
+        assert!(offered(&mut table, 5 * percent).is_some(), "asked again");
+        assert!(table.start_unlocking());
+        table.set_gpu_memory_owners(GpuMemoryOwners::Read(vec![]));
+        assert!(table.has_gpu_memory_owners());
+        assert_eq!(offered(&mut table, 5 * percent), None, "already read");
+        let quiet = table.set_gpu_memory_owners(GpuMemoryOwners::Unavailable);
+        assert_eq!(quiet, None, "nobody asked");
     }
 
     #[test]

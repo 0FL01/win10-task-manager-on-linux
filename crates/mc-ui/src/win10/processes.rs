@@ -26,7 +26,8 @@ use mc_core::config::{Config, SortOrder};
 use mc_core::config::{parse_widths, serialize_widths};
 use mc_core::i18n::{i18n, n_};
 use mc_core::table::{
-    Column, RowIcon, RowKind, Usage, VisibleRow, parse_column_order, serialize_column_order,
+    Column, RowIcon, RowKind, SYSTEM_SECTION_KEY, Usage, VisibleRow, parse_column_order,
+    serialize_column_order,
 };
 use mc_magpie::Request;
 
@@ -52,6 +53,9 @@ const NETWORK_LINK_UNKNOWN_HINT: &str =
 /// Own: wider than the measured 234, nested trees need the room.
 const NAME_W: f32 = 360.;
 const VALUE_W: f32 = 72.;
+/// The default columns fit the default window
+const GPU_ENGINE_W: f32 = 104.;
+const MEMORY_W: f32 = 90.;
 const INDENT: f32 = 22.;
 /// Own: retain readable names in deeply nested trees.
 const TREE_NAME_RESERVE: f32 = 96.;
@@ -68,10 +72,10 @@ const OPTIONAL: [Column; 11] = [
     Column::Drive,
     Column::Network,
     Column::Gpu,
-    Column::GpuEngine,
-    Column::GpuMemory,
     Column::GpuDedicatedMemory,
+    Column::GpuMemory,
     Column::GpuSharedMemory,
+    Column::GpuEngine,
 ];
 
 pub fn column_title(column: Column) -> String {
@@ -79,14 +83,16 @@ pub fn column_title(column: Column) -> String {
         Column::Name => i18n("Name"),
         Column::Pid => i18n("PID"),
         Column::Cpu => i18n("CPU"),
-        Column::Memory => i18n("Memory"),
+        // What is in the RAM, next to what is on the GPU
+        Column::Memory => i18n("CPU Memory"),
         Column::Swap => i18n("Swap"),
         Column::Drive => i18n("Disk"),
         Column::Network => i18n("Network"),
         Column::Gpu => i18n("GPU"),
         Column::GpuEngine => i18n("GPU engine"),
-        Column::GpuMemory => i18n("GPU Memory"),
-        Column::GpuDedicatedMemory => i18n("Dedicated GPU memory"),
+        Column::GpuMemory => i18n("Total GPU memory"),
+        // On the GPU only: the RAM used by GPU buffers is in Memory
+        Column::GpuDedicatedMemory => i18n("GPU Memory"),
         Column::GpuSharedMemory => i18n("Shared GPU memory"),
     }
 }
@@ -151,8 +157,9 @@ impl ProcessesPage {
             .map(|c| {
                 saved.get(c.id()).copied().unwrap_or(match c {
                     Column::Name => NAME_W,
-                    Column::GpuEngine => m::GPU_ENGINE_W,
-                    Column::GpuDedicatedMemory | Column::GpuSharedMemory => m::GPU_MEMORY_W,
+                    Column::GpuEngine => GPU_ENGINE_W,
+                    Column::Memory | Column::GpuDedicatedMemory => MEMORY_W,
+                    Column::GpuMemory | Column::GpuSharedMemory => m::GPU_MEMORY_W,
                     _ => VALUE_W,
                 })
             })
@@ -306,6 +313,8 @@ impl ProcessesPage {
         }
     }
 
+    /// Share that colours a cell; `None` for text columns. An unknown value (a dash) has the
+    /// lightest colour, the same in every column.
     fn heat_percent(table: &TableView, column: Column, usage: &Usage) -> Option<f32> {
         let Usage { stats: s, gpu } = usage;
         let share = |v: f64, total: u64| {
@@ -315,16 +324,19 @@ impl ProcessesPage {
                 (v * 100. / total as f64) as f32
             }
         };
+        let known_share = |v: Option<u64>, total: Option<u64>| {
+            v.zip(total).map_or(0., |(v, total)| share(v as f64, total))
+        };
         Some(match column {
             Column::Cpu => s.cpu_usage,
             Column::Memory => share(s.memory_usage as f64, table.mem_total),
             Column::Swap => share(s.swap_usage as f64, table.swap_total),
             Column::Drive => s.disk_usage * 100. / DISK_HEAT_FULL,
             Column::Network => s.network_usage * 100. / NETWORK_HEAT_FULL,
-            Column::Gpu => gpu.usage.percent?,
-            Column::GpuMemory => share(gpu.memory? as f64, table.gpu_mem_total?),
-            Column::GpuDedicatedMemory => share(gpu.dedicated? as f64, table.gpu_dedicated_total?),
-            Column::GpuSharedMemory => share(gpu.shared? as f64, table.gpu_shared_total?),
+            Column::Gpu => gpu.usage.percent.unwrap_or(0.),
+            Column::GpuMemory => known_share(gpu.memory, table.gpu_mem_total),
+            Column::GpuDedicatedMemory => known_share(gpu.dedicated, table.gpu_dedicated_total),
+            Column::GpuSharedMemory => known_share(gpu.shared, table.gpu_shared_total),
             Column::Name | Column::Pid | Column::GpuEngine => return None,
         })
     }
@@ -345,16 +357,18 @@ impl ProcessesPage {
                 .gpu_memory_percent
                 .map(pct)
                 .unwrap_or((Some("—".into()), false)),
+            Column::GpuDedicatedMemory => t
+                .gpu_dedicated_percent
+                .map(pct)
+                .unwrap_or((Some("—".into()), false)),
             // System-wide; unknown capacity is not zero or a throughput summary.
             Column::Network => t
                 .system_network_capacity_bytes_ps
                 .map(|capacity| pct((t.system_network_bytes_ps / capacity * 100.).clamp(0., 100.)))
                 .unwrap_or((Some("—".into()), false)),
-            Column::Name
-            | Column::Pid
-            | Column::GpuEngine
-            | Column::GpuDedicatedMemory
-            | Column::GpuSharedMemory => (None, false),
+            Column::Name | Column::Pid | Column::GpuEngine | Column::GpuSharedMemory => {
+                (None, false)
+            }
         }
     }
 
@@ -363,6 +377,7 @@ impl ProcessesPage {
         match column {
             Column::Pid if node.kind != RowKind::Process => String::new(),
             Column::Name => node.name.clone(),
+            _ if node.memory_only && column != Column::Memory => "—".into(),
             _ if node.usage_is_in_children(expanded) => "—".into(),
             Column::Cpu => {
                 let v = node.shown_usage(expanded).stats.cpu_usage;
@@ -556,7 +571,12 @@ impl ProcessesPage {
             }
 
             if node.kind == RowKind::SectionHeader {
-                let label = format!("{} ({})", node.name, row.child_count);
+                // "System" holds no processes to count
+                let label = if node.key == SYSTEM_SECTION_KEY {
+                    node.name.clone()
+                } else {
+                    format!("{} ({})", node.name, row.child_count)
+                };
                 paint::text(
                     &painter,
                     body.left() + 8.,
@@ -608,8 +628,11 @@ impl ProcessesPage {
                     );
                     row_icon(&cell, ui.ctx(), cx, &node.icon, icon_rect);
                     let name_x = x0 + 52. + indent;
-                    let name = paint::elide(&painter, &node.name, Font::Body, sep - 6. - name_x);
-                    paint::text(
+                    let shield = node.privileged;
+                    let room = if shield { SHIELD_W + 6. } else { 0. };
+                    let name =
+                        paint::elide(&painter, &node.name, Font::Body, sep - 6. - name_x - room);
+                    let text = paint::text(
                         &cell,
                         name_x,
                         top + 9.,
@@ -622,6 +645,21 @@ impl ProcessesPage {
                         },
                         Align::Min,
                     );
+                    if shield {
+                        let rect = Rect::from_min_size(
+                            pos2(text.right() + 6., top + 8.),
+                            egui::vec2(SHIELD_W, SHIELD_W * 7. / 6.),
+                        );
+                        shield_glyph(&cell, rect);
+                        if ui.rect_contains_pointer(rect.expand(3.)) {
+                            ui.interact(
+                                rect.expand(3.),
+                                Id::new((&node.key, "shield-tip")),
+                                egui::Sense::hover(),
+                            )
+                            .on_hover_text(i18n("Includes memory that was read as root."));
+                        }
+                    }
                 } else {
                     let text =
                         Self::cell_text(table, column, row.visible.node, row.visible.expanded);
@@ -649,6 +687,7 @@ impl ProcessesPage {
                     );
                     if rect.is_positive()
                         && !node.usage_is_in_children(row.visible.expanded)
+                        && !node.memory_only
                         && ui.rect_contains_pointer(rect)
                     {
                         let tooltip = match column {
@@ -692,12 +731,22 @@ impl ProcessesPage {
             && self.rows[index].actionable
         {
             let node = &table.tree.nodes[self.rows[index].visible.node];
-            if !self.rows[index].visible.has_children {
+            if self.rows[index].visible.has_children {
+                // On a value: down to who uses it. On the name: this row alone
+                let column = ui
+                    .input(|i| i.pointer.interact_pos())
+                    .and_then(|at| spans.iter().position(|&(x0, x1)| at.x >= x0 && at.x < x1))
+                    .map(|column| self.columns[column]);
+                let key = node.key.clone();
+                let found = filter.is_empty()
+                    && column.is_some_and(|column| table.open_largest_user(&key, column));
+                if !found {
+                    toggle = Some(key);
+                }
+            } else if node.kind != RowKind::OutsideMemory {
                 cx.send(Command::OpenDialog(Dialog::ProcessDetails(
                     node.key.clone(),
                 )));
-            } else {
-                toggle = Some(node.key.clone());
             }
         }
         if let Some(key) = toggle {
@@ -730,6 +779,8 @@ impl ProcessesPage {
             .iter()
             .any(|r| table.tree.nodes[r.visible.node].key == key && r.visible.expanded);
         let is_section = node.kind == RowKind::SectionHeader;
+        let has_properties = node.kind != RowKind::OutsideMemory;
+        let service = node.linked_service.clone();
         // Keep all UI entry points in agreement with the actual action guard.
         let can_end = table.can_process_action();
         let mut open = true;
@@ -767,7 +818,12 @@ impl ProcessesPage {
                     cx.send(Command::SwapIn(request));
                 }
                 menu::separator(ui);
-                if menu::item(ui, &i18n("Properties"), "", true) {
+                if menu::item(ui, &i18n("Go to service"), "", service.is_some())
+                    && let Some(service) = service.clone()
+                {
+                    cx.send(Command::GoToService(service));
+                }
+                if menu::item(ui, &i18n("Properties"), "", has_properties) {
                     cx.send(Command::OpenDialog(Dialog::ProcessDetails(key.clone())));
                 }
             }
@@ -865,7 +921,152 @@ pub fn row_icon(
         }
         (None, RowIcon::None) => {}
         (None, RowIcon::Cgroup) => cgroup_glyph(painter, rect),
+        (None, RowIcon::Service(_)) => super::flatlist::service_glyph(painter, rect),
+        (None, RowIcon::Kernel) => kernel_glyph(painter, rect),
+        (None, RowIcon::Computer) => computer_glyph(painter, rect),
+        (None, RowIcon::Memory) => memory_glyph(painter, rect),
+        (None, RowIcon::ServiceProcess) => service_process_glyph(painter, rect),
         (None, _) => process_glyph(painter, rect),
+    }
+}
+
+/// Own: width of the mark of values that need root access.
+const SHIELD_W: f32 = 12.;
+
+/// Own shield, single coloured: light fill with a border.
+fn shield_glyph(painter: &egui::Painter, rect: Rect) {
+    let outline = |inset: f32| {
+        let r = rect.shrink(inset);
+        let c = r.center().x;
+        let mut points = vec![
+            pos2(c, r.top()),
+            pos2(r.right(), r.top() + r.height() * 0.16),
+            pos2(r.right(), r.top() + r.height() * 0.5),
+            pos2(r.right() - r.width() * 0.14, r.top() + r.height() * 0.76),
+            pos2(c, r.bottom()),
+        ];
+        for i in (1..4).rev() {
+            points.push(pos2(2. * c - points[i].x, points[i].y));
+        }
+        points
+    };
+    painter.add(egui::Shape::convex_polygon(
+        outline(0.5),
+        pal::resolve(painter.ctx(), pal::SHIELD_FILL),
+        egui::Stroke::new(1., pal::resolve(painter.ctx(), pal::SHIELD_BORDER)),
+    ));
+}
+
+/// Geometry of the kernel glyph, a chip with three pins on each side, in whole physical pixels
+/// from its corner. `unit`: physical pixels per step of the 16×16 grid.
+struct KernelGlyph {
+    line: f32,
+    pin: f32,
+    gap: f32,
+}
+
+impl KernelGlyph {
+    const PINS: usize = 3;
+
+    fn new(unit: f32) -> Self {
+        let line = unit.round();
+        let pin = (1.5 * unit).round();
+        let pins = Self::PINS as f32;
+        // Equal gaps between the pins and to the corners decide the size
+        let gap = (((16. * unit).floor() - 2. * pin - pins * line) / (pins + 1.)).floor();
+        Self { line, pin, gap }
+    }
+
+    fn body(&self) -> f32 {
+        let pins = Self::PINS as f32;
+        pins * self.line + (pins + 1.) * self.gap
+    }
+
+    fn size(&self) -> f32 {
+        self.body() + 2. * self.pin
+    }
+
+    /// Offset of a pin along its side
+    fn pin_at(&self, index: usize) -> f32 {
+        self.pin + self.gap + index as f32 * (self.line + self.gap)
+    }
+}
+
+/// Paints the kernel glyph.
+pub fn kernel_glyph(painter: &egui::Painter, rect: Rect) {
+    let ppp = painter.ctx().pixels_per_point();
+    let glyph = KernelGlyph::new(rect.width() * ppp / 16.);
+    let size = glyph.size();
+    let origin = (rect.min.to_vec2() * ppp).round()
+        + egui::Vec2::splat(((rect.width() * ppp - size) / 2.).round());
+    // Not `rect_filled`: egui makes lines one pixel high two pixels high
+    let fill = |x: f32, y: f32, w: f32, h: f32, color| {
+        let (x, y) = (origin.x + x, origin.y + y);
+        let color = pal::resolve(painter.ctx(), color);
+        paint::mesh_rect(painter, x, y, x + w, y + h, color);
+    };
+    let (line, pin, body) = (glyph.line, glyph.pin, glyph.body());
+    for index in 0..KernelGlyph::PINS {
+        let at = glyph.pin_at(index);
+        for far in [0., pin + body] {
+            fill(at, far, line, pin, pal::KERNEL_BORDER);
+            fill(far, at, pin, line, pal::KERNEL_BORDER);
+        }
+    }
+    fill(pin, pin, body, body, pal::KERNEL_BORDER);
+    let inner = body - 2. * line;
+    fill(pin + line, pin + line, inner, inner, pal::KERNEL_FILL);
+    let inset = line + glyph.gap;
+    let die = body - 2. * inset;
+    fill(pin + inset, pin + inset, die, die, pal::KERNEL_BORDER);
+}
+
+/// A memory module: board with chips and contacts, in whole physical pixels.
+fn memory_glyph(painter: &egui::Painter, rect: Rect) {
+    let ppp = painter.ctx().pixels_per_point();
+    let unit = rect.width() * ppp / 16.;
+    let line = unit.round().max(1.);
+    let origin = (rect.min.to_vec2() * ppp).round();
+    let fill = |x: f32, y: f32, w: f32, h: f32, color| {
+        let (x, y) = (origin.x + x, origin.y + y);
+        paint::mesh_rect(painter, x, y, x + w, y + h, color);
+    };
+    // Four chips with equal gaps decide the width
+    let chip = (2. * unit).round();
+    let width = 4. * chip + 5. * line + 2. * line;
+    let left = ((16. * unit - width) / 2.).floor();
+    let top = (4. * unit).round();
+    let height = (7. * unit).round();
+    fill(
+        left,
+        top,
+        width,
+        height,
+        Color32::from_rgb(0x4a, 0x7c, 0xb5),
+    );
+    fill(
+        left + line,
+        top + line,
+        width - 2. * line,
+        height - 2. * line,
+        Color32::WHITE,
+    );
+    for i in 0..4 {
+        let x = left + 2. * line + i as f32 * (chip + line);
+        fill(
+            x,
+            top + 2. * line,
+            chip,
+            height - 4. * line,
+            Color32::from_rgb(0x4a, 0x7c, 0xb5),
+        );
+        fill(
+            x,
+            top + height,
+            chip,
+            (1.5 * unit).round(),
+            Color32::from_rgb(0x4a, 0x7c, 0xb5),
+        );
     }
 }
 
@@ -882,6 +1083,47 @@ fn process_glyph_rects(unit: f32) -> [(f32, f32, f32, f32); 2] {
     ]
 }
 
+/// Own glyph of the whole machine: a monitor on its stand, in whole physical pixels.
+pub fn computer_glyph(painter: &egui::Painter, rect: Rect) {
+    let scale = painter.pixels_per_point();
+    let k = (rect.width() / 16.).floor().max(1.);
+    let (x, y) = ((rect.left() * scale).round(), (rect.top() * scale).round());
+    let colors = [
+        pal::KERNEL_BORDER,
+        pal::KERNEL_FILL,
+        pal::KERNEL_BORDER,
+        pal::KERNEL_BORDER,
+    ];
+    for ((x0, y0, x1, y1), color) in computer_glyph_rects(k * scale).into_iter().zip(colors) {
+        let color = pal::resolve(painter.ctx(), color);
+        paint::mesh_rect(painter, x + x0, y + y0, x + x1, y + y1, color);
+    }
+}
+
+/// Case, screen, neck and foot of the monitor (left, top, right, bottom), centred on each other.
+/// `unit`: physical pixels per step of the 16×16 grid.
+fn computer_glyph_rects(unit: f32) -> [(f32, f32, f32, f32); 4] {
+    let line = unit.round().max(1.);
+    let edge = |v: f32| (v * unit).round();
+    let (left, top, right) = (edge(1.), edge(2.), edge(15.));
+    let width = right - left;
+    // As odd or even as the case, so that both sides stay equal
+    let centred = |steps: f32| {
+        let like = width % 2.;
+        let part = like + 2. * ((steps * unit - like) / 2.).round();
+        let start = left + (width - part) / 2.;
+        (start, start + part)
+    };
+    let (neck, foot) = (centred(3.), centred(8.));
+    let (case_bottom, foot_bottom) = (edge(12.), edge(14.).max(edge(12.) + 2. * line));
+    [
+        (left, top, right, case_bottom),
+        (left + line, top + line, right - line, case_bottom - line),
+        (neck.0, case_bottom, neck.1, foot_bottom - line),
+        (foot.0, foot_bottom - line, foot.1, foot_bottom),
+    ]
+}
+
 /// Own generic process glyph: a small window.
 pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
     let scale = painter.pixels_per_point();
@@ -892,6 +1134,17 @@ pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
         let color = pal::resolve(painter.ctx(), color);
         paint::mesh_rect(painter, x + x0, y + y0, x + x1, y + y1, color);
     }
+}
+
+/// Own glyph of a process that belongs to a service: the window with a gear in it.
+pub fn service_process_glyph(painter: &egui::Painter, rect: Rect) {
+    process_glyph(painter, rect);
+    let scale = painter.pixels_per_point();
+    let k = (rect.width() / 16.).floor().max(1.);
+    let [_, body] = process_glyph_rects(k * scale);
+    let corner = (rect.min.to_vec2() * scale).round();
+    let center = corner + egui::vec2(body.0 + body.2, body.1 + body.3) / 2.;
+    super::flatlist::small_gear(painter, (center / scale).to_pos2(), k);
 }
 
 /// Control group glyph in whole physical pixels from its corner. At fractional scales blocks
@@ -949,7 +1202,8 @@ pub fn cgroup_glyph(painter: &egui::Painter, rect: Rect) {
     let at = |x: f32, y: f32| ((origin + egui::vec2(x, y)) / scale).to_pos2();
     let border = pal::CGROUP_BORDER;
     for (x0, y0, x1, y1) in glyph.lines {
-        painter.rect_filled(Rect::from_min_max(at(x0, y0), at(x1, y1)), 0., border);
+        let (x, y) = (origin.x, origin.y);
+        paint::mesh_rect(painter, x + x0, y + y0, x + x1, y + y1, border);
     }
     for (x, y) in glyph.blocks {
         let block = Rect::from_min_max(at(x, y), at(x + glyph.block, y + glyph.block));
@@ -1081,6 +1335,38 @@ mod tests {
     }
 
     #[test]
+    fn kernel_glyph_is_symmetric_in_whole_pixels_at_any_scale() {
+        for percent in (100..=400).step_by(5) {
+            let unit = percent as f32 / 100.;
+            let g = KernelGlyph::new(unit);
+            for value in [g.line, g.pin, g.gap] {
+                assert_eq!(value.fract(), 0., "{unit}");
+                assert!(value >= 1., "{unit}");
+            }
+            assert!(g.size() <= 16. * unit, "{unit}");
+            let last = g.pin_at(KernelGlyph::PINS - 1) + g.line;
+            assert_eq!(g.pin_at(0), g.size() - last, "{unit}");
+            assert!(g.body() > 2. * (g.line + g.gap), "{unit}: core");
+        }
+    }
+
+    #[test]
+    fn computer_glyph_is_symmetric_in_whole_pixels_at_any_scale() {
+        for percent in (100..=400).step_by(5) {
+            let unit = percent as f32 / 100.;
+            let rects = computer_glyph_rects(unit);
+            let (left, _, right, _) = rects[0];
+            for (x0, y0, x1, y1) in rects {
+                for value in [x0, y0, x1, y1] {
+                    assert_eq!(value.fract(), 0., "{unit}");
+                }
+                assert!(x0 < x1 && y0 < y1 && y1 <= (16. * unit).ceil(), "{unit}");
+                assert_eq!(x0 - left, right - x1, "{unit}");
+            }
+        }
+    }
+
+    #[test]
     fn process_glyph_borders_are_equal_whole_pixels_at_any_scale() {
         for percent in (100..=400).step_by(5) {
             let unit = percent as f32 / 100.;
@@ -1117,7 +1403,12 @@ mod tests {
             }
             seen.insert(node.kind);
             let container = node.kind != RowKind::Process;
-            assert_eq!(node.icon == RowIcon::Cgroup, node.kind == RowKind::Cgroup);
+            let service = matches!(node.icon, RowIcon::Service(_));
+            assert_eq!(
+                node.icon == RowIcon::Cgroup || service,
+                node.kind == RowKind::Cgroup && node.key != "cgroups/hlocal"
+            );
+            assert_eq!(service, node.name.ends_with(".service"));
             assert_eq!(text(index, Column::Name, true), node.name);
             for column in values {
                 if container {

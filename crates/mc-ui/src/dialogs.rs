@@ -389,6 +389,7 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
         RowKind::App => i18n("App"),
         RowKind::Cgroup => i18n("Control group"),
         RowKind::Process => i18n("Process"),
+        RowKind::OutsideMemory => i18n("Memory"),
     };
     let id_label = match node.kind {
         RowKind::App => i18n("App ID"),
@@ -410,7 +411,7 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
     let resources = [
         (i18n("CPU"), format!("{}%", s.cpu_usage.round() as u32)),
         (
-            i18n("Memory"),
+            i18n("CPU Memory"),
             h(s.memory_usage as f32, DataType::MemoryBytes),
         ),
         (i18n("Swap"), h(s.swap_usage as f32, DataType::MemoryBytes)),
@@ -426,7 +427,7 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
         (i18n("GPU engine"), usage.gpu.usage.engine_text()),
         (
             i18n("GPU Memory"),
-            usage.gpu.memory.map_or_else(
+            usage.gpu.dedicated.map_or_else(
                 || "—".into(),
                 |value| h(value as f32, DataType::MemoryBytes),
             ),

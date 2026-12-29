@@ -85,6 +85,8 @@ pub struct FlatList {
     pub sort_column: usize,
     pub sort_order: SortOrder,
     pub selected: Option<String>,
+    /// The selected row has to be scrolled into view
+    reveal: bool,
     id: &'static str,
     /// Persistent ids of the logical columns
     ids: &'static [&'static str],
@@ -107,12 +109,19 @@ impl FlatList {
             sort_column,
             sort_order: SortOrder::Ascending,
             selected: None,
+            reveal: false,
             id,
             ids,
             widths: widths.to_vec(),
             order: (0..widths.len()).collect(),
             visible: vec![true; widths.len()],
         }
+    }
+
+    /// Selects a row and scrolls to it when the list is drawn.
+    pub(crate) fn reveal(&mut self, key: String) {
+        self.selected = Some(key);
+        self.reveal = true;
     }
 
     /// Applies saved widths (`id=w;…`), order (`id;…`) and sort.
@@ -344,7 +353,7 @@ impl FlatList {
                 {
                     let rect = Rect::from_min_size(pos2(x0 + 5., top + 2.), vec2(16., 16.));
                     match icon {
-                        RowIcon::Service(_) => gear(&cell, rect, pal::SERVICES_ICON),
+                        RowIcon::Service(_) => service_glyph(&cell, rect),
                         _ => processes::row_icon(&cell, ui.ctx(), cx, icon, rect),
                     }
                     x = x0 + 23.;
@@ -380,6 +389,12 @@ impl FlatList {
     }
 
     fn handle_keys(&mut self, ui: &Ui, rows: &[impl FlatListItem], view_h: f32) {
+        if std::mem::take(&mut self.reveal)
+            && let Some(key) = &self.selected
+            && let Some(index) = rows.iter().position(|row| row.matches_key(key))
+        {
+            self.list.scroll_to_row(index, ROW_H, view_h);
+        }
         if rows.is_empty() || ui.ctx().egui_wants_keyboard_input() {
             return;
         }
@@ -406,19 +421,108 @@ impl FlatList {
     }
 }
 
-/// Own service glyph: a small gear.
-pub fn gear(painter: &egui::Painter, rect: Rect, color: egui::Color32) {
-    let color = pal::resolve(painter.ctx(), color);
-    let c = rect.center();
-    for k in 0..8 {
-        let a = k as f32 * std::f32::consts::TAU / 8.;
-        let (s, co) = a.sin_cos();
-        painter.line_segment(
-            [c + vec2(co, s) * 4.5, c + vec2(co, s) * 7.],
-            egui::Stroke::new(2.2, color),
-        );
+/// A gear with smooth teeth, in steps of the 16×16 grid.
+struct Gear {
+    center: egui::Vec2,
+    teeth: usize,
+    /// Direction of the first tooth, radians
+    turn: f32,
+    /// Radius of the hole
+    hole: f32,
+}
+
+impl Gear {
+    /// Pitch radius per tooth. The same for both gears, otherwise they could not turn together.
+    const MODULE: f32 = 0.48;
+    /// Height of the wave of teeth above and below its middle
+    const WAVE: f32 = 0.6;
+    /// Distance of that middle from the pitch circle: the play between the gears
+    const PLAY: f32 = 0.05;
+
+    /// A large and a small gear in mesh: a tooth of the second is in a gap of the first.
+    fn pair() -> [Self; 2] {
+        use std::f32::consts::{FRAC_PI_4, PI};
+        let large = Self {
+            center: vec2(6.4, 9.6),
+            teeth: 12,
+            turn: 0., // a gap points at the small gear, up and right
+            hole: 2.,
+        };
+        let teeth = 6;
+        let distance = Self::MODULE * (large.teeth + teeth) as f32;
+        let small = Self {
+            center: large.center + egui::Vec2::angled(-FRAC_PI_4) * distance,
+            teeth,
+            turn: PI - FRAC_PI_4,
+            hole: 1.,
+        };
+        [large, small]
     }
-    painter.circle_stroke(c, 4.2, egui::Stroke::new(2., color));
+
+    fn pitch_radius(&self) -> f32 {
+        Self::MODULE * self.teeth as f32
+    }
+
+    /// Radius of the outline in a direction
+    fn outline(&self, angle: f32) -> f32 {
+        self.pitch_radius() - Self::PLAY
+            + Self::WAVE * (self.teeth as f32 * (angle - self.turn)).cos()
+    }
+
+    fn paint(&self, painter: &egui::Painter, center: Pos2, unit: f32, color: egui::Color32) {
+        let soft = 0.5 / painter.pixels_per_point(); // half of an antialiased edge
+        let hole = self.hole * unit;
+        let steps = self.teeth as u32 * 12;
+        let mut mesh = egui::Mesh::default();
+        for step in 0..steps {
+            let angle = step as f32 * std::f32::consts::TAU / steps as f32;
+            let edge = self.outline(angle) * unit;
+            let rings = [
+                (hole - soft, egui::Color32::TRANSPARENT),
+                (hole + soft, color),
+                (edge - soft, color),
+                (edge + soft, egui::Color32::TRANSPARENT),
+            ];
+            let base = mesh.vertices.len() as u32;
+            let count = rings.len() as u32;
+            for (radius, color) in rings {
+                mesh.colored_vertex(center + egui::Vec2::angled(angle) * radius, color);
+            }
+            let next = (base + count) % (steps * count);
+            for ring in 0..count - 1 {
+                mesh.add_triangle(base + ring, base + ring + 1, next + ring);
+                mesh.add_triangle(next + ring, base + ring + 1, next + ring + 1);
+            }
+        }
+        painter.add(mesh);
+    }
+}
+
+/// Own service glyph: a large gear and a small one in mesh.
+pub fn service_glyph(painter: &egui::Painter, rect: Rect) {
+    let ppp = painter.pixels_per_point();
+    let unit = rect.width() / 16.;
+    let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);
+    let [large, small] = Gear::pair();
+    // The centre of the large gear on a whole physical pixel keeps its opposite teeth equal
+    let center = (rect.min.to_vec2() + large.center * unit) * ppp;
+    let origin = center.round() / ppp - large.center * unit;
+    for gear in [large, small] {
+        let center = (origin + gear.center * unit).to_pos2();
+        gear.paint(painter, center, unit, color);
+    }
+}
+
+/// The small gear of the service glyph alone, `unit` points per step of the 16×16 grid.
+pub(super) fn small_gear(painter: &egui::Painter, center: Pos2, unit: f32) {
+    let [_, small] = Gear::pair();
+    // A tooth up and one down
+    let gear = Gear {
+        turn: std::f32::consts::FRAC_PI_2,
+        ..small
+    };
+    let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);
+    gear.paint(painter, center, unit, color);
 }
 
 #[cfg(test)]
@@ -426,6 +530,46 @@ mod tests {
     use super::*;
 
     const IDS: [&str; 4] = ["name", "pid", "cpu", "memory"];
+
+    /// The two gears of the service icon could really turn together.
+    #[test]
+    fn gears_of_the_service_icon_mesh() {
+        use std::f32::consts::TAU;
+        let [large, small] = Gear::pair();
+        let distance = (small.center - large.center).length();
+        assert!((distance - large.pitch_radius() - small.pitch_radius()).abs() < 1e-4);
+
+        // Any position while they turn: no point is inside both
+        let inside = |gear: &Gear, turned: f32, point: egui::Vec2| {
+            let from = point - gear.center;
+            from.length() < gear.outline(from.angle() - turned)
+        };
+        for turn in 0..12 {
+            let turned = turn as f32 / 12. * TAU / large.teeth as f32;
+            let back = -turned * large.teeth as f32 / small.teeth as f32;
+            for y in 0..160 {
+                for x in 0..160 {
+                    let point = vec2(x as f32, y as f32) / 10.;
+                    assert!(
+                        !(inside(&large, turned, point) && inside(&small, back, point)),
+                        "teeth collide at {point:?}, turned by {turned}"
+                    );
+                }
+            }
+        }
+
+        // Both fit the 16×16 grid
+        for gear in [&large, &small] {
+            for step in 0..360 {
+                let angle = (step as f32).to_radians();
+                let point = gear.center + egui::Vec2::angled(angle) * gear.outline(angle);
+                assert!(
+                    point.min_elem() >= 0. && point.max_elem() <= 16.,
+                    "{point:?}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn restore_and_save_round_trip() {

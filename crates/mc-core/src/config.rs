@@ -73,7 +73,7 @@ pub fn serialize_widths<'a>(widths: impl IntoIterator<Item = (&'a str, f32)>) ->
 }
 
 /// Version of the interface defaults applied by [`Config::migrate_layout`].
-pub const LAYOUT_VERSION: u32 = 6;
+pub const LAYOUT_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -174,7 +174,8 @@ impl Default for Config {
             apps_page_sorting_column_name: String::new(),
             apps_page_sorting_order: SortOrder::None,
             apps_page_column_order: String::new(),
-            apps_page_visible_columns: "cpu;memory;swap;drive;network;gpu;gpu_engine".into(),
+            apps_page_visible_columns:
+                "cpu;memory;swap;drive;network;gpu;dedicated_gpu_memory;gpu_engine".into(),
             apps_page_group_by_type: true,
             apps_page_column_widths: String::new(),
             // The root control group and PID 1
@@ -282,7 +283,7 @@ impl Config {
     /// defaults (and a warning) so a broken file never prevents startup.
     /// Applies the Win10 interface defaults once to settings written by older versions: the
     /// reference window size when the stored one is smaller than `min_size`, per-processor CPU
-    /// graphs without the bottom graph, swap graph hidden, GPU and Swap columns, virtual network adapters
+    /// graphs without the bottom graph, swap graph hidden, GPU, Swap and GPU memory columns, virtual network adapters
     /// (Docker, bridges, veth, Multipass) hidden. Returns `true` if anything changed.
     pub fn migrate_layout(&mut self, min_size: [i32; 2]) -> bool {
         if self.layout_version >= LAYOUT_VERSION {
@@ -304,10 +305,20 @@ impl Config {
         let old_default_columns = match self.apps_page_visible_columns.as_str() {
             "cpu;memory;drive;network" => self.layout_version < 3,
             "cpu;memory;drive;network;gpu;gpu_engine" => self.layout_version < 6,
+            "cpu;memory;swap;drive;network;gpu;gpu_engine" => self.layout_version < 7,
             _ => false,
         };
         if old_default_columns {
             self.apps_page_visible_columns = defaults.apps_page_visible_columns;
+        }
+        if self.layout_version < 7 {
+            // Former default widths: the title "CPU Memory" needs more room
+            self.apps_page_column_widths = self
+                .apps_page_column_widths
+                .split(';')
+                .filter(|width| !matches!(*width, "memory=72" | "gpu_engine=140"))
+                .collect::<Vec<_>>()
+                .join(";");
         }
         if self.layout_version < 4 {
             self.performance_show_network_virtual = false;
@@ -554,7 +565,7 @@ mod tests {
         c.window_fewer_details = true;
         c.apps_page_expanded = "!processes;apps/aorg.example.App".into();
         c.details_page_visible_columns =
-            "name;pid;gpu;gpu_engine;dedicated_gpu_memory;shared_gpu_memory".into();
+            "name;pid;gpu;dedicated_gpu_memory;gpu_engine;shared_gpu_memory".into();
         c.performance_page_gpu_graphs.insert(
             "0000:01:00.0".into(),
             GpuGraphSettings {
@@ -573,7 +584,10 @@ mod tests {
         )
         .unwrap();
         assert!(old.migrate_layout([760, 540]));
-        assert!(old.apps_page_visible_columns.ends_with(";gpu;gpu_engine"));
+        assert!(
+            old.apps_page_visible_columns
+                .ends_with(";gpu;dedicated_gpu_memory;gpu_engine")
+        );
         old.apps_page_visible_columns = "cpu;memory".into();
         assert!(!old.migrate_layout([760, 540]));
         let mut custom =
@@ -604,6 +618,37 @@ mod tests {
         assert_eq!(
             load("cpu;memory;gpu").apps_page_visible_columns,
             "cpu;memory;gpu"
+        );
+    }
+
+    #[test]
+    fn gpu_memory_column_is_added_to_the_default_set_only() {
+        let load = |columns: &str| {
+            let mut config = Config::from_toml(&format!(
+                "layout-version=6\napps-page-visible-columns='{columns}'\n"
+            ))
+            .unwrap();
+            assert!(config.migrate_layout([760, 540]));
+            config.apps_page_visible_columns
+        };
+        assert_eq!(
+            load("cpu;memory;swap;drive;network;gpu;gpu_engine"),
+            Config::default().apps_page_visible_columns
+        );
+        assert_eq!(load("cpu;memory;swap"), "cpu;memory;swap");
+    }
+
+    #[test]
+    fn former_default_widths_are_dropped_and_chosen_ones_kept() {
+        let mut config = Config {
+            layout_version: 6,
+            apps_page_column_widths: "name=576;cpu=72;memory=72;gpu=72;gpu_engine=150".into(),
+            ..Default::default()
+        };
+        assert!(config.migrate_layout([760, 540]));
+        assert_eq!(
+            config.apps_page_column_widths,
+            "name=576;cpu=72;gpu=72;gpu_engine=150"
         );
     }
 

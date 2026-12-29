@@ -10,7 +10,9 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
+import unittest.mock
 
 HELPER = Path(__file__).with_name("taskmanager-swap-in")
 LOADER = importlib.machinery.SourceFileLoader("swap_in", str(HELPER))
@@ -71,6 +73,31 @@ class Parsing(unittest.TestCase):
         self.assertEqual(helper.load((1, 1 << 60)), ["finished", "completed", "0", "0"])
         self.assertEqual(helper.load(), ["finished", "completed", "0", "0"])
         helper.close()
+
+
+class GpuOwners(unittest.TestCase):
+    FDINFO = ("pos:\t0\ndrm-driver:\tamdgpu\ndrm-pdev:\t0000:03:00.0\ndrm-client-id:\t%d\n"
+              "drm-resident-vram:\t9 KiB\ndrm-resident-gtt:\t%d KiB\ndrm-memory-gtt:\t1 KiB\n")
+
+    def test_resident_system_memory_is_read(self):
+        self.assertEqual(swap_in.drm_client(self.FDINFO % (5, 3)), (("0000:03:00.0", "5"), 3072))
+        self.assertIsNone(swap_in.drm_client("pos:\t0\n"))
+
+    def test_no_more_than_the_allocated_is_resident(self):
+        fdinfo = self.FDINFO % (5, 300) + "drm-total-vram:\t60 KiB\ndrm-total-gtt:\t40 KiB\n"
+        self.assertEqual(swap_in.drm_client(fdinfo)[1], 100 << 10)
+
+    def test_a_client_open_several_times_counts_once(self):
+        with tempfile.TemporaryDirectory() as proc:
+            for pid, client in ((20, 5), (3, 5), (4, 6)):
+                for name in ("fd", "fdinfo"):
+                    os.makedirs(f"{proc}/{pid}/{name}")
+                for fd in (1, 2):
+                    os.symlink("/dev/dri/renderD128", f"{proc}/{pid}/fd/{fd}")
+                    with open(f"{proc}/{pid}/fdinfo/{fd}", "w") as file:
+                        file.write(self.FDINFO % (client, client))
+            with unittest.mock.patch.object(swap_in, "start_ticks", return_value=7):
+                self.assertEqual(list(swap_in.gpu_owners(proc)), [(3, 7, 5120), (4, 7, 6144)])
 
 
 class RealSwap(unittest.TestCase):

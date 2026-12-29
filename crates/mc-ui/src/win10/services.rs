@@ -20,6 +20,8 @@
 
 //! Services tab: flat list of user and system services (docs/win10-spec/spec.md, "Services tab").
 
+use std::collections::HashSet;
+
 use egui::{Align, Id, Pos2, Rect, Ui};
 use mc_core::config::SortOrder;
 use mc_core::i18n::i18n;
@@ -35,6 +37,8 @@ use crate::table::TableView;
 const WIDTHS: [f32; 5] = [180., 49., 581., 99., 99.];
 /// Persistent column ids (settings `services-page-*`)
 const IDS: [&str; 5] = ["name", "pid", "description", "status", "group"];
+/// Column the list is sorted by until the user picks another one
+const STATUS: usize = 3;
 
 struct Entry {
     key: String,
@@ -43,6 +47,8 @@ struct Entry {
     pid: u32,
     description: String,
     status: String,
+    /// Place of the status in the sort order
+    status_rank: u8,
     running: bool,
     group: String,
 }
@@ -53,16 +59,19 @@ pub struct ServicesView {
     rows: Vec<FlatRow>,
     filter: String,
     menu: Option<(String, Pos2)>,
+    /// Keys of the services with a control group on the Processes tab
+    groups: HashSet<String>,
 }
 
 impl Default for ServicesView {
     fn default() -> Self {
         Self {
-            list: FlatList::new("services", &IDS, &WIDTHS, 0),
+            list: FlatList::new("services", &IDS, &WIDTHS, STATUS),
             entries: vec![],
             rows: vec![],
             filter: String::new(),
             menu: None,
+            groups: HashSet::new(),
         }
     }
 }
@@ -87,14 +96,16 @@ impl ServicesView {
             .filter(|n| n.kind == RowKind::Service)
             .filter_map(|n| {
                 let info = n.service.as_ref()?;
-                let status = if info.running {
-                    i18n("Running")
+                // Order of the sort by status: running services first; the reverse order starts
+                // with the failed ones
+                let (status_rank, status) = if info.running {
+                    (0, i18n("Running"))
                 } else if info.failed {
-                    i18n("Failed")
+                    (3, i18n("Failed"))
                 } else if info.enabled {
-                    i18n("Stopped")
+                    (1, i18n("Stopped"))
                 } else {
-                    i18n("Disabled")
+                    (2, i18n("Disabled"))
                 };
                 Some(Entry {
                     key: n.key.clone(),
@@ -103,6 +114,7 @@ impl ServicesView {
                     pid: n.pid,
                     description: info.description.clone(),
                     status,
+                    status_rank,
                     running: info.running,
                     group: info.group.clone(),
                 })
@@ -117,7 +129,7 @@ impl ServicesView {
             let ordering = match column {
                 1 => a.pid.cmp(&b.pid),
                 2 => a.description.cmp(&b.description),
-                3 => a.status.cmp(&b.status),
+                STATUS => a.status_rank.cmp(&b.status_rank),
                 4 => a.group.cmp(&b.group),
                 _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
             }
@@ -129,6 +141,20 @@ impl ServicesView {
             }
         });
         self.rebuild_rows();
+    }
+
+    pub(crate) fn set_groups(&mut self, groups: HashSet<String>) {
+        self.groups = groups;
+    }
+
+    pub(crate) fn selected_key(&self) -> Option<String> {
+        self.list.selected.clone()
+    }
+
+    /// Selects a service and brings it into view.
+    pub(crate) fn go_to(&mut self, key: String) {
+        self.set_filter(None);
+        self.list.reveal(key);
     }
 
     pub(crate) fn clear_popup(&mut self) {
@@ -237,6 +263,7 @@ impl ServicesView {
                 return;
             };
             let (id, running) = (entry.id, entry.running);
+            let grouped = self.groups.contains(&key);
             let mut open = true;
             menu::context(ui, Id::new("services-menu"), pos, &mut open, |ui| {
                 if menu::item(ui, &i18n("Start"), "", !running) {
@@ -249,6 +276,9 @@ impl ServicesView {
                     cx.send(Command::Magpie(Request::RestartService(id)));
                 }
                 menu::separator(ui);
+                if menu::item(ui, &i18n("Go to processes"), "", grouped) {
+                    cx.send(Command::GoToServiceGroup(key.clone()));
+                }
                 if menu::item(ui, &i18n("Details"), "", true) {
                     cx.send(Command::OpenDialog(Dialog::ServiceDetails(key.clone())));
                 }
@@ -267,12 +297,43 @@ mod tests {
     use mc_magpie::synthetic_readings;
 
     #[test]
+    fn default_sort_is_by_status_running_stopped_disabled_failed() {
+        let mut table = TableView::new(TableKind::Services, &mut Default::default());
+        let mut data = synthetic_readings(0, 100);
+        for service in data.system_services.values_mut() {
+            (service.running, service.failed, service.enabled) = match service.name.as_str() {
+                "sshd.service" => (true, false, true),
+                "cups.service" => (false, true, true),
+                "bluetooth.service" => (false, false, true),
+                _ => (false, false, false),
+            };
+        }
+        data.user_services.clear();
+        table.update(&data, &Default::default());
+        let mut view = ServicesView::default();
+        view.update(&table);
+        let statuses = |v: &ServicesView| {
+            v.rows
+                .iter()
+                .map(|r| r.cells[3].clone())
+                .collect::<Vec<_>>()
+        };
+        let mut expected = ["Running", "Stopped", "Disabled", "Failed"].map(i18n);
+        assert_eq!(statuses(&view), expected);
+        view.list.sort_order = SortOrder::Descending;
+        view.update(&table);
+        expected.reverse();
+        assert_eq!(statuses(&view), expected);
+    }
+
+    #[test]
     fn filter_projects_sorted_services_by_name_description_and_displayed_pid() {
         let mut table = TableView::new(TableKind::Services, &mut Default::default());
         let mut data = synthetic_readings(0, 100);
         data.user_services.get_mut(&100).unwrap().description = Some("Музыкальная служба".into());
         table.update(&data, &Default::default());
         let mut view = ServicesView::default();
+        view.list.sort_column = 0;
         view.list.sort_order = SortOrder::Descending;
         view.update(&table);
         let names = |v: &ServicesView| {

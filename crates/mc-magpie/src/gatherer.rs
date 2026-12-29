@@ -43,6 +43,48 @@ const EVENT_CAPACITY: usize = 64;
 /// Capacity of the UI to gatherer request channel.
 const REQUEST_CAPACITY: usize = 64;
 
+/// Memory in use that is in no process's resident memory. `None`: not reported by the kernel.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct OutsideMemory {
+    /// RAM of GPU buffers, in bytes
+    pub gpu: Option<u64>,
+    /// RAM holding compressed swap (zram), in bytes
+    pub zram: Option<u64>,
+}
+
+impl OutsideMemory {
+    fn read() -> Self {
+        let zram: Vec<u64> = std::fs::read_dir("/sys/block")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|disk| disk.file_name().to_string_lossy().starts_with("zram"))
+            .filter_map(|disk| std::fs::read_to_string(disk.path().join("mm_stat")).ok())
+            .filter_map(|text| zram_memory(&text))
+            .collect();
+        Self {
+            gpu: std::fs::read_to_string("/proc/meminfo")
+                .ok()
+                .and_then(|text| gpu_memory(&text)),
+            zram: (!zram.is_empty()).then(|| zram.iter().sum()),
+        }
+    }
+}
+
+/// `GPUActive` of `/proc/meminfo`
+fn gpu_memory(meminfo: &str) -> Option<u64> {
+    let value = meminfo
+        .lines()
+        .find_map(|line| line.strip_prefix("GPUActive:"))?;
+    let kib: u64 = value.trim().strip_suffix(" kB")?.parse().ok()?;
+    Some(kib * 1024)
+}
+
+/// `mem_used_total`, the third field of `mm_stat`: what the compressed data takes in RAM
+fn zram_memory(mm_stat: &str) -> Option<u64> {
+    mm_stat.split_whitespace().nth(2)?.parse().ok()
+}
+
 /// One complete snapshot of the system state.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Readings {
@@ -73,6 +115,9 @@ pub struct Readings {
     #[serde(default)]
     pub gpu_temperature_sensors: HashMap<String, usize>,
     pub batteries: Vec<Battery>,
+
+    #[serde(default)]
+    pub outside_memory: Option<OutsideMemory>,
 
     pub running_apps: HashMap<String, App>,
     pub running_processes: HashMap<u32, Process>,
@@ -121,6 +166,7 @@ impl Readings {
             gpu_temperature_sensors: HashMap::new(),
             batteries: vec![],
 
+            outside_memory: None,
             running_apps: HashMap::new(),
             running_processes: HashMap::new(),
             host: Default::default(),
@@ -152,6 +198,9 @@ pub enum Request {
     /// Return swapped memory to RAM; progress arrives through [`MagpieClient::take_swap_in`]
     SwapIn(Vec<crate::SwapInTarget>),
     CancelSwapIn,
+    /// Owners of the RAM used by GPU buffers, read as root; the answer arrives through
+    /// [`MagpieClient::take_gpu_memory_owners`]
+    ReadGpuMemoryOwners,
     ReadSpd {
         id: u64,
     },
@@ -473,6 +522,7 @@ impl MagpieClient {
             Request::CancelHardware { id } => return self.hardware.cancel(id),
             Request::SwapIn(targets) => return self.swap_in.load(targets),
             Request::CancelSwapIn => return self.swap_in.cancel(),
+            Request::ReadGpuMemoryOwners => return self.swap_in.read_owners(),
             _ => {}
         }
         match self.requests.try_send(request) {
@@ -510,6 +560,10 @@ impl MagpieClient {
     /// Latest progress or result of [`Request::SwapIn`] since the last call.
     pub fn take_swap_in(&self) -> Option<crate::SwapInStatus> {
         self.swap_in.take_status()
+    }
+
+    pub fn take_gpu_memory_owners(&self) -> Option<crate::GpuMemoryOwners> {
+        self.swap_in.take_owners()
     }
 
     /// Nonblocking invalidation even when critical events are waiting behind UI backpressure.
@@ -638,6 +692,7 @@ fn handle_request(magpie: &Client, outbox: &Outbox, request: Request) {
         | Request::ReadSpd { .. }
         | Request::SwapIn(_)
         | Request::CancelSwapIn
+        | Request::ReadGpuMemoryOwners
         | Request::CancelHardware { .. } => {}
     }
 }
@@ -714,6 +769,7 @@ fn gather_from_magpie(ctx: ThreadCtx) {
                     cgroups.read(&readings.running_processes)
                 );
             }
+            readings.outside_memory = Some(OutsideMemory::read());
         }
 
         let disks = timed!("Disks info", Disks, magpie.disks_snapshot());
@@ -1355,6 +1411,21 @@ fn replay(ctx: ThreadCtx, mut snapshots: impl Iterator<Item = Readings>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn outside_memory_sources_are_parsed() {
+        assert_eq!(
+            gpu_memory("Percpu: 1 kB\nGPUActive:      10942864 kB\nGPUReclaim: 5 kB\n"),
+            Some(10942864 * 1024)
+        );
+        assert_eq!(gpu_memory("Percpu: 1 kB\n"), None);
+        assert_eq!(
+            zram_memory("3139248128 1045030582 1071460352        0 1463644160 8553 1 2 3\n"),
+            Some(1071460352)
+        );
+        assert_eq!(zram_memory(""), None);
+    }
+
     #[test]
     fn ordinary_snapshots_and_refresh_continue_during_held_authorization() {
         let speed = Arc::new(AtomicU64::new(1));

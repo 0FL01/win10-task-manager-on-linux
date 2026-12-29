@@ -27,8 +27,9 @@ use std::time::{Duration, Instant};
 
 use egui::{Align, Context, Key, KeyboardShortcut, Layout, Modifiers, RichText, Ui};
 use mc_core::config::{Config, ConfigWriter};
+use mc_core::format::{DataType, to_human_readable_nice};
 use mc_core::i18n::n_;
-use mc_core::i18n::{LoadedLanguage, LocaleChoice, LocaleLoader, StatusText, i18n};
+use mc_core::i18n::{LoadedLanguage, LocaleChoice, LocaleLoader, StatusText, i18n, i18n_f};
 use mc_magpie::profile::{self, Counter, Phase, Span};
 use mc_magpie::{
     Event, HardwareOperation, HardwareStatus, INTERVAL_STEP, Icon, MagpieClient, Readings, Request,
@@ -505,6 +506,26 @@ impl App {
         self.swap_in.update(status);
     }
 
+    /// Takes these owners of memory for the next snapshot, as if read as root (tests).
+    pub fn set_gpu_memory_owners_for_test(&mut self, owners: Vec<mc_magpie::GpuMemoryOwner>) {
+        self.apps
+            .set_gpu_memory_owners(mc_magpie::GpuMemoryOwners::Read(owners));
+    }
+
+    /// Selected row of the Processes tab while it is open, and whether the row is expanded (tests).
+    pub fn selected_process_row_for_test(&self) -> Option<(String, bool)> {
+        let key = self.apps.selected.clone()?;
+        let expanded = self.apps.expanded.contains(&key);
+        (self.page == MainPage::Processes).then_some((key, expanded))
+    }
+
+    /// Selected row of the Services tab while it is open (tests).
+    pub fn selected_service_for_test(&self) -> Option<String> {
+        (self.page == MainPage::Services)
+            .then(|| self.services_view.selected_key())
+            .flatten()
+    }
+
     /// Adjusts the in-memory settings (tests and benchmarks).
     pub fn configure_for_test(&mut self, f: impl FnOnce(&mut Config)) {
         f(&mut self.config);
@@ -595,6 +616,9 @@ impl App {
             let stage = Span::new(Phase::AppsUpdate);
             self.apps.update(&readings, &gpu);
             drop(stage);
+            if self.page == MainPage::Processes && self.apps.has_gpu_memory_owners() {
+                self.magpie.send(Request::ReadGpuMemoryOwners);
+            }
             let stage = Span::new(Phase::ServicesUpdate);
             self.services.update(&readings, &gpu);
             drop(stage);
@@ -602,6 +626,7 @@ impl App {
             self.details.update(&readings, &gpu);
             drop(stage);
             let _stage = Span::new(Phase::ServicesViewUpdate);
+            self.services_view.set_groups(self.apps.service_groups());
             self.services_view.update(&self.services);
         }
         self.grid_offset = self.grid_offset.wrapping_add(1);
@@ -787,6 +812,19 @@ impl App {
             let finished = !status.is_active();
             self.swap_in.update(status);
             if finished {
+                self.apply_next = true;
+                self.magpie.send(Request::RefreshNow);
+            }
+        }
+
+        if let Some(owners) = self.magpie.take_gpu_memory_owners() {
+            let first = !self.apps.has_gpu_memory_owners();
+            if let Some(error) = self.apps.set_gpu_memory_owners(owners) {
+                self.swap_in
+                    .show_error(i18n("Memory without a known owner"), error);
+            }
+            // Later answers wait for the next snapshot, which asks again
+            if first {
                 self.apply_next = true;
                 self.magpie.send(Request::RefreshNow);
             }
@@ -979,6 +1017,14 @@ impl App {
             Command::OpenUrl(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
             Command::OpenDialog(dialog) => self.dialogs.open(dialog, &self.magpie),
             Command::SetPage(page) => self.set_page(page),
+            Command::GoToService(key) => {
+                self.set_page(MainPage::Services);
+                self.services_view.go_to(key);
+            }
+            Command::GoToServiceGroup(service) => {
+                self.set_page(MainPage::Processes);
+                self.apps.open_service_group(&service);
+            }
             Command::SetAlwaysOnTop(enabled) => match self.always_on_top.mode {
                 AlwaysOnTopMode::Viewport => {
                     ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(if enabled {
@@ -1718,6 +1764,18 @@ impl App {
         if !graph_summary && chrome::details_toggle(ui, window, line_y, &toggle, expanded).clicked()
         {
             self.toggle_fewer_details(&ctx);
+        }
+        if !compact
+            && self.page == MainPage::Processes
+            && let Some(bytes) = self.apps.unowned_memory()
+        {
+            let size = to_human_readable_nice(bytes as f32, &DataType::MemoryBytes);
+            let label = i18n_f("{} of memory has no known owner. Find it as root", &[&size]);
+            if chrome::footer_alert(ui, window, line_y, &toggle, &label).clicked()
+                && self.apps.start_unlocking()
+            {
+                commands.push(Command::Magpie(Request::ReadGpuMemoryOwners));
+            }
         }
         if !compact && self.page == MainPage::Details {
             let pid = self.details.selected_pid();
