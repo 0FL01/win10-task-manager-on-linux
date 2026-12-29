@@ -750,6 +750,16 @@ impl ProcessesPage {
                     cx.commands
                         .extend(table.process_action(Request::KillProcesses));
                 }
+                let swap_in = table.swap_in_request(&key, expanded);
+                if menu::item(
+                    ui,
+                    &i18n("Return from swap to memory"),
+                    "",
+                    swap_in.is_some(),
+                ) && let Some(request) = swap_in
+                {
+                    cx.send(Command::SwapIn(request));
+                }
                 menu::separator(ui);
                 if menu::item(ui, &i18n("Properties"), "", true) {
                     cx.send(Command::OpenDialog(Dialog::ProcessDetails(key.clone())));

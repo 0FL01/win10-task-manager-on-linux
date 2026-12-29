@@ -28,6 +28,7 @@ pub mod dialogs;
 pub mod icons;
 pub mod perf;
 pub mod smart;
+mod swap_in;
 pub mod table;
 pub mod win10;
 mod window_geometry;

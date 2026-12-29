@@ -2531,6 +2531,36 @@ msgstr "Controlegroepen"
 msgid "Control group"
 msgstr "Controlegroep"
 
+#: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
+msgid "Return from swap to memory"
+msgstr ""
+
+#: crates/mc-ui/src/swap_in.rs
+msgid "Waiting for authorization…"
+msgstr ""
+
+#: crates/mc-ui/src/swap_in.rs
+#, rust-format
+msgid "Not enough available memory: {} in swap, {} can be used."
+msgstr ""
+
+#: crates/mc-ui/src/swap_in.rs
+#, rust-format
+msgid "Stopped to keep memory available for other programs. Left in swap: {}."
+msgstr ""
+
+#: crates/mc-ui/src/swap_in.rs
+msgid "Authorization was not granted."
+msgstr ""
+
+#: crates/mc-ui/src/swap_in.rs
+msgid "Not available for recorded data and in the Flatpak build."
+msgstr ""
+
+#: crates/mc-ui/src/app.rs
+msgid "The request could not be queued. Try again."
+msgstr ""
+
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"
 msgstr "Uitgeschakeld"

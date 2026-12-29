@@ -149,6 +149,9 @@ pub enum Request {
     EjectDisk(String),
     SmartData(String),
     AboutSystem,
+    /// Return swapped memory to RAM; progress arrives through [`MagpieClient::take_swap_in`]
+    SwapIn(Vec<crate::SwapInTarget>),
+    CancelSwapIn,
     ReadSpd {
         id: u64,
     },
@@ -330,6 +333,7 @@ pub struct MagpieClient {
     events: Receiver<Event>,
     readings: Arc<crate::LatestSlot<Readings>>,
     hardware: crate::hardware_worker::Handle,
+    swap_in: crate::swap_in::Handle,
 }
 
 impl Drop for MagpieClient {
@@ -371,7 +375,7 @@ impl MagpieClient {
 
     fn spawn(
         waker: Waker,
-        hardware_available: bool,
+        host_available: bool,
         body: impl FnOnce(ThreadCtx) + Send + 'static,
     ) -> Self {
         let speed = Arc::new(AtomicU64::new(
@@ -384,7 +388,7 @@ impl MagpieClient {
         let (req_tx, req_rx) = mpsc::sync_channel(REQUEST_CAPACITY);
         let (ev_tx, ev_rx) = mpsc::sync_channel(EVENT_CAPACITY);
         let hardware = crate::hardware_worker::Handle::spawn(
-            hardware_available,
+            host_available,
             running.clone(),
             speed.clone(),
             ev_tx.clone(),
@@ -400,6 +404,7 @@ impl MagpieClient {
             }));
         }
 
+        let swap_in = crate::swap_in::Handle::new(host_available, waker.clone());
         let ctx = ThreadCtx {
             requests: req_rx,
             outbox: Outbox {
@@ -428,6 +433,7 @@ impl MagpieClient {
             events: ev_rx,
             readings,
             hardware,
+            swap_in,
         }
     }
 
@@ -465,6 +471,8 @@ impl MagpieClient {
                 )
             }
             Request::CancelHardware { id } => return self.hardware.cancel(id),
+            Request::SwapIn(targets) => return self.swap_in.load(targets),
+            Request::CancelSwapIn => return self.swap_in.cancel(),
             _ => {}
         }
         match self.requests.try_send(request) {
@@ -497,6 +505,11 @@ impl MagpieClient {
 
     pub fn try_event(&self) -> Option<Event> {
         self.events.try_recv().ok()
+    }
+
+    /// Latest progress or result of [`Request::SwapIn`] since the last call.
+    pub fn take_swap_in(&self) -> Option<crate::SwapInStatus> {
+        self.swap_in.take_status()
     }
 
     /// Nonblocking invalidation even when critical events are waiting behind UI backpressure.
@@ -623,6 +636,8 @@ fn handle_request(magpie: &Client, outbox: &Outbox, request: Request) {
         Request::SetHardwareAccess { .. }
         | Request::InstallHardwareService { .. }
         | Request::ReadSpd { .. }
+        | Request::SwapIn(_)
+        | Request::CancelSwapIn
         | Request::CancelHardware { .. } => {}
     }
 }
@@ -1370,6 +1385,7 @@ mod tests {
         let thread = std::thread::spawn(move || {
             replay_fixtures(ctx, crate::synthetic_series(2, 1), HashMap::new())
         });
+        let swap_in = crate::swap_in::Handle::new(false, Arc::new(|| {}));
         let client = MagpieClient {
             speed,
             reduced_activity,
@@ -1379,6 +1395,7 @@ mod tests {
             events: event_receiver,
             readings,
             hardware,
+            swap_in,
         };
         let deadline = Instant::now() + Duration::from_secs(2);
         while client.readings_stats().0 < 2 {

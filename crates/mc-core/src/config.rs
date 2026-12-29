@@ -174,7 +174,7 @@ impl Default for Config {
             apps_page_sorting_column_name: String::new(),
             apps_page_sorting_order: SortOrder::None,
             apps_page_column_order: String::new(),
-            apps_page_visible_columns: "cpu;memory;drive;network;gpu;gpu_engine".into(),
+            apps_page_visible_columns: "cpu;memory;swap;drive;network;gpu;gpu_engine".into(),
             apps_page_group_by_type: true,
             apps_page_column_widths: String::new(),
             // The root control group and PID 1
@@ -282,7 +282,7 @@ impl Config {
     /// defaults (and a warning) so a broken file never prevents startup.
     /// Applies the Win10 interface defaults once to settings written by older versions: the
     /// reference window size when the stored one is smaller than `min_size`, per-processor CPU
-    /// graphs without the bottom graph, swap graph hidden, GPU columns, virtual network adapters
+    /// graphs without the bottom graph, swap graph hidden, GPU and Swap columns, virtual network adapters
     /// (Docker, bridges, veth, Multipass) hidden. Returns `true` if anything changed.
     pub fn migrate_layout(&mut self, min_size: [i32; 2]) -> bool {
         if self.layout_version >= LAYOUT_VERSION {
@@ -300,7 +300,13 @@ impl Config {
             self.performance_page_memory_swap_visible =
                 defaults.performance_page_memory_swap_visible;
         }
-        if self.layout_version < 3 && self.apps_page_visible_columns == "cpu;memory;drive;network" {
+        // Only the defaults of older versions are replaced, not a set chosen by the user
+        let old_default_columns = match self.apps_page_visible_columns.as_str() {
+            "cpu;memory;drive;network" => self.layout_version < 3,
+            "cpu;memory;drive;network;gpu;gpu_engine" => self.layout_version < 5,
+            _ => false,
+        };
+        if old_default_columns {
             self.apps_page_visible_columns = defaults.apps_page_visible_columns;
         }
         if self.layout_version < 4 {
@@ -575,6 +581,29 @@ mod tests {
                 .unwrap();
         custom.migrate_layout([760, 540]);
         assert_eq!(custom.apps_page_visible_columns, "cpu;memory;pid");
+    }
+
+    #[test]
+    fn swap_column_is_added_once_without_replacing_custom_columns() {
+        let load = |columns: &str| {
+            let mut config = Config::from_toml(&format!(
+                "layout-version=4\napps-page-visible-columns='{columns}'\n"
+            ))
+            .unwrap();
+            assert!(config.migrate_layout([760, 540]));
+            config
+        };
+        let mut old = load("cpu;memory;drive;network;gpu;gpu_engine");
+        assert_eq!(
+            old.apps_page_visible_columns,
+            Config::default().apps_page_visible_columns
+        );
+        old.apps_page_visible_columns = "cpu;memory;drive;network;gpu;gpu_engine".into();
+        assert!(!old.migrate_layout([760, 540]), "a later choice is kept");
+        assert_eq!(
+            load("cpu;memory;gpu").apps_page_visible_columns,
+            "cpu;memory;gpu"
+        );
     }
 
     #[test]

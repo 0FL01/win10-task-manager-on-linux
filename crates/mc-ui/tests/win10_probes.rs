@@ -539,7 +539,7 @@ fn network_header_click_sorts() {
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    let at = egui::pos2(490., 110.);
+    let at = egui::pos2(563., 110.);
     harness.event(egui::Event::PointerMoved(at));
     harness.run_steps(1);
     for pressed in [true, false] {
@@ -604,8 +604,17 @@ fn performance_harness(
     reading: mc_magpie::Readings,
     pixels_per_point: f32,
 ) -> Harness<'static, Option<App>> {
+    page_harness("performance-page", config, reading, pixels_per_point)
+}
+
+fn page_harness(
+    page: &str,
+    config: Config,
+    reading: mc_magpie::Readings,
+    pixels_per_point: f32,
+) -> Harness<'static, Option<App>> {
     let config = Config {
-        window_selected_page: "performance-page".into(),
+        window_selected_page: page.into(),
         ..config
     };
     let mut harness = Harness::builder()
@@ -1443,10 +1452,10 @@ fn ui_state_survives_restart() {
         wait_ready(&mut h);
         // Widen CPU: its separator 308 → 340
         drag(&mut h, egui::pos2(308., 110.), egui::pos2(340., 110.));
-        // Network header (now 487–558) dropped onto Memory (341–412)
-        drag(&mut h, egui::pos2(520., 110.), egui::pos2(370., 110.));
-        // Sort by Disk (now 487–558)
-        click(&mut h, egui::pos2(520., 110.));
+        // Network header (now 560–631) dropped onto Memory (341–412)
+        drag(&mut h, egui::pos2(593., 110.), egui::pos2(370., 110.));
+        // Sort by Disk (now 560–631)
+        click(&mut h, egui::pos2(593., 110.));
         // Collapse "Processes" (header row 9 at y 386)
         let row = egui::pos2(100., 400.);
         h.event(egui::Event::PointerMoved(row));
@@ -1468,7 +1477,7 @@ fn ui_state_survives_restart() {
     assert!(
         saved
             .apps_page_column_order
-            .starts_with("name;cpu;network;memory;drive"),
+            .starts_with("name;cpu;network;memory;swap;drive"),
         "{}",
         saved.apps_page_column_order
     );
@@ -1492,6 +1501,114 @@ fn ui_state_survives_restart() {
     assert_ne!(hex(&image, 340, 110), "#ffffff");
     assert_eq!(hex(&image, 308, 110), "#ffffff");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn swap_return_shows_progress() {
+    let status = |app: &mut App| {
+        app.show_swap_in_for_test(mc_magpie::SwapInStatus::Running {
+            done: 300 << 20,
+            total: 1200 << 20,
+        });
+    };
+    let image = render_with("apps-page", "swap-in-progress", (1030., 705.), 0, status);
+    let filled = image
+        .pixels()
+        .filter(|p| p.0[..3] == [0x26, 0xa5, 0x41])
+        .count();
+    let (width, height) = (filled / 13, 13);
+    assert_eq!(
+        filled,
+        width * height,
+        "a filled rectangle inside the border"
+    );
+    assert!((75..=95).contains(&width), "a quarter of the bar: {width}");
+}
+
+/// Dialogs have one background, without a grey strip under the buttons.
+#[test]
+fn dialog_buttons_are_on_the_body_background() {
+    let light = |app: &mut App| {
+        app.show_swap_in_for_test(mc_magpie::SwapInStatus::NotAuthorized);
+    };
+    let dark = |app: &mut App| {
+        app.configure_for_test(|config| config.theme = mc_core::config::Theme::Dark);
+        app.show_swap_in_for_test(mc_magpie::SwapInStatus::NotAuthorized);
+    };
+    let check = |name, setup, background| {
+        let image = render_with("apps-page", name, (1030., 705.), 0, setup);
+        // Left of the button, over a coloured column of the table
+        assert_eq!(
+            &image.get_pixel(400, 415).0[..3],
+            &[background; 3],
+            "{name}"
+        );
+    };
+    check("-dialog-light", light, 0xff);
+    check("-dialog-dark", dark, 0x20);
+}
+
+/// The row menu offers the return from swap only where the row shows swapped memory.
+#[test]
+fn swap_returns_to_memory_from_the_row_menu() {
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    const ITEM: &str = "Return from swap to memory";
+    // worker-0000 is the first row below systemd
+    let row = egui::pos2(100., 456.);
+    for (name, swapped, message) in [
+        ("none", 0, None),
+        (
+            "unavailable",
+            300 << 20,
+            Some("Not available for recorded data and in the Flatpak build."),
+        ),
+        (
+            "too-large",
+            1 << 40,
+            Some("Not enough available memory: 1.00 TiB in swap"),
+        ),
+    ] {
+        let mut reading = mc_magpie::synthetic_readings(0, 50);
+        let process = reading.running_processes.get_mut(&100).unwrap();
+        process.usage_stats.swap_usage = swapped;
+        let mut h = page_harness("apps-page", Config::default(), reading, 1.);
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerMoved(row));
+            h.event(egui::Event::PointerButton {
+                pos: row,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        h.run_steps(4);
+        h.render()
+            .unwrap()
+            .save(out.join(format!("win10-swap-in-{name}-menu.png")))
+            .unwrap();
+        let item = h
+            .output()
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text == ITEM => Some(t.pos),
+                _ => None,
+            })
+            .expect("the row menu is open");
+        click(&mut h, item + egui::vec2(4., 4.));
+        // The answer comes from another thread's slot, applied by the next pass
+        h.run_steps(4);
+        h.render()
+            .unwrap()
+            .save(out.join(format!("win10-swap-in-{name}-dialog.png")))
+            .unwrap();
+        let shown = h.output().shapes.iter().any(|s| match &s.shape {
+            egui::Shape::Text(t) => message.is_some_and(|m| t.galley.job.text.starts_with(m)),
+            _ => false,
+        });
+        assert_eq!(shown, message.is_some(), "{name}");
+    }
 }
 
 /// A resized window keeps its size after a restart (the size is read from the content area,

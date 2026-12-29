@@ -91,6 +91,10 @@ pub const BUTTON_HOVER_FILL: Color32 = rgb(0xe5f1fb);
 /// own: pressed button
 pub const BUTTON_PRESSED_BORDER: Color32 = rgb(0x005499);
 pub const BUTTON_PRESSED_FILL: Color32 = rgb(0xcce4f7);
+/// own: button on the white background of a dialog
+pub const DIALOG_BUTTON_BORDER: Color32 = rgb(0xcccccc);
+/// own: filled part of a progress bar
+pub const PROGRESS: Color32 = rgb(0x26a541);
 pub const BUTTON_DISABLED_BORDER: Color32 = rgb(0xbfbfbf);
 pub const BUTTON_DISABLED_FILL: Color32 = rgb(0xcccccc);
 pub const LINK: Color32 = rgb(0x0066cc);

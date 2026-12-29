@@ -223,6 +223,14 @@ Disabling monitoring revokes a permanent grant or ends the temporary helper. Sta
 sampling never ask for a password. The GUI and magpie stay unprivileged.
 Available sources and installation details are in [hardware monitoring](docs/hardware-monitoring.md).
 
+### Returning swapped memory
+
+Processes shows a Swap column by default. "Return from swap to memory" in a row's context menu
+reads the swapped memory of what the row shows back into RAM: of the whole branch when the row is
+collapsed, of the process alone when it is expanded. A password is asked once per run, because
+reading another process's memory needs root. It needs Linux 6.7, keeps 2 GiB of RAM available and
+does not work in the Flatpak build.
+
 ### Peripheral batteries
 
 Performance's Batteries page combines UPower with readable batteries from

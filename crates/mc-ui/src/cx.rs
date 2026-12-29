@@ -85,6 +85,8 @@ pub enum Dialog {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     Magpie(Request),
+    /// Return the swapped memory of a table row to RAM
+    SwapIn(crate::swap_in::SwapInRequest),
     CopyText(String),
     OpenUrl(String),
     OpenDialog(Dialog),
