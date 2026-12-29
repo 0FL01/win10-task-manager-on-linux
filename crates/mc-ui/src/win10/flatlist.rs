@@ -431,6 +431,38 @@ struct Gear {
     hole: f32,
 }
 
+/// Geometry independent of the row, scale and theme. There are exactly three
+/// fixed gear outlines in the UI, so keep one immutable template of each.
+struct GearTemplate {
+    samples: Vec<(egui::Vec2, f32)>,
+    indices: Vec<u32>,
+}
+
+impl GearTemplate {
+    fn new(gear: &Gear) -> Self {
+        let steps = gear.teeth as u32 * 12;
+        let mut samples = Vec::with_capacity(steps as usize);
+        let mut indices = Vec::with_capacity(steps as usize * 18);
+        for step in 0..steps {
+            let angle = step as f32 * std::f32::consts::TAU / steps as f32;
+            samples.push((egui::Vec2::angled(angle), gear.outline(angle)));
+            let base = step * 4;
+            let next = (base + 4) % (steps * 4);
+            for ring in 0..3 {
+                indices.extend_from_slice(&[
+                    base + ring,
+                    base + ring + 1,
+                    next + ring,
+                    next + ring,
+                    base + ring + 1,
+                    next + ring + 1,
+                ]);
+            }
+        }
+        Self { samples, indices }
+    }
+}
+
 impl Gear {
     /// Pitch radius per tooth. The same for both gears, otherwise they could not turn together.
     const MODULE: f32 = 0.48;
@@ -469,32 +501,44 @@ impl Gear {
             + Self::WAVE * (self.teeth as f32 * (angle - self.turn)).cos()
     }
 
-    fn paint(&self, painter: &egui::Painter, center: Pos2, unit: f32, color: egui::Color32) {
-        let soft = 0.5 / painter.pixels_per_point(); // half of an antialiased edge
+    fn mesh(
+        &self,
+        template: &GearTemplate,
+        center: Pos2,
+        unit: f32,
+        soft: f32,
+        color: egui::Color32,
+    ) -> egui::Mesh {
         let hole = self.hole * unit;
-        let steps = self.teeth as u32 * 12;
-        let mut mesh = egui::Mesh::default();
-        for step in 0..steps {
-            let angle = step as f32 * std::f32::consts::TAU / steps as f32;
-            let edge = self.outline(angle) * unit;
-            let rings = [
+        let mut mesh = egui::Mesh {
+            vertices: Vec::with_capacity(template.samples.len() * 4),
+            indices: template.indices.clone(),
+            ..Default::default()
+        };
+        for &(direction, edge) in &template.samples {
+            let edge = edge * unit;
+            for (radius, color) in [
                 (hole - soft, egui::Color32::TRANSPARENT),
                 (hole + soft, color),
                 (edge - soft, color),
                 (edge + soft, egui::Color32::TRANSPARENT),
-            ];
-            let base = mesh.vertices.len() as u32;
-            let count = rings.len() as u32;
-            for (radius, color) in rings {
-                mesh.colored_vertex(center + egui::Vec2::angled(angle) * radius, color);
-            }
-            let next = (base + count) % (steps * count);
-            for ring in 0..count - 1 {
-                mesh.add_triangle(base + ring, base + ring + 1, next + ring);
-                mesh.add_triangle(next + ring, base + ring + 1, next + ring + 1);
+            ] {
+                mesh.colored_vertex(center + direction * radius, color);
             }
         }
-        painter.add(mesh);
+        mesh
+    }
+
+    fn paint(
+        &self,
+        template: &GearTemplate,
+        painter: &egui::Painter,
+        center: Pos2,
+        unit: f32,
+        color: egui::Color32,
+    ) {
+        let soft = 0.5 / painter.pixels_per_point(); // half of an antialiased edge
+        painter.add(self.mesh(template, center, unit, soft, color));
     }
 }
 
@@ -507,9 +551,17 @@ pub fn service_glyph(painter: &egui::Painter, rect: Rect) {
     // The centre of the large gear on a whole physical pixel keeps its opposite teeth equal
     let center = (rect.min.to_vec2() + large.center * unit) * ppp;
     let origin = center.round() / ppp - large.center * unit;
-    for gear in [large, small] {
+    static LARGE: std::sync::OnceLock<GearTemplate> = std::sync::OnceLock::new();
+    static SMALL: std::sync::OnceLock<GearTemplate> = std::sync::OnceLock::new();
+    for (gear, cache) in [(large, &LARGE), (small, &SMALL)] {
         let center = (origin + gear.center * unit).to_pos2();
-        gear.paint(painter, center, unit, color);
+        gear.paint(
+            cache.get_or_init(|| GearTemplate::new(&gear)),
+            painter,
+            center,
+            unit,
+            color,
+        );
     }
 }
 
@@ -522,7 +574,14 @@ pub(super) fn small_gear(painter: &egui::Painter, center: Pos2, unit: f32) {
         ..small
     };
     let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);
-    gear.paint(painter, center, unit, color);
+    static TEMPLATE: std::sync::OnceLock<GearTemplate> = std::sync::OnceLock::new();
+    gear.paint(
+        TEMPLATE.get_or_init(|| GearTemplate::new(&gear)),
+        painter,
+        center,
+        unit,
+        color,
+    );
 }
 
 #[cfg(test)]
@@ -530,6 +589,62 @@ mod tests {
     use super::*;
 
     const IDS: [&str; 4] = ["name", "pid", "cpu", "memory"];
+
+    #[test]
+    fn cached_gear_mesh_matches_the_original_at_all_tested_scales_and_colours() {
+        let original = |gear: &Gear, center: Pos2, unit: f32, soft: f32, color| {
+            let hole = gear.hole * unit;
+            let steps = gear.teeth as u32 * 12;
+            let mut mesh = egui::Mesh::default();
+            for step in 0..steps {
+                let angle = step as f32 * std::f32::consts::TAU / steps as f32;
+                let edge = gear.outline(angle) * unit;
+                let rings = [
+                    (hole - soft, egui::Color32::TRANSPARENT),
+                    (hole + soft, color),
+                    (edge - soft, color),
+                    (edge + soft, egui::Color32::TRANSPARENT),
+                ];
+                let base = mesh.vertices.len() as u32;
+                let count = rings.len() as u32;
+                for (radius, color) in rings {
+                    mesh.colored_vertex(center + egui::Vec2::angled(angle) * radius, color);
+                }
+                let next = (base + count) % (steps * count);
+                for ring in 0..count - 1 {
+                    mesh.add_triangle(base + ring, base + ring + 1, next + ring);
+                    mesh.add_triangle(next + ring, base + ring + 1, next + ring + 1);
+                }
+            }
+            mesh
+        };
+        let [large, small] = Gear::pair();
+        let [_, alone_base] = Gear::pair();
+        let alone = Gear {
+            turn: std::f32::consts::FRAC_PI_2,
+            ..alone_base
+        };
+        for gear in [large, small, alone] {
+            let template = GearTemplate::new(&gear);
+            for ppp in [0.75, 1., 1.25, 1.5, 2., 4.] {
+                for unit in [0.5, 1., 1.25] {
+                    for color in [
+                        egui::Color32::WHITE,
+                        pal::SERVICES_ICON,
+                        egui::Color32::BLACK,
+                    ] {
+                        let center = egui::pos2(11.25, 28.5);
+                        let soft = 0.5 / ppp;
+                        let a = original(&gear, center, unit, soft, color);
+                        let b = gear.mesh(&template, center, unit, soft, color);
+                        assert_eq!(a.vertices, b.vertices, "{ppp}/{unit}/{color:?}");
+                        assert_eq!(a.indices, b.indices);
+                        assert_eq!(a.texture_id, b.texture_id);
+                    }
+                }
+            }
+        }
+    }
 
     /// The two gears of the service icon could really turn together.
     #[test]
