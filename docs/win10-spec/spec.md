@@ -270,9 +270,11 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   Default sort: Memory, descending (own design).
 - Section "System" (own design), second after Apps, without a count: the whole machine under its host
   name with the totals of the Performance tab. Rows below: Processes (all of them, one row), the RAM
-  used for the GPU without a known owner, slab, page tables, kernel stacks, per-CPU data, zram, and
+  used for the GPU without a known owner, the RAM the GPU driver keeps for reuse, slab, page tables, kernel stacks, per-CPU data, zram, and
   Other, what belongs to none of them. Columns that do not apply show "—" on the lightest heat colour,
   the same as every unknown value.
+- The menu of the row "RAM kept by the GPU driver for reuse" has one item, "Return to the system"
+  (own design): the root helper gives that RAM back, with the dialog of "Return from swap to memory".
 - Double click on a value of a row with children (own design): opens the branch down to the process
   that itself uses the most of that resource, selects it and scrolls to it. On the name, or when
   nobody uses the resource, it opens or closes the row.

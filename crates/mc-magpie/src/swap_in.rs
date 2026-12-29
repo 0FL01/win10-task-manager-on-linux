@@ -37,6 +37,7 @@ pub enum SwapInOutcome {
     LowMemory,
 }
 
+/// State of a job of the root helper: a return from swap or a release of the GPU driver's pool.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SwapInStatus {
     Authorizing,
@@ -45,7 +46,7 @@ pub enum SwapInStatus {
         done: u64,
         total: u64,
     },
-    /// Swapped bytes of the processes before and after
+    /// Swapped bytes of the processes, or bytes of the pool, before and after
     Finished {
         outcome: SwapInOutcome,
         before: u64,
@@ -148,7 +149,8 @@ fn privileged_helper() -> Command {
 }
 
 enum Message {
-    Load(Vec<SwapInTarget>),
+    /// Command line for the helper
+    Job(String),
     Owners,
     Cancel,
     Close,
@@ -178,12 +180,21 @@ impl Handle {
 
     /// Returns `false` if the request had to be dropped.
     pub fn load(&self, targets: Vec<SwapInTarget>) -> bool {
+        self.job(load_line(&targets))
+    }
+
+    /// Returns the RAM that the GPU driver keeps for reuse to the system.
+    pub fn release_gpu_pool(&self) -> bool {
+        self.job("release-gpu-pool\n".to_owned())
+    }
+
+    fn job(&self, line: String) -> bool {
         let Some(helper) = self.helper else {
             self.status.publish(SwapInStatus::Unavailable);
             (self.waker)();
             return true;
         };
-        self.submit(helper, Message::Load(targets))
+        self.submit(helper, Message::Job(line))
     }
 
     /// Asks for the owners of the RAM used by GPU buffers.
@@ -270,7 +281,7 @@ struct Worker {
     retired: Vec<(u64, Child)>,
     started: u64,
     /// Request to send once the helper is ready
-    waiting: Option<Vec<SwapInTarget>>,
+    waiting: Option<String>,
     active: bool,
 }
 
@@ -278,8 +289,8 @@ impl Worker {
     fn run(mut self) {
         while let Ok(message) = self.messages.recv() {
             match message {
-                Message::Load(_) if self.active => {}
-                Message::Load(targets) => self.load_or_fail(targets),
+                Message::Job(_) if self.active => {}
+                Message::Job(line) => self.start_or_fail(line),
                 Message::Owners => self.read_owners(),
                 Message::Cancel => self.cancel(),
                 Message::Close => return self.retire(),
@@ -316,24 +327,24 @@ impl Worker {
         }
     }
 
-    fn load_or_fail(&mut self, targets: Vec<SwapInTarget>) {
-        if let Err(error) = self.load(targets) {
+    fn start_or_fail(&mut self, line: String) {
+        if let Err(error) = self.start(line) {
             self.retire();
             self.publish(SwapInStatus::Failed(error.to_string()));
         }
     }
 
-    fn load(&mut self, targets: Vec<SwapInTarget>) -> std::io::Result<()> {
+    fn start(&mut self, line: String) -> std::io::Result<()> {
         match &mut self.session {
             Some(session) if session.ready => {
-                session.stdin.write_all(load_line(&targets).as_bytes())?;
+                session.stdin.write_all(line.as_bytes())?;
                 self.publish(SwapInStatus::Running { done: 0, total: 0 });
             }
             session => {
                 if session.is_none() {
                     self.start_helper()?;
                 }
-                self.waiting = Some(targets);
+                self.waiting = Some(line);
                 self.publish(SwapInStatus::Authorizing);
             }
         }
@@ -422,8 +433,8 @@ impl Worker {
                     // A write error also ends the helper's output, reported there
                     let _ = session.stdin.write_all(b"owners\n");
                 }
-                if let Some(targets) = self.waiting.take() {
-                    self.load_or_fail(targets);
+                if let Some(line) = self.waiting.take() {
+                    self.start_or_fail(line);
                 }
             }
             Some(Reply::Status(status)) => self.publish(status),

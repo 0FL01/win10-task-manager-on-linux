@@ -87,6 +87,8 @@ pub enum Command {
     Magpie(Request),
     /// Return the swapped memory of a table row to RAM
     SwapIn(crate::swap_in::SwapInRequest),
+    /// Return the RAM the GPU driver keeps for reuse to the system
+    ReleaseGpuPool,
     CopyText(String),
     OpenUrl(String),
     OpenDialog(Dialog),

@@ -1013,6 +1013,14 @@ impl App {
                         .fail(i18n("The request could not be queued. Try again."));
                 }
             }
+            Command::ReleaseGpuPool => {
+                if let Some(request) = self.swap_in.start_gpu_pool_release()
+                    && !self.magpie.send(request)
+                {
+                    self.swap_in
+                        .fail(i18n("The request could not be queued. Try again."));
+                }
+            }
             Command::CopyText(text) => ctx.copy_text(text),
             Command::OpenUrl(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
             Command::OpenDialog(dialog) => self.dialogs.open(dialog, &self.magpie),

@@ -100,6 +100,21 @@ class GpuOwners(unittest.TestCase):
                 self.assertEqual(list(swap_in.gpu_owners(proc)), [(3, 7, 5120), (4, 7, 6144)])
 
 
+class GpuPool(unittest.TestCase):
+    def test_the_pool_is_read_and_released(self):
+        with tempfile.TemporaryDirectory() as directory:
+            meminfo, drop_caches = f"{directory}/meminfo", f"{directory}/drop_caches"
+            with open(meminfo, "w") as file:
+                file.write("GPUActive:   5 kB\nGPUReclaim:   7 kB\n")
+            self.assertEqual(swap_in.gpu_pool(meminfo), 7 << 10)
+            with (unittest.mock.patch.object(swap_in, "send") as send,
+                  unittest.mock.patch.object(swap_in, "gpu_pool", side_effect=[9, 1])):
+                swap_in.release_gpu_pool(drop_caches)
+            send.assert_called_once_with("finished completed 9 1")
+            with open(drop_caches) as file:
+                self.assertEqual(file.read(), "2")
+
+
 class RealSwap(unittest.TestCase):
     def setUp(self):
         try:

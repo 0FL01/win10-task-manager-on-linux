@@ -719,7 +719,7 @@ mod tests {
         let mut offered = |table: &mut TableView, unowned| {
             readings.outside_memory = Some(mc_magpie::OutsideMemory {
                 gpu: Some(unowned),
-                zram: None,
+                ..Default::default()
             });
             table.update(&readings, &Default::default());
             table.unowned_memory()

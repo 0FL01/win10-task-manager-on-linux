@@ -8,6 +8,12 @@ kernel counts it in no process's RSS. The rest is kernel memory and zram.
 - A section "System" splits the machine: all processes, the parts the kernel counts itself, and
   "Other" as the remainder. Its totals are those of the Performance tab. A resource may repeat
   between sections, never inside one.
+- RAM the GPU driver has freed but keeps for its next buffers (`GPUReclaim`) has a row of its own.
+  The kernel can take it back, but `MemAvailable` does not include it, so it counts as used: 6.2 of
+  17.2 GiB right after a desktop session ended. Before that it was hidden in "Other". Its menu
+  returns the RAM (`2` to `/proc/sys/vm/drop_caches`, as root): 6.5 GiB became 12 MiB. This also
+  drops the caches of file names, which fill again by themselves; there is no way to free the pool
+  alone.
 - Columns go by the physical medium: CPU Memory is what is in the RAM, GPU Memory only what is on
   the adapter. The sum of both is a hidden column, "Total GPU memory".
 - RAM used for the GPU is added to the processes that own it, in every section and in Properties.

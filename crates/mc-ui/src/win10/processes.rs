@@ -783,8 +783,15 @@ impl ProcessesPage {
         let service = node.linked_service.clone();
         // Keep all UI entry points in agreement with the actual action guard.
         let can_end = table.can_process_action();
+        let gpu_pool = node.is_gpu_pool();
         let mut open = true;
         menu::context(ui, Id::new("processes-row-menu"), pos, &mut open, |ui| {
+            if gpu_pool {
+                if menu::item(ui, &i18n("Return to the system"), "", true) {
+                    cx.send(Command::ReleaseGpuPool);
+                }
+                return;
+            }
             if has_children
                 && menu::item(
                     ui,

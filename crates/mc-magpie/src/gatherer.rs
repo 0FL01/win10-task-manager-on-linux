@@ -48,6 +48,9 @@ const REQUEST_CAPACITY: usize = 64;
 pub struct OutsideMemory {
     /// RAM of GPU buffers, in bytes
     pub gpu: Option<u64>,
+    /// RAM the GPU driver has freed but keeps for its next buffers, in bytes. The kernel can take
+    /// it back when memory runs low, but does not count it as available.
+    pub gpu_pool: Option<u64>,
     /// RAM holding compressed swap (zram), in bytes
     pub zram: Option<u64>,
 }
@@ -62,20 +65,18 @@ impl OutsideMemory {
             .filter_map(|disk| std::fs::read_to_string(disk.path().join("mm_stat")).ok())
             .filter_map(|text| zram_memory(&text))
             .collect();
+        let meminfo = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
         Self {
-            gpu: std::fs::read_to_string("/proc/meminfo")
-                .ok()
-                .and_then(|text| gpu_memory(&text)),
+            gpu: meminfo_bytes(&meminfo, "GPUActive:"),
+            gpu_pool: meminfo_bytes(&meminfo, "GPUReclaim:"),
             zram: (!zram.is_empty()).then(|| zram.iter().sum()),
         }
     }
 }
 
-/// `GPUActive` of `/proc/meminfo`
-fn gpu_memory(meminfo: &str) -> Option<u64> {
-    let value = meminfo
-        .lines()
-        .find_map(|line| line.strip_prefix("GPUActive:"))?;
+/// A line of `/proc/meminfo`, in bytes
+fn meminfo_bytes(meminfo: &str, name: &str) -> Option<u64> {
+    let value = meminfo.lines().find_map(|line| line.strip_prefix(name))?;
     let kib: u64 = value.trim().strip_suffix(" kB")?.parse().ok()?;
     Some(kib * 1024)
 }
@@ -198,6 +199,8 @@ pub enum Request {
     /// Return swapped memory to RAM; progress arrives through [`MagpieClient::take_swap_in`]
     SwapIn(Vec<crate::SwapInTarget>),
     CancelSwapIn,
+    /// Return the RAM the GPU driver keeps for reuse; progress arrives like that of `SwapIn`
+    ReleaseGpuPool,
     /// Owners of the RAM used by GPU buffers, read as root; the answer arrives through
     /// [`MagpieClient::take_gpu_memory_owners`]
     ReadGpuMemoryOwners,
@@ -522,6 +525,7 @@ impl MagpieClient {
             Request::CancelHardware { id } => return self.hardware.cancel(id),
             Request::SwapIn(targets) => return self.swap_in.load(targets),
             Request::CancelSwapIn => return self.swap_in.cancel(),
+            Request::ReleaseGpuPool => return self.swap_in.release_gpu_pool(),
             Request::ReadGpuMemoryOwners => return self.swap_in.read_owners(),
             _ => {}
         }
@@ -693,6 +697,7 @@ fn handle_request(magpie: &Client, outbox: &Outbox, request: Request) {
         | Request::SwapIn(_)
         | Request::CancelSwapIn
         | Request::ReadGpuMemoryOwners
+        | Request::ReleaseGpuPool
         | Request::CancelHardware { .. } => {}
     }
 }
@@ -1414,11 +1419,10 @@ mod tests {
 
     #[test]
     fn outside_memory_sources_are_parsed() {
-        assert_eq!(
-            gpu_memory("Percpu: 1 kB\nGPUActive:      10942864 kB\nGPUReclaim: 5 kB\n"),
-            Some(10942864 * 1024)
-        );
-        assert_eq!(gpu_memory("Percpu: 1 kB\n"), None);
+        let meminfo = "Percpu: 1 kB\nGPUActive:      10942864 kB\nGPUReclaim: 5 kB\n";
+        assert_eq!(meminfo_bytes(meminfo, "GPUActive:"), Some(10942864 * 1024));
+        assert_eq!(meminfo_bytes(meminfo, "GPUReclaim:"), Some(5 * 1024));
+        assert_eq!(meminfo_bytes("Percpu: 1 kB\n", "GPUActive:"), None);
         assert_eq!(
             zram_memory("3139248128 1045030582 1071460352        0 1463644160 8553 1 2 3\n"),
             Some(1071460352)

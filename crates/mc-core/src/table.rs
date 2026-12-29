@@ -208,6 +208,11 @@ impl Node {
             )
     }
 
+    /// The RAM the GPU driver keeps for reuse, which can be returned.
+    pub fn is_gpu_pool(&self) -> bool {
+        self.kind == RowKind::OutsideMemory && self.key.ends_with("/gpu-pool")
+    }
+
     fn outside_memory(key: String, name: String, bytes: u64) -> Self {
         let mut node = Self::new(key, RowKind::OutsideMemory, SYSTEM_SECTION, name);
         node.icon = RowIcon::Kernel;
@@ -431,6 +436,7 @@ pub fn outside_memory_name(key: &str, host: &str) -> String {
     match key.rsplit_once('/').map_or("", |(_, id)| id) {
         "all" => i18n("Processes"),
         "gpu" => i18n("RAM used for the GPU, owner unknown"),
+        "gpu-pool" => i18n("RAM kept by the GPU driver for reuse"),
         "slab" => i18n("Kernel objects (slab)"),
         "page-tables" => i18n("Page tables"),
         "stacks" => i18n("Kernel stacks"),
@@ -821,6 +827,7 @@ impl Tree {
             ("stacks", mem.kernel_stack),
             ("percpu", mem.percpu),
             ("zram", outside.zram.unwrap_or(0)),
+            ("gpu-pool", outside.gpu_pool.unwrap_or(0)),
             // Zero when this kernel does not report the total
             ("gpu", outside.gpu.unwrap_or(0).saturating_sub(owned)),
         ];
@@ -1633,10 +1640,20 @@ mod tests {
 
         readings.outside_memory = Some(mc_magpie::OutsideMemory {
             gpu: Some(10 * G),
+            gpu_pool: Some(3 * G),
             zram: Some(2 * G),
         });
         let rows = |all: &str, unknown: &str| {
-            [" 21", all, "/page-tables 1", "/zram 2", unknown, "/other 7"].map(str::to_owned)
+            [
+                " 21",
+                all,
+                "/page-tables 1",
+                "/zram 2",
+                "/gpu-pool 3",
+                unknown,
+                "/other 4",
+            ]
+            .map(str::to_owned)
         };
         let (shown, unowned) = build(&readings, None);
         assert_eq!(shown, rows("/all 2", "/gpu 9"));

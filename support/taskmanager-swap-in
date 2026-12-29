@@ -1,14 +1,16 @@
 #!/usr/bin/python3 -I
 # Copyright 2026 Mission Center Developers
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Brings swapped memory of processes back into RAM by reading it through /proc/PID/mem, and
-tells which processes own the RAM used for GPU buffers.
+"""Brings swapped memory of processes back into RAM by reading it through /proc/PID/mem, tells
+which processes own the RAM used for GPU buffers, and has the kernel free the RAM that the GPU
+driver keeps for reuse.
 
 Task Manager embeds this source and starts it through pkexec, because reading the memory of
-another process needs root. It only reads, and reports nothing but byte counts.
+another process needs root. Of other processes it only reads, and reports nothing but byte counts.
 
 Argument: bytes of RAM that must stay available.
-stdin:  `load PID:START_TICKS ...`, `cancel`, `owners`; end of input ends the helper at once.
+stdin:  `load PID:START_TICKS ...`, `cancel`, `owners`,
+        `release-gpu-pool`; end of input ends the helper at once.
 stdout: `ready`, `progress DONE TOTAL`, `finished completed|cancelled|low-memory BEFORE AFTER`,
         `failed MESSAGE`, `owners PID:START_TICKS:BYTES ...`.
 """
@@ -349,6 +351,20 @@ def load(targets, reserve, cancel):
         job.close()
 
 
+def gpu_pool(meminfo="/proc/meminfo"):
+    """Bytes the GPU driver has freed but keeps for its next buffers."""
+    match = re.search(rb"^GPUReclaim:\s+(\d+) kB$", read(meminfo) or b"", re.M)
+    return int(match[1]) << 10 if match else 0
+
+
+def release_gpu_pool(drop_caches="/proc/sys/vm/drop_caches"):
+    before = gpu_pool()
+    with open(drop_caches, "w") as file:
+        # 2: what shrinkers can free. That is the pool and the caches of file names, not files
+        file.write("2")
+    send(f"finished completed {before} {gpu_pool()}")
+
+
 def main():
     reserve = int(sys.argv[1])
     jobs = queue.SimpleQueue()
@@ -360,7 +376,10 @@ def main():
             command, *arguments = line.split()
             if command == "load":
                 cancel.clear()
-                jobs.put([tuple(map(int, target.split(":"))) for target in arguments])
+                targets = [tuple(map(int, target.split(":"))) for target in arguments]
+                jobs.put(lambda targets=targets: load(targets, reserve, cancel))
+            elif command == "release-gpu-pool":
+                jobs.put(release_gpu_pool)
             elif command == "cancel":
                 cancel.set()
             elif command == "owners":
@@ -381,9 +400,9 @@ def main():
     threading.Thread(target=answer_owners, daemon=True).start()
     send("ready")
     while True:
-        targets = jobs.get()
+        job = jobs.get()
         try:
-            load(targets, reserve, cancel)
+            job()
         except Exception as error:
             send("failed " + str(error).replace("\n", " "))
 

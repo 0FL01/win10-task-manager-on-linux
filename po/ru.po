@@ -2592,6 +2592,14 @@ msgstr "Перейти к службе"
 msgid "Go to processes"
 msgstr "Перейти к процессам"
 
+#: crates/mc-core/src/table.rs crates/mc-ui/src/swap_in.rs
+msgid "RAM kept by the GPU driver for reuse"
+msgstr "ОЗУ, которое драйвер ГП держит про запас"
+
+#: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
+msgid "Return to the system"
+msgstr "Вернуть системе"
+
 #: crates/mc-ui/src/swap_in.rs crates/mc-ui/src/win10/processes.rs
 msgid "Return from swap to memory"
 msgstr "Вернуть из подкачки в память"
