@@ -679,7 +679,8 @@ The look is light: a pale fill, a thin darker border of the same hue, no heavy s
   Services tab lists).
 - Whole machine: a monitor on its stand, border `#4a7cb5`, screen `#cce4f7`; the roots of System,
   Control groups and Processes (PID 1).
-- Kernel: a chip with three pins on each side, border `#4a7cb5`, fill `#cce4f7`.
+- Kernel: a chip with three pins on each side, border `#4a7cb5`, fill `#cce4f7`. The
+  middle is `#4a7cb5` too, gold `#f0ae00` where the menu of the row can return the memory.
 - Read as root: a shield after the name, `palette::SHIELD_FILL`, `SHIELD_BORDER`.
 - Service: a large and a small gear in mesh (12 and 6 smooth teeth of the same pitch, plain holes),
   one colour `#7c8c96`; also the control groups of services.

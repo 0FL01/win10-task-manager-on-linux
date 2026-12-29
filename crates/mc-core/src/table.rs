@@ -60,6 +60,8 @@ pub enum RowIcon {
     Computer,
     /// The kernel and its memory
     Kernel,
+    /// Memory of the kernel that the menu of the row can return
+    ReturnableKernelMemory,
     /// A memory module: kept for later, no row has it now
     Memory,
     /// Icon of the app with this id (resolved through the app icon cache)
@@ -841,7 +843,13 @@ impl Tree {
         let mut parts: Vec<Node> = kernel
             .into_iter()
             .filter(|(_, bytes)| *bytes > 0)
-            .map(|(id, bytes)| row(format!("{key}/{id}"), bytes))
+            .map(|(id, bytes)| {
+                let mut part = row(format!("{key}/{id}"), bytes);
+                if part.is_gpu_pool() {
+                    part.icon = RowIcon::ReturnableKernelMemory;
+                }
+                part
+            })
             .collect();
         let mut other = row(format!("{key}/other"), 0);
         other.set_usage(
@@ -1987,7 +1995,10 @@ mod tests {
     #[test]
     fn gpu_memory_of_the_system_adds_up_and_roots_are_computers() {
         let mut readings = mc_magpie::synthetic_readings(0, 100);
-        readings.outside_memory = Some(Default::default());
+        readings.outside_memory = Some(mc_magpie::OutsideMemory {
+            gpu_pool: Some(1),
+            ..Default::default()
+        });
         let mut gpu =
             GpuSnapshot::from_readings(&readings, &mut crate::gpu::GpuIndices::default(), 1000);
         // The synthetic processes own more than the synthetic devices report
@@ -2013,6 +2024,12 @@ mod tests {
             assert!(computers.contains(&root), "{root}");
         }
         assert_eq!(computers.len(), 3);
+        let returnable = tree
+            .nodes
+            .iter()
+            .filter(|node| node.icon == RowIcon::ReturnableKernelMemory);
+        assert!(returnable.clone().all(Node::is_gpu_pool));
+        assert_eq!(returnable.count(), 1);
         assert_eq!(
             dedicated("/all")
                 .zip(dedicated("/other"))

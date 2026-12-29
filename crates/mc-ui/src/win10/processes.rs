@@ -929,7 +929,10 @@ pub fn row_icon(
         (None, RowIcon::None) => {}
         (None, RowIcon::Cgroup) => cgroup_glyph(painter, rect),
         (None, RowIcon::Service(_)) => super::flatlist::service_glyph(painter, rect),
-        (None, RowIcon::Kernel) => kernel_glyph(painter, rect),
+        (None, RowIcon::Kernel) => kernel_glyph(painter, rect, pal::KERNEL_BORDER),
+        (None, RowIcon::ReturnableKernelMemory) => {
+            kernel_glyph(painter, rect, pal::KERNEL_RETURNABLE)
+        }
         (None, RowIcon::Computer) => computer_glyph(painter, rect),
         (None, RowIcon::Memory) => memory_glyph(painter, rect),
         (None, RowIcon::ServiceProcess) => service_process_glyph(painter, rect),
@@ -1000,7 +1003,7 @@ impl KernelGlyph {
 }
 
 /// Paints the kernel glyph.
-pub fn kernel_glyph(painter: &egui::Painter, rect: Rect) {
+pub fn kernel_glyph(painter: &egui::Painter, rect: Rect, die_color: egui::Color32) {
     let ppp = painter.ctx().pixels_per_point();
     let glyph = KernelGlyph::new(rect.width() * ppp / 16.);
     let size = glyph.size();
@@ -1025,7 +1028,7 @@ pub fn kernel_glyph(painter: &egui::Painter, rect: Rect) {
     fill(pin + line, pin + line, inner, inner, pal::KERNEL_FILL);
     let inset = line + glyph.gap;
     let die = body - 2. * inset;
-    fill(pin + inset, pin + inset, die, die, pal::KERNEL_BORDER);
+    fill(pin + inset, pin + inset, die, die, die_color);
 }
 
 /// A memory module: board with chips and contacts, in whole physical pixels.

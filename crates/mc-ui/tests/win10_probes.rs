@@ -3212,7 +3212,11 @@ fn kernel_glyph_is_rendered_symmetric() {
                         egui::Rect::from_min_size(egui::pos2(6., top), egui::Vec2::splat(16.));
                     ui.painter()
                         .rect_filled(ui.max_rect().expand(20.), 0., egui::Color32::WHITE);
-                    mc_ui::win10::processes::kernel_glyph(ui.painter(), rect);
+                    mc_ui::win10::processes::kernel_glyph(
+                        ui.painter(),
+                        rect,
+                        mc_ui::win10::palette::KERNEL_RETURNABLE,
+                    );
                 });
             harness.run_steps(2);
             let image = harness.render().expect("offscreen wgpu render unavailable");
