@@ -117,11 +117,11 @@ pub struct Node {
     pub process_start_time_ticks: Option<u64>,
     pub command_line: String,
     pub icon: RowIcon,
-    /// Process rows: the process alone. App and service rows: all their processes. Control
+    /// Process rows: the process alone. Service rows: all their processes. Apps and control
     /// groups: nothing, their processes have rows of their own.
     pub own: Usage,
-    /// Process rows with children: the process and all its descendants. Control groups: every
-    /// process inside, nested groups included.
+    /// Process rows with children: the process and all its descendants. Apps: all their
+    /// processes. Control groups: every process inside, nested groups included.
     pub branch: Option<Box<Usage>>,
     pub service: Option<ServiceInfo>,
     /// For app rows: every pid belonging to the app.
@@ -358,6 +358,11 @@ pub struct VisibleRow {
     pub expanded: bool,
 }
 
+/// Order of the sections in the Processes tab ([`Node::section`]).
+const APPS_SECTION: u8 = 0;
+const CGROUPS_SECTION: u8 = 1;
+const PROCESSES_SECTION: u8 = 2;
+
 #[derive(Debug, Clone, Default)]
 pub struct Tree {
     pub nodes: Vec<Node>,
@@ -522,7 +527,7 @@ impl Tree {
             &host.name
         };
         let key = format!("cgroups/h{}", host.id);
-        let mut root = Node::new(key, RowKind::Cgroup, 0, name.to_owned());
+        let mut root = Node::new(key, RowKind::Cgroup, CGROUPS_SECTION, name.to_owned());
         root.icon = RowIcon::Default;
         let root = self.push(root);
         let mut groups: HashMap<String, usize> = HashMap::new();
@@ -537,7 +542,12 @@ impl Tree {
                 parent = match groups.get(&key) {
                     Some(&index) => index,
                     None => {
-                        let mut node = Node::new(key.clone(), RowKind::Cgroup, 0, name.to_owned());
+                        let mut node = Node::new(
+                            key.clone(),
+                            RowKind::Cgroup,
+                            CGROUPS_SECTION,
+                            name.to_owned(),
+                        );
                         node.icon = RowIcon::Default;
                         let index = self.push(node);
                         self.nodes[parent].children.push(index);
@@ -548,7 +558,7 @@ impl Tree {
             }
             let key = format!("{}/p{pid}", self.nodes[parent].key);
             let process = &readings.running_processes[&pid];
-            let mut node = Node::process(key, 0, process);
+            let mut node = Node::process(key, CGROUPS_SECTION, process);
             node.icon = icons.get(&pid).cloned().unwrap_or(RowIcon::Default);
             let index = self.push(node);
             self.nodes[parent].children.push(index);
@@ -571,9 +581,8 @@ impl Tree {
         Some(root)
     }
 
-    /// Builds the Processes tab tree: a "Control groups" and a "Processes" section, each with
-    /// its single root. The "Apps" section is built but not listed in `roots`: only the compact
-    /// view and dialogs use it.
+    /// Builds the Processes tab tree: the sections "Apps", "Control groups" and "Processes",
+    /// the last two each with its single root.
     pub fn apps(readings: &Readings) -> Self {
         let mut tree = Tree::default();
         let process_map = &readings.running_processes;
@@ -581,16 +590,16 @@ impl Tree {
         let apps_header = tree.push(Node::new(
             "apps".into(),
             RowKind::SectionHeader,
-            0,
+            APPS_SECTION,
             i18n("Apps"),
         ));
         let procs_header = tree.push(Node::new(
             "processes".into(),
             RowKind::SectionHeader,
-            1,
+            PROCESSES_SECTION,
             i18n("Processes"),
         ));
-        tree.roots = vec![procs_header];
+        tree.roots = vec![apps_header, procs_header];
 
         let mut apps = readings.running_apps.values().collect::<Vec<_>>();
         apps.sort_by(|a, b| a.id.cmp(&b.id));
@@ -611,7 +620,7 @@ impl Tree {
             process_map,
             root_pid,
             &format!("processes/h{}", readings.host.id),
-            1,
+            PROCESSES_SECTION,
             &RowIcon::Default,
             &app_icons,
             0,
@@ -630,12 +639,12 @@ impl Tree {
             let mut header = Node::new(
                 "cgroups".into(),
                 RowKind::SectionHeader,
-                0,
+                CGROUPS_SECTION,
                 i18n("Control groups"),
             );
             header.children.push(root);
             let header = tree.push(header);
-            tree.roots.insert(0, header);
+            tree.roots.insert(1, header);
         }
 
         for (app, primary) in apps.into_iter().zip(app_primary) {
@@ -644,8 +653,8 @@ impl Tree {
                 continue;
             }
 
-            let key = format!("apps/a{}", app.id);
-            let mut node = Node::new(key.clone(), RowKind::App, 0, app.name.clone());
+            let key = format!("apps/h{}/a{}", readings.host.id, app.id);
+            let mut node = Node::new(key.clone(), RowKind::App, APPS_SECTION, app.name.clone());
             node.icon = RowIcon::App(app.id.clone());
             node.command_line = app.command.clone();
             node.app_pids = app.pids.clone();
@@ -655,7 +664,10 @@ impl Tree {
             for process in primary.iter().filter_map(|pid| process_map.get(pid)) {
                 usage_stats.merge(&process.merged_usage_stats(process_map));
             }
-            node.own.stats = usage_stats;
+            node.branch = Some(Box::new(Usage {
+                stats: usage_stats,
+                gpu: GpuStats::default(),
+            }));
 
             let index = tree.push(node);
             for pid in &primary {
@@ -784,7 +796,14 @@ impl Tree {
                     pending.extend(process.children.iter().copied());
                 }
             }
-            node.own.gpu = gpu.aggregate(pids);
+            let total = gpu.aggregate(pids);
+            match &mut node.branch {
+                Some(branch) => {
+                    node.own.gpu = total.nothing_used();
+                    branch.gpu = total;
+                }
+                None => node.own.gpu = total,
+            }
         }
     }
 
@@ -793,7 +812,8 @@ impl Tree {
         // An app's processes are listed under the app and in the process tree
         let mut by_pid: HashMap<u32, GpuStats> = HashMap::new();
         for index in 0..self.nodes.len() {
-            if self.nodes[index].branch.is_none() {
+            // Apps also count member processes that have no row, see `apply_gpu`
+            if self.nodes[index].branch.is_none() || self.nodes[index].kind == RowKind::App {
                 continue;
             }
             let total = || {
@@ -1224,6 +1244,7 @@ mod tests {
         tree.push(process);
         let mut app = Node::new("app".into(), RowKind::App, 0, String::new());
         app.app_pids = vec![parent, child, parent];
+        app.branch = Some(Box::default());
         tree.push(app);
         let mut service = Node::new("service".into(), RowKind::Service, 0, String::new());
         service.pid = parent;
@@ -1237,7 +1258,7 @@ mod tests {
             fields(&tree.nodes[1].own.gpu),
             fields(&gpu.processes[&parent])
         );
-        assert_eq!(fields(&tree.nodes[2].own.gpu), fields(&group));
+        assert_eq!(fields(&tree.nodes[2].branch_usage().gpu), fields(&group));
         assert_eq!(fields(&tree.nodes[3].own.gpu), fields(&group));
 
         let process_tree = {
@@ -1264,7 +1285,7 @@ mod tests {
         gpu.processes.remove(&parent);
         tree.apply_gpu(&r, &gpu);
         assert_eq!(fields(&tree.nodes[1].own.gpu), fields(&own));
-        assert_eq!(fields(&tree.nodes[2].own.gpu), fields(&group));
+        assert_eq!(fields(&tree.nodes[2].branch_usage().gpu), fields(&group));
         assert_eq!(fields(&tree.nodes[3].own.gpu), fields(&group));
         tree.apply_gpu(&Readings::new(), &GpuSnapshot::default());
         assert_eq!(
@@ -1275,22 +1296,24 @@ mod tests {
     }
 
     #[test]
-    fn apps_tree_lists_the_process_root_and_keeps_apps_aside() {
+    fn apps_tree_lists_apps_and_the_process_root() {
         let tree = Tree::apps(&readings());
         // Without control group data there is no such section
-        assert_eq!(tree.roots.len(), 1);
-        let procs = &tree.nodes[tree.roots[0]];
+        assert_eq!(tree.roots.len(), 2);
+        let procs = &tree.nodes[tree.roots[1]];
         assert_eq!(procs.key, "processes");
         assert_eq!(procs.children.len(), 1);
         let init = &tree.nodes[procs.children[0]];
         assert_eq!((init.pid, init.children.len()), (1, 3));
 
-        let apps = &tree.nodes[tree.find_by_key("apps").unwrap()];
+        let apps = &tree.nodes[tree.roots[0]];
+        assert_eq!(apps.key, "apps");
         assert_eq!(apps.children.len(), 1);
         let firefox = &tree.nodes[apps.children[0]];
         assert_eq!(firefox.kind, RowKind::App);
         // merged usage of the primary process 10 (5 + 2 + 3)
-        assert!((firefox.own.stats.cpu_usage - 10.).abs() < 1e-4);
+        assert_eq!(firefox.shown_usage(false).stats.cpu_usage, 10.);
+        assert_eq!(firefox.shown_usage(true).stats.cpu_usage, 0.);
         assert_eq!(firefox.children.len(), 1);
     }
 
@@ -1311,10 +1334,10 @@ mod tests {
         }
         r.host.name = "workstation".into();
         let mut tree = Tree::apps(&r);
-        assert_eq!(tree.nodes[tree.roots[0]].key, "cgroups");
+        let sections: Vec<_> = tree.roots.iter().map(|&r| &tree.nodes[r].key).collect();
+        assert_eq!(sections, ["apps", "cgroups", "processes"]);
         let root = tree.find_by_key("cgroups/hlocal").unwrap();
         assert_eq!(tree.nodes[root].name, "workstation");
-        assert_eq!(tree.roots.len(), 2);
         let cpu = |key: &str, expanded: bool| {
             let node = &tree.nodes[tree.find_by_key(key).unwrap()];
             node.shown_usage(expanded).stats.cpu_usage
@@ -1365,7 +1388,7 @@ mod tests {
             let nodes = tree.nodes.iter();
             nodes
                 .map(|n| n.key.clone())
-                .filter(|key| key.starts_with("cgroups/") || key.starts_with("processes/"))
+                .filter(|key| key.contains('/')) // not the section headers
                 .collect()
         };
         let local = keys(&r);
@@ -1416,15 +1439,15 @@ mod tests {
         let mut expanded = HashSet::new();
         let count =
             |expanded: &HashSet<String>| tree.flatten(expanded, &ViewOptions::default()).len();
-        // Header and PID 1
-        assert_eq!(count(&expanded), 2);
+        // Two headers, the app and PID 1
+        assert_eq!(count(&expanded), 4);
         expanded.insert("processes/hlocal/p1".into());
-        assert_eq!(count(&expanded), 5);
+        assert_eq!(count(&expanded), 7);
         expanded.insert("processes/hlocal/p1/p20".into());
-        assert_eq!(count(&expanded), 6);
+        assert_eq!(count(&expanded), 8);
 
-        toggle_expanded(&mut expanded, &tree.nodes[tree.roots[0]]);
-        assert_eq!(count(&expanded), 1);
+        toggle_expanded(&mut expanded, &tree.nodes[tree.roots[1]]);
+        assert_eq!(count(&expanded), 3);
     }
 
     #[test]
@@ -1440,7 +1463,18 @@ mod tests {
             .iter()
             .map(|r| tree.nodes[r.node].name.as_str())
             .collect::<Vec<_>>();
-        assert_eq!(names, ["Processes", "systemd", "firefox", "bash", "sshd"]);
+        assert_eq!(
+            names,
+            [
+                "Apps",
+                "Firefox",
+                "Processes",
+                "systemd",
+                "firefox",
+                "bash",
+                "sshd"
+            ]
+        );
     }
 
     #[test]
@@ -1454,16 +1488,16 @@ mod tests {
             let node = &tree.nodes[tree.find_by_key(key).unwrap()];
             node.shown_usage(expanded).stats.cpu_usage
         };
-        for parent in ["processes/hlocal/p1", "apps/aorg.mozilla.firefox"] {
+        for parent in ["processes/hlocal/p1", "apps/hlocal/aorg.mozilla.firefox"] {
             assert_eq!(cpu(&format!("{parent}/p10"), false), 14.);
             assert_eq!(cpu(&format!("{parent}/p10"), true), 5.);
             assert_eq!(cpu(&format!("{parent}/p10/p11"), false), 2.);
             assert_eq!(cpu(&format!("{parent}/p10/p12"), false), 7.);
             assert_eq!(cpu(&format!("{parent}/p10/p12"), true), 3.);
         }
-        // App rows keep the total in both states
-        assert_eq!(cpu("apps/aorg.mozilla.firefox", false), 14.);
-        assert_eq!(cpu("apps/aorg.mozilla.firefox", true), 14.);
+        // The app itself is not a process: nothing is left when its processes are listed
+        assert_eq!(cpu("apps/hlocal/aorg.mozilla.firefox", false), 14.);
+        assert_eq!(cpu("apps/hlocal/aorg.mozilla.firefox", true), 0.);
 
         // Fully expanded, the section adds up to the plain process list
         let all: HashSet<String> = tree.nodes.iter().map(|n| n.key.clone()).collect();

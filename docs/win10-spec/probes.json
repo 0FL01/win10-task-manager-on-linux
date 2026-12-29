@@ -147,13 +147,13 @@
     "x": 237,
     "y": 140,
     "color": "#ffffff",
-    "what": "group header row has no heat (fixture: row 0 = Control groups)"
+    "what": "group header row has no heat (fixture: row 0 = Apps)"
    },
    {
     "x": 237,
-    "y": 370,
+    "y": 175,
     "color": "#ffe48a",
-    "what": "CPU heat 5-20 % (fixture: worker-0001 12 %)"
+    "what": "CPU heat 5-20 % (fixture: Web Browser 12 %)"
    },
    {
     "x": 456,
@@ -163,7 +163,7 @@
    },
    {
     "x": 237,
-    "y": 427,
+    "y": 539,
     "color": "#f9eca8",
     "what": "heat low (fixture: worker-0003 0.2 % CPU)"
    },

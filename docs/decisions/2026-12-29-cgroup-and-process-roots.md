@@ -1,11 +1,12 @@
-# Control group and process trees instead of Apps (2026-12-29)
+# Control group and process trees next to Apps (2026-12-29)
 
 **Problem.** "Background processes" was in fact every descendant of PID 1, app processes
 included, while Apps held only what the backend matched to a desktop entry: a browser could show under 1 MiB
 there with gigabytes of its processes listed only below.
 
 **Decision.**
-- Two sections, each with one root row: "Control groups" from the root group, "Processes" from PID 1.
+- Three sections: "Apps", then "Control groups" from the root group and "Processes" from PID 1,
+  the last two with one root row each.
   See [collapsed process totals](2026-12-29-collapsed-process-totals.md) for the process rows.
 - A collapsed control group shows the sum of its processes, nested groups included; an expanded
   one shows zeros, because its processes have rows of their own. Fully expanded, the section adds
@@ -13,8 +14,9 @@ there with gigabytes of its processes listed only below.
 - Processes inside a group are flat: parent and child may be in different groups.
 - Values are summed from processes, not read from `memory.current` and the like. The kernel's
   figures also include page cache and would not match the rows below.
-- Apps are hidden for now, not removed: the tree still has them for "Fewer details" and the eject
-  dialog.
+- Apps were hidden at first and came back as the first section the same day: the short list of
+  running programs is still the quickest entry, and the other two sections cover what the app
+  matching misses. An expanded app shows zeros like a control group.
 - No End task or Kill on a group: for `/` or `user.slice` it would end the system or the session.
 
 **Rejected.** Control groups nested inside app rows (branch `process-tree-totals`): it depends on
@@ -28,12 +30,13 @@ its own roots, and its PIDs and group paths would collide with the local ones.
 **Decision.**
 - The root control group is named after the machine (host name, `/` if unknown) instead of `/`.
   PID 1 keeps its process name, because it is a real process.
-- `Readings::host` says which machine a snapshot describes. Row keys in both sections include
-  its id: `cgroups/h<id>/…`, `processes/h<id>/p1/…`.
+- `Readings::host` says which machine a snapshot describes. Row keys in all three sections
+  include its id: `apps/h<id>/a<app>/…`, `cgroups/h<id>/…`, `processes/h<id>/p1/…`. Saved app
+  keys without a host are read as local ones.
 - The id is not the host name: this machine is always `local`, so renaming it does not lose the
   expanded rows saved in the settings.
 
 **Not done.** Collecting from other machines, merging several snapshots into one tree, sending
-End task to the right host, and host ids in the Apps, Services and Details keys.
+End task to the right host, and host ids in the Services and Details keys.
 
 **Code.** `crates/mc-magpie/src/host.rs`; `Tree::add_cgroups` in `crates/mc-core/src/table.rs`, `crates/mc-magpie/src/cgroups.rs`.

@@ -2474,9 +2474,13 @@ msgstr "모든 네트워크 인터페이스: {}"
 msgid "Properties"
 msgstr "속성"
 
-#: crates/mc-ui/src/win10/processes.rs:776
-msgid "Background processes"
-msgstr "백그라운드 프로세스"
+#: crates/mc-core/src/table.rs crates/mc-ui/src/table.rs
+msgid "Control groups"
+msgstr ""
+
+#: crates/mc-ui/src/dialogs.rs
+msgid "Control group"
+msgstr ""
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"
@@ -2597,3 +2601,6 @@ msgstr ""
 #, rust-format
 #~ msgid "{}: {}"
 #~ msgstr "{}: {}"
+
+#~ msgid "Background processes"
+#~ msgstr "백그라운드 프로세스"

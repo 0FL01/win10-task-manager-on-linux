@@ -2465,9 +2465,13 @@ msgstr "所有網路介面: {}"
 msgid "Properties"
 msgstr "內容"
 
-#: crates/mc-ui/src/win10/processes.rs:776
-msgid "Background processes"
-msgstr "背景處理程序"
+#: crates/mc-core/src/table.rs crates/mc-ui/src/table.rs
+msgid "Control groups"
+msgstr ""
+
+#: crates/mc-ui/src/dialogs.rs
+msgid "Control group"
+msgstr ""
 
 #: crates/mc-ui/src/win10/services.rs:97
 msgid "Disabled"
@@ -2584,3 +2588,6 @@ msgstr ""
 #, rust-format
 #~ msgid "{}: {}"
 #~ msgstr "{}：{}"
+
+#~ msgid "Background processes"
+#~ msgstr "背景處理程序"
