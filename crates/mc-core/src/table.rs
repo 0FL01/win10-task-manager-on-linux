@@ -1390,7 +1390,7 @@ fn machine_usage(readings: &Readings) -> ProcessUsageStats {
         disk_usage: readings
             .disks_info
             .iter()
-            .map(|disk| (disk.rx_speed_bytes_ps + disk.tx_speed_bytes_ps) as f32)
+            .map(|disk| disk.rx_speed_bytes_ps as f32 + disk.tx_speed_bytes_ps as f32)
             .sum(),
         network_usage: machine_network_bytes_ps(readings),
         ..Default::default()
@@ -1548,6 +1548,17 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn system_disk_rate_does_not_overflow_integer_intermediate() {
+        let mut r = Readings::new();
+        r.disks_info.push(Default::default());
+        r.disks_info[0].rx_speed_bytes_ps = u64::MAX;
+        r.disks_info[0].tx_speed_bytes_ps = u64::MAX;
+        let rate = machine_usage(&r).disk_usage;
+        assert!(rate.is_finite());
+        assert_eq!(rate, (u64::MAX as f32) * 2.0);
     }
 
     #[test]
