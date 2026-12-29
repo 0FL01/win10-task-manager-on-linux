@@ -110,6 +110,7 @@ with sp.Popen(['sleep','80'],env=env) as sentinel:
             assert not last['inventories_pending'], 'sample did not settle'
             assert last['network_unavailable'] and not last['process_users'] and last['hardware'] is None
             assert not last['process_cgroups'], 'sandbox procfs must not be joined to host PIDs'
+            assert last['outside_memory'] is None, 'sandbox memory/sysfs must not be joined to host readings'
             if opts.hwmon_fixture:
                 temps={r['temp_index']:r['input_millicelsius'] for r in last['temperatures']}
                 fans={r['fan_index']:r['rpm'] for r in last['fans']}
