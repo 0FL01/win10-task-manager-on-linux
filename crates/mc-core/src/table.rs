@@ -2147,6 +2147,33 @@ mod tests {
     }
 
     #[test]
+    fn service_link_requires_a_matching_observed_main_pid() {
+        let mut r = readings();
+        let path = "/user.slice/user-2000.slice/user@2000.service/session.slice/shell.service";
+        r.process_cgroups.insert(10, path.into());
+        // The user unit belongs to another manager or has no observed main PID.
+        let service = |pid| Service {
+            id: 1,
+            name: "shell.service".into(),
+            pid,
+            ..Default::default()
+        };
+        r.user_services = [(1, service(None))].into();
+        assert_eq!(linked_service(&r, path, "shell.service", true), None);
+        r.user_services = [(1, service(Some(11)))].into();
+        // PID 11 is not mapped in this snapshot: insufficient evidence.
+        r.process_cgroups.remove(&11);
+        assert_eq!(linked_service(&r, path, "shell.service", true), None);
+        r.process_cgroups.insert(11, "/unrelated/shell.service".into());
+        assert_eq!(linked_service(&r, path, "shell.service", true), None);
+        r.process_cgroups.insert(11, format!("{path}/inner"));
+        assert_eq!(
+            linked_service(&r, path, "shell.service", true).as_deref(),
+            Some("user/s1")
+        );
+    }
+
+    #[test]
     fn rows_of_another_host_have_other_keys() {
         let mut r = readings();
         r.process_cgroups.insert(10, "/a.slice".into());

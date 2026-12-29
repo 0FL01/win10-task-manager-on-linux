@@ -3391,6 +3391,35 @@ mod tests {
     }
 
     #[test]
+    fn service_group_navigation_survives_a_previous_process_search() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        let mut r = mc_magpie::synthetic_readings(0, 20);
+        for path in r.process_cgroups.values_mut() {
+            *path = "/system.slice/sshd.service".into();
+        }
+        let key = "cgroups/hlocal/csystem.slice/csshd.service";
+        app.apply_readings(r);
+        pass(&ctx, &mut app, vec![]);
+        pass(
+            &ctx,
+            &mut app,
+            vec![
+                filter_key(Key::F, Modifiers::COMMAND),
+                Event::Text("sshd".into()),
+            ],
+        );
+        assert_eq!(app.table_filter_query(), Some("sshd"));
+        app.execute(&ctx, Command::GoToService("system/s1".into()));
+        pass(&ctx, &mut app, vec![]);
+        app.execute(&ctx, Command::GoToServiceGroup("system/s1".into()));
+        pass(&ctx, &mut app, vec![]);
+        assert!(app.table_filter.is_none());
+        assert_eq!(app.apps.selected.as_deref(), Some(key));
+        assert!(app.apps.expanded.contains(key));
+    }
+
+    #[test]
     fn table_search_is_opt_in_and_escape_restores_the_original_view() {
         for page in [MainPage::Processes, MainPage::Services] {
             let ctx = Context::default();
