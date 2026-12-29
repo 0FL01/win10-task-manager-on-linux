@@ -31,7 +31,9 @@ lib = ctypes.CDLL(None, use_errno=True)
 lib.prctl(0x59616d61, ctypes.c_ulong(-1), 0, 0, 0)  # PR_SET_PTRACER on this fixture
 data = mmap.mmap(-1, {SIZE_MB} << 20, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)
 data[::4096] = b"x" * (len(data) // 4096)
-reserve = mmap.mmap(-1, 4 << 30, flags=mmap.MAP_PRIVATE | mmap.MAP_NORESERVE)
+# Keep a large untouched virtual range without reserving physical/commit memory.
+# PROT_NONE works on Linux Python 3.12 too, where MAP_NORESERVE is not exported.
+reserve = mmap.mmap(-1, 4 << 30, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS, prot=0)
 shared = mmap.mmap(-1, {SHARED_MB} << 20)
 shared.write(b"x" * ({SHARED_MB} << 20))
 addr = ctypes.addressof(ctypes.c_char.from_buffer(data))
