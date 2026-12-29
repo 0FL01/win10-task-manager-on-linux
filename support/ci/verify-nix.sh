@@ -160,6 +160,8 @@ for file in files:
         raise SystemExit("Missing per-core CPU data in IPC snapshot")
     if not reading.get("mem_info", {}).get("mem_total", 0) > 0:
         raise SystemExit("Missing live memory total in IPC snapshot")
+    if not isinstance(reading.get("outside_memory"), dict):
+        raise SystemExit("Native full snapshot is missing outside-memory counter availability")
     processes = reading.get("running_processes")
     if not isinstance(processes, dict):
         raise SystemExit("Missing process map in IPC snapshot")
