@@ -271,8 +271,10 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   memory, unreclaimable slab, page tables, kernel stacks, per-CPU allocations, and optional host
   GPUActive, GPUReclaim and zram allocator counters. These rows are not a physical RAM partition.
   No inferred Other, per-process GPU RAM addition, privileged owner scan or global cache eviction.
-  Missing optional counters omit the row; a measured zero is distinct from absence. System rows
-  do not target processes or expose process actions.
+  Missing optional counters omit the row; a measured zero is distinct from absence. The System
+  warning remains visible with Group by type disabled. The host network rate uses the separate
+  physical-interface measurement, not per-PID TCP visibility. System rows do not target
+  processes or expose process actions.
 - Double click on a numeric resource cell of a branch (own design): identifies the largest individual
   measured user rather than the largest subtree. Reveals by stable key across updates; ordinary
   Name double click retains expansion behavior. Service/cgroup links require a verified main PID
