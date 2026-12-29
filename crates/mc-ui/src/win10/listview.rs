@@ -334,18 +334,12 @@ pub fn chevron(
     order: SortOrder,
     color: egui::Color32,
 ) {
-    let rows = ((width + 1.) / 2.).floor() as i32;
-    for r in 0..rows {
-        let r = r as f32;
-        let row_y = if order == SortOrder::Descending {
-            y + r
-        } else {
-            y + rows as f32 - 1. - r
-        };
-        paint::fill(painter, x + r, row_y, x + r, row_y, color);
-        let right = x + width - 1. - r;
-        paint::fill(painter, right, row_y, right, row_y, color);
-    }
+    let direction = if order == SortOrder::Descending {
+        paint::Direction::Down
+    } else {
+        paint::Direction::Up
+    };
+    paint::chevron(painter, (x, y), width, 1., direction, color);
 }
 
 #[derive(Debug, Default)]
@@ -510,22 +504,13 @@ pub fn horizontal_scrollbar(ui: &mut Ui, content: Rect, state: &mut ListState) -
                 pal::POPUP_SEPARATOR,
             );
         }
-        for d in 0..4 {
-            let x = rect.center().x.round()
-                + if forward {
-                    2. - d as f32
-                } else {
-                    d as f32 - 2.
-                };
-            paint::fill(
-                &painter,
-                x,
-                rect.center().y.round() - d as f32,
-                x,
-                rect.center().y.round() + d as f32,
-                pal::TEXT,
-            );
-        }
+        let (cx, cy) = (rect.center().x.round(), rect.center().y.round());
+        let (left, direction) = if forward {
+            (cx - 1., paint::Direction::Right)
+        } else {
+            (cx - 2., paint::Direction::Left)
+        };
+        paint::triangle(&painter, (left, cy - 3.), 7., direction, pal::TEXT);
     }
     let lane = Rect::from_min_max(
         pos2(left.right(), track.top()),
@@ -693,21 +678,17 @@ pub fn scrollbar(
 
 /// 7×5 chevron of the scroll arrows (2 px stroke), apex at (`cx`, `top`) for up.
 fn arrow(painter: &egui::Painter, cx: f32, top: f32, up: bool) {
-    let rows: [&[(f32, f32)]; 5] = [
-        &[(0., 0.)],
-        &[(-1., 1.)],
-        &[(-2., 2.)],
-        &[(-3., -1.), (1., 3.)],
-        &[(-3., -2.), (2., 3.)],
-    ];
-    for (r, spans) in rows.iter().enumerate() {
-        let y = if up {
-            top + r as f32
-        } else {
-            top + 4. - r as f32
-        };
-        for &(a, b) in spans.iter() {
-            paint::fill(painter, cx + a, y, cx + b, y, pal::SCROLL_ARROW);
-        }
-    }
+    let direction = if up {
+        paint::Direction::Up
+    } else {
+        paint::Direction::Down
+    };
+    paint::chevron(
+        painter,
+        (cx - 3., top),
+        7.,
+        2.,
+        direction,
+        pal::SCROLL_ARROW,
+    );
 }

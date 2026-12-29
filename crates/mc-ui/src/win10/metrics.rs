@@ -33,7 +33,6 @@ pub const COMPACT_MIN_SIZE: [f32; 2] = [300., 240.];
 /// Own GPU table adaptation: keep default Processes columns usable at the minimum width.
 pub const GPU_ENGINE_W: f32 = 140.;
 pub const GPU_DROPDOWN_W: f32 = 7.;
-pub const GPU_DROPDOWN_H: usize = 4;
 pub const GPU_DROPDOWN_GAP: f32 = 4.;
 pub const GPU_DROPDOWN_DY: f32 = 7.;
 pub const GPU_MEMORY_W: f32 = 180.;
@@ -173,6 +172,10 @@ pub const DIALOG_BUTTONS_H: f32 = 42.;
 pub const DIALOG_BUTTON: egui::Vec2 = egui::vec2(86., 24.);
 pub const DIALOG_BUTTONS_GAP: f32 = 8.;
 pub const DIALOG_BUTTONS_RIGHT: f32 = 13.;
+pub const DIALOG_SEPARATOR_H: f32 = 9.;
+/// Between the labels and the values of dialog properties
+pub const DIALOG_LABEL_GAP: f32 = 16.;
+pub const DIALOG_VALUE_MAX_H: f32 = 120.;
 /// Own design: progress bar of a dialog.
 pub const PROGRESS_BAR_H: f32 = 15.;
 /// Own design: swap usage bar and the zram/zswap rows below it (key/value row pitch).

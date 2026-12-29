@@ -28,8 +28,18 @@ use egui::{
 
 use super::{metrics as m, palette as pal};
 
-/// Centred dialog with the title bar of the main window and a row of `buttons`, which are
-/// added from right to left, all on white. Returns `false` once the user closes it.
+/// Where the user has dragged a dialog, as shifts from the centre.
+#[derive(Debug, Clone, Copy, Default)]
+struct Shift {
+    now: Vec2,
+    at_drag_start: Vec2,
+    /// Pass that last showed the dialog; after a gap it was reopened and starts centred.
+    pass: u64,
+}
+
+/// Dialog with the title bar of the main window and a row of `buttons`, which are added from
+/// right to left, all on white. It opens centred and is dragged by the title bar inside the
+/// main window. Returns `false` once the user closes it.
 pub fn window(
     ctx: &Context,
     id: Id,
@@ -40,11 +50,18 @@ pub fn window(
     let width = m::DIALOG_W;
     let style = ctx.global_style();
     let mut open = true;
-    egui::Window::new(title)
+    let shift_id = id.with("shift");
+    let pass = ctx.cumulative_pass_nr();
+    let mut shift = ctx
+        .data(|data| data.get_temp::<Shift>(shift_id))
+        .filter(|shift| shift.pass + 1 >= pass)
+        .unwrap_or_default();
+    shift.pass = pass;
+    let shown = egui::Window::new(title)
         .id(id)
         .title_bar(false)
         .resizable(false)
-        .anchor(Align2::CENTER_CENTER, [0., 0.])
+        .anchor(Align2::CENTER_CENTER, shift.now)
         .fixed_size([width, 0.])
         .frame(
             Frame::window(&style)
@@ -54,7 +71,13 @@ pub fn window(
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing.y = 0.;
             let bar = Vec2::new(width, m::TITLE_BOTTOM + 1.);
-            let (rect, _) = ui.allocate_exact_size(bar, Sense::hover());
+            let (rect, title_bar) = ui.allocate_exact_size(bar, Sense::drag());
+            if title_bar.drag_started() {
+                shift.at_drag_start = shift.now;
+            }
+            if let Some(delta) = title_bar.total_drag_delta() {
+                shift.now = shift.at_drag_start + delta;
+            }
             open = !super::chrome::dialog_title_bar(ui, rect, title);
             Frame::new()
                 .inner_margin(Margin::symmetric(11, 14))
@@ -76,6 +99,12 @@ pub fn window(
                 },
             );
         });
+    if let Some(shown) = shown {
+        let room = (ctx.content_rect().size() - shown.response.rect.size()) / 2.;
+        let room = room.max(Vec2::ZERO);
+        shift.now = shift.now.clamp(-room, room).round();
+    }
+    ctx.data_mut(|data| data.insert_temp(shift_id, shift));
     open
 }
 
@@ -115,6 +144,49 @@ pub fn caption(ui: &mut Ui, text: impl Into<String>) -> Response {
         egui::Label::new(RichText::new(text.into()).color(pal::resolve(ui.ctx(), pal::LABEL)))
             .selectable(false),
     )
+}
+
+/// Line between groups of a dialog, over the available width.
+pub fn separator(ui: &mut Ui) {
+    let size = Vec2::new(ui.available_width(), m::DIALOG_SEPARATOR_H);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let y = rect.center().y.floor();
+    super::paint::hline(
+        ui.painter(),
+        rect.left().round(),
+        rect.right().round() - 1.,
+        y,
+        pal::HEADER_SEPARATOR_FLAT,
+    );
+}
+
+/// Width [`property`] needs for `label`.
+pub fn label_width(ui: &Ui, label: &str) -> f32 {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, pal::LABEL);
+    galley.size().x.ceil()
+}
+
+/// Row of a grey label and its value, which a click copies. A long value wraps, a very long
+/// one scrolls.
+pub fn property(ui: &mut Ui, label_width: f32, label: &str, value: &str) {
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().interact_size.y = 0.;
+        ui.spacing_mut().item_spacing.x = 0.;
+        let left = ui.cursor().left();
+        caption(ui, label);
+        ui.add_space(left + label_width + m::DIALOG_LABEL_GAP - ui.cursor().left());
+        egui::ScrollArea::vertical()
+            .id_salt(label)
+            .max_height(m::DIALOG_VALUE_MAX_H)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                let response = ui.add(egui::Label::new(value).selectable(false).wrap());
+                super::paint::copy_value(ui, response.rect, value);
+            });
+    });
 }
 
 /// Progress bar over the available width; `share` is 0–1.
@@ -184,3 +256,78 @@ pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
 
 /// Check box border (own design)
 const BOX_BORDER: egui::Color32 = egui::Color32::from_rgb(0x33, 0x33, 0x33);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Rect};
+
+    /// One pass with the dialog (if `shown`); returns its rectangle.
+    fn pass(ctx: &Context, shown: bool, events: Vec<Event>) -> Rect {
+        let id = Id::new("test-dialog");
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1000., 700.))),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            if shown {
+                let content = |ui: &mut Ui| {
+                    ui.label("content");
+                };
+                assert!(window(ui.ctx(), id, "Title", content, |_| {}));
+            }
+        });
+        output.textures_delta.clear();
+        egui::AreaState::load(ctx, id).unwrap().rect()
+    }
+
+    fn press(pos: Pos2, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    fn drag(ctx: &Context, from: Pos2, by: Vec2) -> Rect {
+        pass(ctx, true, vec![Event::PointerMoved(from)]);
+        pass(ctx, true, vec![press(from, true)]);
+        pass(ctx, true, vec![Event::PointerMoved(from + by / 2.)]);
+        pass(ctx, true, vec![Event::PointerMoved(from + by)]);
+        pass(ctx, true, vec![press(from + by, false)]);
+        pass(ctx, true, vec![])
+    }
+
+    #[test]
+    fn dragged_by_the_title_bar_inside_the_main_window_and_centred_when_reopened() {
+        let ctx = Context::default();
+        for _ in 0..3 {
+            pass(&ctx, true, vec![]);
+        }
+        let start = pass(&ctx, true, vec![]);
+        assert!((start.center() - pos2(500., 350.)).length() < 2., "{start}");
+
+        let title = start.min + Vec2::new(60., 12.);
+        let moved = drag(&ctx, title, Vec2::new(120., -80.));
+        assert_eq!(moved.min - start.min, Vec2::new(120., -80.));
+        assert_eq!(moved.size(), start.size());
+
+        let body = moved.min + Vec2::new(200., m::TITLE_BOTTOM + 20.);
+        assert_eq!(drag(&ctx, body, Vec2::new(50., 50.)), moved);
+
+        let title = moved.min + Vec2::new(60., 12.);
+        let edge = drag(&ctx, title, Vec2::new(-2000., 2000.));
+        assert!(edge.left() >= -1. && edge.bottom() <= 701., "{edge}");
+        assert!(edge.left() <= 1. && edge.bottom() >= 699., "{edge}");
+
+        for _ in 0..2 {
+            pass(&ctx, false, vec![]);
+        }
+        for _ in 0..3 {
+            pass(&ctx, true, vec![]);
+        }
+        assert_eq!(pass(&ctx, true, vec![]), start);
+    }
+}
