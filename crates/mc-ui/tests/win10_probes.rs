@@ -3340,7 +3340,7 @@ fn double_click_on_a_value_leads_to_its_largest_user() {
     assert_eq!((key.as_str(), expanded), ("processes/hlocal/p1", true));
     let (key, expanded) = double_click(&mut h, 150.);
     assert_eq!((key.as_str(), expanded), ("processes/hlocal/p1", false));
-    // The second column of values, CPU Memory
-    let (key, _) = double_click(&mut h, 480.);
+    // The second column of values, Memory (Name=234, CPU=72).
+    let (key, _) = double_click(&mut h, 340.);
     assert!(key.ends_with(&format!("/p{heavy}")), "{key}");
 }

@@ -672,7 +672,7 @@ impl Tree {
             {
                 let mut group_path = String::new();
                 for name in path.split('/').filter(|name| !name.is_empty()) {
-                    let user_manager = group_path.contains("/user@");
+                    let user_manager = below_user_manager(&group_path);
                     group_path = format!("{group_path}/{name}");
                     // The marker keeps group names apart from the `/p<pid>` of process keys.
                     // Escape the settings delimiter and escape marker, not the display name.
@@ -1234,22 +1234,38 @@ impl Tree {
     /// counting the rows below it. Returns the way to it, from `index` to the row; `None` when
     /// the column has no numbers or nothing is used.
     pub fn way_to_largest_user(&self, index: usize, column: Column) -> Option<Vec<usize>> {
-        let mut largest: Option<(f64, Vec<usize>)> = None;
-        let mut pending = vec![vec![index]];
-        while let Some(way) = pending.pop() {
-            let node = &self.nodes[*way.last()?];
-            // A row without children may keep its usage as that of the branch
-            let value = column.value(node.shown_usage(!node.children.is_empty()));
-            if let Some(value) = value.filter(|value| *value > 0.)
-                && largest.as_ref().is_none_or(|(most, _)| value > *most)
+        let mut largest: Option<(f64, usize)> = None;
+        let mut parent = vec![None; self.nodes.len()];
+        parent.get_mut(index)?.replace(index);
+        let mut pending = vec![index];
+        while let Some(current) = pending.pop() {
+            let node = &self.nodes[current];
+            // Navigate to a process, not an overlapping system-wide counter or aggregate.
+            if node.kind == RowKind::Process
+                && let Some(value) = column.value(node.shown_usage(!node.children.is_empty()))
+                && value.is_finite()
+                && value > 0.
+                && largest.is_none_or(|(most, _)| value > most)
             {
-                largest = Some((value, way.clone()));
+                largest = Some((value, current));
             }
             for &child in node.children.iter().rev() {
-                pending.push([&way[..], &[child]].concat());
+                if let Some(slot) = parent.get_mut(child)
+                    && slot.is_none()
+                {
+                    *slot = Some(current);
+                    pending.push(child);
+                }
             }
         }
-        largest.map(|(_, way)| way)
+        let (_, mut current) = largest?;
+        let mut way = vec![current];
+        while current != index {
+            current = parent[current]?;
+            way.push(current);
+        }
+        way.reverse();
+        Some(way)
     }
 
     /// Sort sibling indices from this tree for a view that traverses collapsed nodes, too.
@@ -1363,6 +1379,26 @@ pub fn toggle_expanded(expanded: &mut HashSet<String>, node: &Node) {
     }
 }
 
+/// Recognise the real systemd user-manager hierarchy, not arbitrary names containing user@.
+fn below_user_manager(group_path: &str) -> bool {
+    let mut names = group_path.trim_start_matches('/').split('/');
+    if names.next() != Some("user.slice") {
+        return false;
+    }
+    let Some(uid) = names.next().and_then(|part| {
+        part.strip_prefix("user-")
+            .and_then(|part| part.strip_suffix(".slice"))
+            .filter(|uid| !uid.is_empty() && uid.bytes().all(|b| b.is_ascii_digit()))
+    }) else {
+        return false;
+    };
+    names.next().is_some_and(|part| {
+        part.strip_prefix("user@")
+            .and_then(|part| part.strip_suffix(".service"))
+            == Some(uid)
+    })
+}
+
 /// Key of the service row of a control group. `user_manager`: the group is below `user@UID.service`.
 fn linked_service(
     readings: &Readings,
@@ -1375,16 +1411,23 @@ fn linked_service(
     } else {
         ("system", &readings.system_services)
     };
-    let service = services.values().find(|service| service.name == name)?;
-    // The list has the user's own services: the same name may run for another user as well
-    let elsewhere = service
-        .pid
-        .and_then(|pid| readings.process_cgroups.get(&pid))
-        .is_some_and(|path| {
-            path.strip_prefix(group_path)
-                .is_none_or(|rest| !rest.is_empty() && !rest.starts_with('/'))
-        });
-    (!elsewhere).then(|| service_key(prefix, service.id))
+    // A name alone is not an identity: delegated cgroups and other user managers can
+    // use the same name. Require a live main process with observed group membership.
+    let mut matches = services.values().filter(|service| {
+        service.name == name
+            && service.pid.is_some_and(|pid| {
+                readings.running_processes.contains_key(&pid)
+                    && readings.process_cgroups.get(&pid).is_some_and(|path| {
+                        path.strip_prefix(group_path)
+                            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+                    })
+            })
+    });
+    let service = matches.next()?;
+    matches
+        .next()
+        .is_none()
+        .then(|| service_key(prefix, service.id))
 }
 
 fn service_key(prefix: &str, id: u64) -> String {
@@ -2081,6 +2124,7 @@ mod tests {
             "/system.slice/sshd.service".to_owned(),
             format!("{manager}/session.slice/shell.service/inner"),
             format!("{manager}/app.slice/app.scope"),
+            manager.to_owned(),
         ];
         for (pid, path) in pids.iter().zip(&paths) {
             readings.process_cgroups.insert(*pid, path.clone());
@@ -2094,7 +2138,7 @@ mod tests {
         readings.system_services = [
             (1, service(1, "sshd.service", Some(pids[0]))),
             (2, service(2, "shell.service", None)),
-            (3, service(3, "user@1000.service", None)),
+            (3, service(3, "user@1000.service", Some(pids[3]))),
         ]
         .into();
         readings.user_services = [(1, service(1, "shell.service", Some(pids[1])))].into();
@@ -2147,6 +2191,24 @@ mod tests {
     }
 
     #[test]
+    fn only_actual_user_manager_groups_use_the_user_service_list() {
+        for valid in [
+            "/user.slice/user-1000.slice/user@1000.service",
+            "/user.slice/user-1000.slice/user@1000.service/session.slice",
+        ] {
+            assert!(below_user_manager(valid), "{valid}");
+        }
+        for unrelated in [
+            "/system.slice/user@proxied.service",
+            "/user.slice/user-1000.slice/user@2000.service/session.slice",
+            "/user.slice/user-abc.slice/user@abc.service",
+            "/other/user.slice/user-1000.slice/user@1000.service",
+        ] {
+            assert!(!below_user_manager(unrelated), "{unrelated}");
+        }
+    }
+
+    #[test]
     fn service_link_requires_a_matching_observed_main_pid() {
         let mut r = readings();
         let path = "/user.slice/user-2000.slice/user@2000.service/session.slice/shell.service";
@@ -2164,7 +2226,8 @@ mod tests {
         // PID 11 is not mapped in this snapshot: insufficient evidence.
         r.process_cgroups.remove(&11);
         assert_eq!(linked_service(&r, path, "shell.service", true), None);
-        r.process_cgroups.insert(11, "/unrelated/shell.service".into());
+        r.process_cgroups
+            .insert(11, "/unrelated/shell.service".into());
         assert_eq!(linked_service(&r, path, "shell.service", true), None);
         r.process_cgroups.insert(11, format!("{path}/inner"));
         assert_eq!(

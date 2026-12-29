@@ -27,9 +27,8 @@ use std::time::{Duration, Instant};
 
 use egui::{Align, Context, Key, KeyboardShortcut, Layout, Modifiers, RichText, Ui};
 use mc_core::config::{Config, ConfigWriter};
-use mc_core::format::{DataType, to_human_readable_nice};
 use mc_core::i18n::n_;
-use mc_core::i18n::{LoadedLanguage, LocaleChoice, LocaleLoader, StatusText, i18n, i18n_f};
+use mc_core::i18n::{LoadedLanguage, LocaleChoice, LocaleLoader, StatusText, i18n};
 use mc_magpie::profile::{self, Counter, Phase, Span};
 use mc_magpie::{
     Event, HardwareOperation, HardwareStatus, INTERVAL_STEP, Icon, MagpieClient, Readings, Request,
@@ -506,12 +505,6 @@ impl App {
         self.swap_in.update(status);
     }
 
-    /// Takes these owners of memory for the next snapshot, as if read as root (tests).
-    pub fn set_gpu_memory_owners_for_test(&mut self, owners: Vec<mc_magpie::GpuMemoryOwner>) {
-        self.apps
-            .set_gpu_memory_owners(mc_magpie::GpuMemoryOwners::Read(owners));
-    }
-
     /// Selected row of the Processes tab while it is open, and whether the row is expanded (tests).
     pub fn selected_process_row_for_test(&self) -> Option<(String, bool)> {
         let key = self.apps.selected.clone()?;
@@ -616,9 +609,6 @@ impl App {
             let stage = Span::new(Phase::AppsUpdate);
             self.apps.update(&readings, &gpu);
             drop(stage);
-            if self.page == MainPage::Processes && self.apps.has_gpu_memory_owners() {
-                self.magpie.send(Request::ReadGpuMemoryOwners);
-            }
             let stage = Span::new(Phase::ServicesUpdate);
             self.services.update(&readings, &gpu);
             drop(stage);
@@ -817,19 +807,6 @@ impl App {
             }
         }
 
-        if let Some(owners) = self.magpie.take_gpu_memory_owners() {
-            let first = !self.apps.has_gpu_memory_owners();
-            if let Some(error) = self.apps.set_gpu_memory_owners(owners) {
-                self.swap_in
-                    .show_error(i18n("Memory without a known owner"), error);
-            }
-            // Later answers wait for the next snapshot, which asks again
-            if first {
-                self.apply_next = true;
-                self.magpie.send(Request::RefreshNow);
-            }
-        }
-
         let held = ctx.input(|i| i.modifiers.command_only() && i.keys_down.is_empty())
             && ctx.input(|i| i.viewport().focused.unwrap_or(false));
         self.ingest_readings(self.magpie.take_readings(), held);
@@ -1013,14 +990,6 @@ impl App {
                         .fail(i18n("The request could not be queued. Try again."));
                 }
             }
-            Command::ReleaseGpuPool => {
-                if let Some(request) = self.swap_in.start_gpu_pool_release()
-                    && !self.magpie.send(request)
-                {
-                    self.swap_in
-                        .fail(i18n("The request could not be queued. Try again."));
-                }
-            }
             Command::CopyText(text) => ctx.copy_text(text),
             Command::OpenUrl(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
             Command::OpenDialog(dialog) => self.dialogs.open(dialog, &self.magpie),
@@ -1031,6 +1000,10 @@ impl App {
             }
             Command::GoToServiceGroup(service) => {
                 self.set_page(MainPage::Processes);
+                self.processes.clear_filter_for_navigation(
+                    &mut self.apps,
+                    self.config.apps_page_group_by_type,
+                );
                 self.apps.open_service_group(&service);
             }
             Command::SetAlwaysOnTop(enabled) => match self.always_on_top.mode {
@@ -1772,18 +1745,6 @@ impl App {
         if !graph_summary && chrome::details_toggle(ui, window, line_y, &toggle, expanded).clicked()
         {
             self.toggle_fewer_details(&ctx);
-        }
-        if !compact
-            && self.page == MainPage::Processes
-            && let Some(bytes) = self.apps.unowned_memory()
-        {
-            let size = to_human_readable_nice(bytes as f32, &DataType::MemoryBytes);
-            let label = i18n_f("{} of memory has no known owner. Find it as root", &[&size]);
-            if chrome::footer_alert(ui, window, line_y, &toggle, &label).clicked()
-                && self.apps.start_unlocking()
-            {
-                commands.push(Command::Magpie(Request::ReadGpuMemoryOwners));
-            }
         }
         if !compact && self.page == MainPage::Details {
             let pid = self.details.selected_pid();

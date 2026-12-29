@@ -154,7 +154,11 @@ impl ServicesView {
     /// Selects a service and brings it into view.
     pub(crate) fn go_to(&mut self, key: String) {
         self.set_filter(None);
-        self.list.reveal(key);
+        if self.rows.iter().any(|row| row.key == key) {
+            self.list.reveal(key);
+        } else {
+            self.list.selected = None;
+        }
     }
 
     pub(crate) fn clear_popup(&mut self) {
@@ -205,20 +209,18 @@ impl ServicesView {
             })
             .collect();
 
-        // A live update can hide a service without removing its key (e.g. a PID change).
-        if !query.is_empty() {
-            let visible = |key: &str| self.rows.iter().any(|row| row.key == key);
-            if self
-                .list
-                .selected
-                .as_deref()
-                .is_some_and(|key| !visible(key))
-            {
-                self.list.selected = None;
-            }
-            if self.menu.as_ref().is_some_and(|(key, _)| !visible(key)) {
-                self.menu = None;
-            }
+        // A live update can remove a service, or hide it without removing its key (PID changed).
+        let visible = |key: &str| self.rows.iter().any(|row| row.key == key);
+        if self
+            .list
+            .selected
+            .as_deref()
+            .is_some_and(|key| !visible(key))
+        {
+            self.list.selected = None;
+        }
+        if self.menu.as_ref().is_some_and(|(key, _)| !visible(key)) {
+            self.menu = None;
         }
     }
 
@@ -295,6 +297,23 @@ mod tests {
     use super::*;
     use crate::table::TableKind;
     use mc_magpie::synthetic_readings;
+
+    #[test]
+    fn navigation_does_not_select_an_absent_or_removed_service() {
+        let mut table = TableView::new(TableKind::Services, &mut Default::default());
+        let mut readings = synthetic_readings(0, 100);
+        table.update(&readings, &Default::default());
+        let mut view = ServicesView::default();
+        view.update(&table);
+        view.go_to("system/s99999".into());
+        assert_eq!(view.selected_key(), None);
+        view.go_to("system/s1".into());
+        assert_eq!(view.selected_key().as_deref(), Some("system/s1"));
+        readings.system_services.remove(&1);
+        table.update(&readings, &Default::default());
+        view.update(&table);
+        assert_eq!(view.selected_key(), None);
+    }
 
     #[test]
     fn default_sort_is_by_status_running_stopped_disabled_failed() {

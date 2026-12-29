@@ -109,10 +109,6 @@ pub const FOOTER_ICON_DY: f32 = 15.;
 pub const FOOTER_ICON_SIZE: f32 = 19.;
 pub const FOOTER_TEXT_X: f32 = 36.;
 pub const FOOTER_CAP_DY: f32 = 20.;
-/// Own: from the text of the details toggle to the warning
-pub const FOOTER_ALERT_GAP: f32 = 24.;
-/// Own: from the cap top of a link to its underline, shown while hovered
-pub const LINK_UNDERLINE_DY: f32 = 10.;
 pub const FOOTER_BUTTON_W: f32 = 83.;
 pub const FOOTER_BUTTON_H: f32 = 21.;
 pub const FOOTER_BUTTON_DY: f32 = 14.;

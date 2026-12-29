@@ -105,14 +105,6 @@ pub const CGROUP_BORDER: Color32 = rgb(0xf0ae00);
 /// Own: kernel glyph
 pub const KERNEL_FILL: Color32 = rgb(0xcce4f7);
 pub const KERNEL_BORDER: Color32 = rgb(0x4a7cb5);
-/// Middle of the kernel glyph where the menu can return the memory, the gold of the control groups
-pub const KERNEL_RETURNABLE: Color32 = CGROUP_BORDER;
-/// Own: mark of what needs root access
-/// Exclamation mark of the warning triangle
-pub const WARNING_MARK: Color32 = rgb(0x5c4400);
-pub const SHIELD_FILL: Color32 = rgb(0xcce4f7);
-pub const SHIELD_BORDER: Color32 = rgb(0x0078d7);
-
 pub const LABEL: Color32 = rgb(0x707070);
 pub const DEVICE_SELECTED: Color32 = rgb(0xd9d9d9);
 

@@ -33,7 +33,7 @@ use mc_core::table::{
     Column, ColumnTotals, Node, RowIcon, RowKind, SYSTEM_SECTION_KEY, Tree, Usage, ViewOptions,
     VisibleRow, outside_memory_name, toggle_expanded,
 };
-use mc_magpie::{GpuMemoryOwner, GpuMemoryOwners, Readings, Request, SwapInTarget};
+use mc_magpie::{Readings, Request, SwapInTarget};
 
 use crate::cx::{Command, Cx};
 use crate::swap_in::SwapInRequest;
@@ -58,11 +58,7 @@ pub struct TableView {
     pub(crate) hide_swap: bool,
     pub(crate) totals: ColumnTotals,
     pub(crate) scroll_to: Option<usize>,
-    /// Owners of the RAM used by GPU buffers, once reading them as root was authorized
-    gpu_memory_owners: Option<Vec<GpuMemoryOwner>>,
     host: mc_magpie::host::Host,
-    /// The user was asked for the root password
-    unlocking: bool,
     /// Capacities used for heat levels (bytes)
     pub(crate) mem_total: u64,
     pub(crate) mem_available: u64,
@@ -132,9 +128,7 @@ impl TableView {
             hide_swap: false,
             totals: ColumnTotals::default(),
             scroll_to: None,
-            gpu_memory_owners: None,
             host: Default::default(),
-            unlocking: false,
             mem_total: 0,
             mem_available: 0,
             swap_total: 0,
@@ -158,7 +152,7 @@ impl TableView {
         self.tree = match self.kind {
             TableKind::Apps => {
                 let mut tree = Tree::apps(readings);
-                tree.add_system(readings, gpu, self.gpu_memory_owners.as_deref());
+                tree.add_system(readings, gpu);
                 tree
             }
             TableKind::Services => Tree::services(readings),
@@ -214,7 +208,7 @@ impl TableView {
                     "apps" => i18n("Apps"),
                     "cgroups" => i18n("Control groups"),
                     "processes" => i18n("Processes"),
-                    SYSTEM_SECTION_KEY => i18n("System"),
+                    SYSTEM_SECTION_KEY => i18n("System (non-additive)"),
                     "user" => i18n("User Services"),
                     "system" => i18n("System Services"),
                     _ => continue,
@@ -294,6 +288,7 @@ impl TableView {
         let way = self
             .tree
             .find_by_key(key)
+            .filter(|&index| self.tree.nodes[index].kind != RowKind::OutsideMemory)
             .and_then(|index| self.tree.way_to_largest_user(index, column));
         let Some(way) = way else {
             return false;
@@ -520,42 +515,6 @@ impl TableView {
         self.scroll_to = Some(next);
     }
 
-    /// RAM without a known owner that is worth asking for the root password: more than 1 % of it all.
-    pub(crate) fn unowned_memory(&self) -> Option<u64> {
-        self.tree
-            .unowned_memory
-            .filter(|&bytes| bytes > self.mem_total / 100)
-    }
-
-    /// Whether to ask for the owners now; not while the last question is open.
-    pub(crate) fn start_unlocking(&mut self) -> bool {
-        !std::mem::replace(&mut self.unlocking, true)
-    }
-
-    /// Whether the memory has owners read as root, which have to be kept up to date.
-    pub(crate) fn has_gpu_memory_owners(&self) -> bool {
-        self.gpu_memory_owners.is_some()
-    }
-
-    /// Takes the answer over for the next snapshot. Returns an error to show.
-    pub(crate) fn set_gpu_memory_owners(&mut self, owners: GpuMemoryOwners) -> Option<String> {
-        let asked = std::mem::take(&mut self.unlocking);
-        let (owners, error) = match owners {
-            GpuMemoryOwners::Read(owners) => (Some(owners), None),
-            // Nothing more to find out: do not offer it again
-            GpuMemoryOwners::Unavailable => (
-                Some(vec![]),
-                asked.then(|| {
-                    mc_core::i18n::i18n("Not available for recorded data and in the Flatpak build.")
-                }),
-            ),
-            GpuMemoryOwners::NotAuthorized => (None, None),
-            GpuMemoryOwners::Failed(message) => (None, Some(message)),
-        };
-        self.gpu_memory_owners = owners;
-        error
-    }
-
     pub(crate) fn set_expanded(&mut self, key: &str, expand: bool) {
         let Some(index) = self.tree.find_by_key(key) else {
             return;
@@ -709,35 +668,6 @@ mod tests {
             sort(&mut config),
             (Some(Column::Name), SortOrder::Ascending)
         );
-    }
-
-    #[test]
-    fn root_is_offered_for_unowned_memory_until_its_owners_are_read() {
-        let mut readings = mc_magpie::synthetic_readings(0, 10);
-        let percent = readings.mem_info.mem_total / 100;
-        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
-        let mut offered = |table: &mut TableView, unowned| {
-            readings.outside_memory = Some(mc_magpie::OutsideMemory {
-                gpu: Some(unowned),
-                ..Default::default()
-            });
-            table.update(&readings, &Default::default());
-            table.unowned_memory()
-        };
-        assert_eq!(offered(&mut table, percent), None, "too little");
-        assert_eq!(offered(&mut table, 5 * percent), Some(5 * percent));
-
-        assert!(table.start_unlocking());
-        assert!(!table.start_unlocking(), "one prompt");
-        table.set_gpu_memory_owners(GpuMemoryOwners::NotAuthorized);
-        assert!(!table.has_gpu_memory_owners());
-        assert!(offered(&mut table, 5 * percent).is_some(), "asked again");
-        assert!(table.start_unlocking());
-        table.set_gpu_memory_owners(GpuMemoryOwners::Read(vec![]));
-        assert!(table.has_gpu_memory_owners());
-        assert_eq!(offered(&mut table, 5 * percent), None, "already read");
-        let quiet = table.set_gpu_memory_owners(GpuMemoryOwners::Unavailable);
-        assert_eq!(quiet, None, "nobody asked");
     }
 
     #[test]

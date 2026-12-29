@@ -311,15 +311,6 @@ impl Config {
         if old_default_columns {
             self.apps_page_visible_columns = defaults.apps_page_visible_columns;
         }
-        if self.layout_version < 7 {
-            // Former default widths: the title "CPU Memory" needs more room
-            self.apps_page_column_widths = self
-                .apps_page_column_widths
-                .split(';')
-                .filter(|width| !matches!(*width, "memory=72" | "gpu_engine=140"))
-                .collect::<Vec<_>>()
-                .join(";");
-        }
         if self.layout_version < 4 {
             self.performance_show_network_virtual = false;
         }
@@ -639,16 +630,16 @@ mod tests {
     }
 
     #[test]
-    fn former_default_widths_are_dropped_and_chosen_ones_kept() {
+    fn user_widths_are_kept_even_when_equal_to_former_defaults() {
         let mut config = Config {
             layout_version: 6,
-            apps_page_column_widths: "name=576;cpu=72;memory=72;gpu=72;gpu_engine=150".into(),
+            apps_page_column_widths: "name=576;cpu=72;memory=72;gpu=72;gpu_engine=140".into(),
             ..Default::default()
         };
         assert!(config.migrate_layout([760, 540]));
         assert_eq!(
             config.apps_page_column_widths,
-            "name=576;cpu=72;gpu=72;gpu_engine=150"
+            "name=576;cpu=72;memory=72;gpu=72;gpu_engine=140"
         );
     }
 

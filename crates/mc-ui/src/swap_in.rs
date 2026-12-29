@@ -1,9 +1,8 @@
 /* Copyright 2026 Mission Center Developers
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-//! Dialog of the jobs of the root helper (own design), "Return from swap to memory" and the
-//! release of the GPU driver's pool: password wait, progress, problems. A job that completes
-//! closes it, the table shows the result.
+//! Dialog of "Return from swap to memory" (own design): password wait, progress, problems.
+//! A return that completes closes it, the Swap column shows the result.
 
 use egui::{Context, Id, Key, Ui};
 use mc_core::format::{DataType, to_human_readable_nice};
@@ -38,17 +37,9 @@ impl State {
     }
 }
 
-#[derive(Debug)]
-struct Open {
-    title: String,
-    /// What it is about, empty if the title says it
-    name: String,
-    state: State,
-}
-
 #[derive(Default)]
 pub struct SwapInDialog {
-    open: Option<Open>,
+    open: Option<(String, State)>,
 }
 
 fn bytes(value: u64) -> String {
@@ -59,7 +50,7 @@ impl SwapInDialog {
     pub fn is_active(&self) -> bool {
         self.open
             .as_ref()
-            .is_some_and(|open| open.state.is_active())
+            .is_some_and(|(_, state)| state.is_active())
     }
 
     /// Opens the dialog. Returns the request for the helper if the memory fits in RAM.
@@ -77,41 +68,13 @@ impl SwapInDialog {
                 room,
             }
         };
-        self.open = Some(Open {
-            title: i18n("Return from swap to memory"),
-            name: request.name,
-            state,
-        });
+        self.open = Some((request.name, state));
         fits.then_some(Request::SwapIn(request.targets))
     }
 
-    /// Opens the dialog for the release of the GPU driver's pool. Returns the request.
-    pub fn start_gpu_pool_release(&mut self) -> Option<Request> {
-        if self.is_active() {
-            return None;
-        }
-        self.open = Some(Open {
-            title: i18n("Return to the system"),
-            name: i18n("RAM kept by the GPU driver for reuse"),
-            state: State::Helper(SwapInStatus::Authorizing),
-        });
-        Some(Request::ReleaseGpuPool)
-    }
-
-    /// Problem of the helper outside its jobs.
-    pub fn show_error(&mut self, title: String, message: String) {
-        if !self.is_active() {
-            self.open = Some(Open {
-                title,
-                name: String::new(),
-                state: State::Helper(SwapInStatus::Failed(message)),
-            });
-        }
-    }
-
     pub fn fail(&mut self, message: String) {
-        if let Some(open) = &mut self.open {
-            open.state = State::Helper(SwapInStatus::Failed(message));
+        if let Some((_, state)) = &mut self.open {
+            *state = State::Helper(SwapInStatus::Failed(message));
         }
     }
 
@@ -125,25 +88,24 @@ impl SwapInDialog {
         );
         if done {
             self.open = None;
-        } else if let Some(open) = &mut self.open {
-            open.state = State::Helper(status);
+        } else if let Some((_, state)) = &mut self.open {
+            *state = State::Helper(status);
         }
     }
 
     pub fn ui(&mut self, ctx: &Context, commands: &mut Vec<Command>) {
-        let Some(Open { title, name, state }) = &self.open else {
+        let Some((name, state)) = &self.open else {
             return;
         };
         let active = state.is_active();
         let mut close = false;
+        let title = i18n("Return from swap to memory");
         let open = dialog::window(
             ctx,
             Id::new("swap-in"),
-            title,
+            &title,
             |ui| {
-                if !name.is_empty() {
-                    ui.label(name);
-                }
+                ui.label(name);
                 state_ui(ui, state);
             },
             |ui| {
@@ -178,10 +140,14 @@ fn state_ui(ui: &mut Ui, state: &State) {
         }
         SwapInStatus::Running { done, total } => {
             dialog::progress(ui, *done as f32 / (*total).max(1) as f32);
-            // Zero until the helper has counted, and for a job without progress
-            if *total > 0 {
-                ui.label(format!("{} / {}", bytes(*done), bytes(*total)));
-            }
+            ui.label(format!("{} / {}", bytes(*done), bytes(*total)));
+        }
+        SwapInStatus::Finished {
+            outcome: SwapInOutcome::Incomplete,
+            after,
+            ..
+        } => {
+            ui.label(i18n_f("Left in swap: {}.", &[&bytes(*after)]));
         }
         SwapInStatus::Finished {
             outcome: SwapInOutcome::Incomplete,
@@ -237,23 +203,6 @@ mod tests {
             dialog.start(request(1), u64::MAX).is_none(),
             "one at a time"
         );
-    }
-
-    #[test]
-    fn the_gpu_pool_is_released_by_the_same_helper() {
-        let mut dialog = SwapInDialog::default();
-        assert_eq!(
-            dialog.start_gpu_pool_release(),
-            Some(Request::ReleaseGpuPool)
-        );
-        assert!(dialog.is_active());
-        assert!(dialog.start_gpu_pool_release().is_none(), "one at a time");
-        dialog.update(SwapInStatus::Finished {
-            outcome: SwapInOutcome::Completed,
-            before: 2,
-            after: 0,
-        });
-        assert!(dialog.open.is_none());
     }
 
     #[test]

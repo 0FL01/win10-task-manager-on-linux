@@ -54,7 +54,7 @@ const NAME_W: f32 = 234.;
 const VALUE_W: f32 = 72.;
 /// The default columns fit the default window
 const GPU_ENGINE_W: f32 = 104.;
-const MEMORY_W: f32 = 90.;
+const GPU_MEMORY_W: f32 = 140.;
 const INDENT: f32 = 22.;
 /// Own: retain readable names in deeply nested trees.
 const TREE_NAME_RESERVE: f32 = 96.;
@@ -82,16 +82,14 @@ pub fn column_title(column: Column) -> String {
         Column::Name => i18n("Name"),
         Column::Pid => i18n("PID"),
         Column::Cpu => i18n("CPU"),
-        // What is in the RAM, next to what is on the GPU
-        Column::Memory => i18n("CPU Memory"),
+        Column::Memory => i18n("Memory"),
         Column::Swap => i18n("Swap"),
         Column::Drive => i18n("Disk"),
         Column::Network => i18n("Network"),
         Column::Gpu => i18n("GPU"),
         Column::GpuEngine => i18n("GPU engine"),
-        Column::GpuMemory => i18n("Total GPU memory"),
-        // On the GPU only: the RAM used by GPU buffers is in Memory
-        Column::GpuDedicatedMemory => i18n("GPU Memory"),
+        Column::GpuMemory => i18n("GPU Memory"),
+        Column::GpuDedicatedMemory => i18n("Dedicated GPU memory"),
         Column::GpuSharedMemory => i18n("Shared GPU memory"),
     }
 }
@@ -157,7 +155,7 @@ impl ProcessesPage {
                 saved.get(c.id()).copied().unwrap_or(match c {
                     Column::Name => NAME_W,
                     Column::GpuEngine => GPU_ENGINE_W,
-                    Column::Memory | Column::GpuDedicatedMemory => MEMORY_W,
+                    Column::GpuDedicatedMemory => GPU_MEMORY_W,
                     Column::GpuMemory | Column::GpuSharedMemory => m::GPU_MEMORY_W,
                     _ => VALUE_W,
                 })
@@ -264,6 +262,12 @@ impl ProcessesPage {
             pending.extend_from_slice(&node.children);
         }
         count
+    }
+
+    /// Navigation from another tab clears the old search projection before selecting a row.
+    /// Doing it afterward would discard the selection and pending scroll in sync_rows.
+    pub(crate) fn clear_filter_for_navigation(&mut self, table: &mut TableView, group: bool) {
+        self.sync_rows(table, group, "");
     }
 
     fn sync_rows(&mut self, table: &mut TableView, group: bool, filter: &str) {
@@ -627,11 +631,8 @@ impl ProcessesPage {
                     );
                     row_icon(&cell, ui.ctx(), cx, &node.icon, icon_rect);
                     let name_x = x0 + 52. + indent;
-                    let shield = node.privileged;
-                    let room = if shield { SHIELD_W + 6. } else { 0. };
-                    let name =
-                        paint::elide(&painter, &node.name, Font::Body, sep - 6. - name_x - room);
-                    let text = paint::text(
+                    let name = paint::elide(&painter, &node.name, Font::Body, sep - 6. - name_x);
+                    paint::text(
                         &cell,
                         name_x,
                         top + 9.,
@@ -644,21 +645,6 @@ impl ProcessesPage {
                         },
                         Align::Min,
                     );
-                    if shield {
-                        let rect = Rect::from_min_size(
-                            pos2(text.right() + 6., top + 8.),
-                            egui::vec2(SHIELD_W, SHIELD_W * 7. / 6.),
-                        );
-                        shield_glyph(&cell, rect);
-                        if ui.rect_contains_pointer(rect.expand(3.)) {
-                            ui.interact(
-                                rect.expand(3.),
-                                Id::new((&node.key, "shield-tip")),
-                                egui::Sense::hover(),
-                            )
-                            .on_hover_text(i18n("Includes memory that was read as root."));
-                        }
-                    }
                 } else {
                     let text =
                         Self::cell_text(table, column, row.visible.node, row.visible.expanded);
@@ -779,18 +765,15 @@ impl ProcessesPage {
             .any(|r| table.tree.nodes[r.visible.node].key == key && r.visible.expanded);
         let is_section = node.kind == RowKind::SectionHeader;
         let has_properties = node.kind != RowKind::OutsideMemory;
+        if !has_properties && !has_children {
+            self.context = None;
+            return;
+        }
         let service = node.linked_service.clone();
         // Keep all UI entry points in agreement with the actual action guard.
         let can_end = table.can_process_action();
-        let gpu_pool = node.is_gpu_pool();
         let mut open = true;
         menu::context(ui, Id::new("processes-row-menu"), pos, &mut open, |ui| {
-            if gpu_pool {
-                if menu::item(ui, &i18n("Return to the system"), "", true) {
-                    cx.send(Command::ReleaseGpuPool);
-                }
-                return;
-            }
             if has_children
                 && menu::item(
                     ui,
@@ -801,7 +784,7 @@ impl ProcessesPage {
             {
                 table.set_expanded(&key, !expanded);
             }
-            if !is_section {
+            if !is_section && has_properties {
                 if has_children {
                     menu::separator(ui);
                 }
@@ -932,41 +915,11 @@ pub fn row_icon(
         (None, RowIcon::Cgroup) => cgroup_glyph(painter, rect),
         (None, RowIcon::Service(_)) => super::flatlist::service_glyph(painter, rect),
         (None, RowIcon::Kernel) => kernel_glyph(painter, rect, pal::KERNEL_BORDER),
-        (None, RowIcon::ReturnableKernelMemory) => {
-            kernel_glyph(painter, rect, pal::KERNEL_RETURNABLE)
-        }
         (None, RowIcon::Computer) => computer_glyph(painter, rect),
         (None, RowIcon::Memory) => memory_glyph(painter, rect),
         (None, RowIcon::ServiceProcess) => service_process_glyph(painter, rect),
         (None, _) => process_glyph(painter, rect),
     }
-}
-
-/// Own: width of the mark of values that need root access.
-const SHIELD_W: f32 = 12.;
-
-/// Own shield, single coloured: light fill with a border.
-fn shield_glyph(painter: &egui::Painter, rect: Rect) {
-    let outline = |inset: f32| {
-        let r = rect.shrink(inset);
-        let c = r.center().x;
-        let mut points = vec![
-            pos2(c, r.top()),
-            pos2(r.right(), r.top() + r.height() * 0.16),
-            pos2(r.right(), r.top() + r.height() * 0.5),
-            pos2(r.right() - r.width() * 0.14, r.top() + r.height() * 0.76),
-            pos2(c, r.bottom()),
-        ];
-        for i in (1..4).rev() {
-            points.push(pos2(2. * c - points[i].x, points[i].y));
-        }
-        points
-    };
-    painter.add(egui::Shape::convex_polygon(
-        outline(0.5),
-        pal::resolve(painter.ctx(), pal::SHIELD_FILL),
-        egui::Stroke::new(1., pal::resolve(painter.ctx(), pal::SHIELD_BORDER)),
-    ));
 }
 
 /// Geometry of the kernel glyph, a chip with three pins on each side, in whole physical pixels
