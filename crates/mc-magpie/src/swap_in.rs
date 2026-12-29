@@ -1,23 +1,26 @@
 /* Copyright 2026 Mission Center Developers
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-//! Returns swapped memory of processes to RAM through a privileged helper. One helper serves
-//! the whole run of Task Manager, so the password is asked once.
+//! Returns private swapped memory to RAM through a one-operation privileged helper.
 //!
 //! The worker thread starts with the first request. It owns the helper and writes to it; a
 //! reader thread per helper forwards what the helper prints.
 
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Write as _};
+use std::os::fd::AsRawFd;
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use crate::hardware_access::cancel_child;
 use crate::{LatestSlot, Pid, Waker};
 
 const HELPER: &str = include_str!("../../../support/taskmanager-swap-in");
 const CAPACITY: usize = 16;
+const MAX_TARGETS: usize = 256;
 
 /// RAM that must stay available, so that a return does not push other programs to swap.
 pub const SWAP_IN_RESERVE: u64 = 2 << 30;
@@ -35,9 +38,10 @@ pub enum SwapInOutcome {
     Cancelled,
     /// Stopped, or not started, because RAM or a control group limit would run out
     LowMemory,
+    /// Swapped pages remain after the scan or the process changed.
+    Incomplete,
 }
 
-/// State of a job of the root helper: a return from swap or a release of the GPU driver's pool.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SwapInStatus {
     Authorizing,
@@ -46,7 +50,7 @@ pub enum SwapInStatus {
         done: u64,
         total: u64,
     },
-    /// Swapped bytes of the processes, or bytes of the pool, before and after
+    /// Swapped bytes of the processes before and after
     Finished {
         outcome: SwapInOutcome,
         before: u64,
@@ -65,42 +69,6 @@ impl SwapInStatus {
     }
 }
 
-/// RAM used by the GPU buffers of one process
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GpuMemoryOwner {
-    pub pid: Pid,
-    pub start_time_ticks: u64,
-    pub bytes: u64,
-    /// Only root could read it
-    pub privileged: bool,
-}
-
-/// Answer to [`crate::Request::ReadGpuMemoryOwners`]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum GpuMemoryOwners {
-    Read(Vec<GpuMemoryOwner>),
-    NotAuthorized,
-    /// Recorded or synthetic data, or the Flatpak build
-    Unavailable,
-    Failed(String),
-}
-
-fn parse_owners(line: &str) -> Option<Vec<GpuMemoryOwner>> {
-    line.strip_prefix("owners")?
-        .split_whitespace()
-        .map(|owner| {
-            let mut fields = owner.split(':');
-            let pid = fields.next()?.parse().ok()?;
-            Some(GpuMemoryOwner {
-                pid,
-                start_time_ticks: fields.next()?.parse().ok()?,
-                bytes: fields.next()?.parse().ok()?,
-                privileged: std::fs::read_dir(format!("/proc/{pid}/fdinfo")).is_err(),
-            })
-        })
-        .collect()
-}
-
 #[derive(Debug, PartialEq, Eq)]
 enum Reply {
     Ready,
@@ -111,7 +79,7 @@ fn parse_reply(line: &str) -> Option<Reply> {
     let (kind, rest) = line.split_once(' ').unwrap_or((line, ""));
     let fields: Vec<&str> = rest.split(' ').collect();
     Some(Reply::Status(match (kind, fields.as_slice()) {
-        ("ready", _) => return Some(Reply::Ready),
+        ("ready", [""]) => return Some(Reply::Ready),
         ("progress", [done, total]) => SwapInStatus::Running {
             done: done.parse().ok()?,
             total: total.parse().ok()?,
@@ -121,6 +89,7 @@ fn parse_reply(line: &str) -> Option<Reply> {
                 "completed" => SwapInOutcome::Completed,
                 "cancelled" => SwapInOutcome::Cancelled,
                 "low-memory" => SwapInOutcome::LowMemory,
+                "incomplete" => SwapInOutcome::Incomplete,
                 _ => return None,
             },
             before: before.parse().ok()?,
@@ -140,18 +109,99 @@ fn load_line(targets: &[SwapInTarget]) -> String {
     line
 }
 
+fn pkexec_path() -> &'static str {
+    if std::path::Path::new("/run/wrappers/bin/pkexec").is_file() {
+        "/run/wrappers/bin/pkexec"
+    } else {
+        "/usr/bin/pkexec"
+    }
+}
+
+fn python_path() -> &'static str {
+    option_env!("MC_SWAP_PYTHON").unwrap_or("/usr/bin/python3")
+}
+
 fn privileged_helper() -> Command {
-    let mut command = Command::new("/usr/bin/pkexec");
+    let mut command = Command::new(pkexec_path());
     command
-        .args(["/usr/bin/python3", "-I", "-c", HELPER])
+        .args([python_path(), "-I", "-c", HELPER])
         .arg(SWAP_IN_RESERVE.to_string());
     command
 }
 
+/// Read-only feature probe on our own pagemap. Version checks miss backports
+/// and container restrictions. This is called once, outside the UI pass.
+fn supports_pagemap_scan() -> bool {
+    use std::fs::File;
+    #[repr(C)]
+    struct PageRegion {
+        start: u64,
+        end: u64,
+        categories: u64,
+    }
+    #[repr(C)]
+    struct Scan {
+        size: u64,
+        flags: u64,
+        start: u64,
+        end: u64,
+        walk_end: u64,
+        vec: u64,
+        vec_len: u64,
+        max_pages: u64,
+        category_inverted: u64,
+        category_mask: u64,
+        category_anyof_mask: u64,
+        return_mask: u64,
+    }
+    let Ok(file) = File::open("/proc/self/pagemap") else {
+        return false;
+    };
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
+    if page <= 0 {
+        return false;
+    }
+    let mut region = PageRegion {
+        start: 0,
+        end: 0,
+        categories: 0,
+    };
+    let addr = (&mut region as *mut PageRegion) as usize as u64;
+    let start = addr / page as u64 * page as u64;
+    let mut scan = Scan {
+        size: std::mem::size_of::<Scan>() as u64,
+        flags: 0,
+        start,
+        end: start + page as u64,
+        walk_end: 0,
+        vec: addr,
+        vec_len: 1,
+        max_pages: 1,
+        category_inverted: 0,
+        category_mask: 1 << 4,
+        category_anyof_mask: 0,
+        return_mask: 1 << 4,
+    };
+    let request =
+        ((3_u64 << 30) | (scan.size << 16) | (u64::from(b'f') << 8) | 16) as libc::c_ulong;
+    let result = unsafe { libc::ioctl(file.as_raw_fd(), request, &mut scan) };
+    result >= 0 && scan.walk_end > start
+}
+
+fn native_supported() -> bool {
+    (unsafe { libc::geteuid() } != 0)
+        && [
+            pkexec_path(),
+            python_path(),
+            "/sys/fs/cgroup/cgroup.controllers",
+        ]
+        .iter()
+        .all(|p| std::path::Path::new(p).is_file())
+        && supports_pagemap_scan()
+}
+
 enum Message {
-    /// Command line for the helper
-    Job(String),
-    Owners,
+    Load(Vec<SwapInTarget>),
     Cancel,
     Close,
     /// A line of the helper with this number, or its end
@@ -163,56 +213,52 @@ pub(crate) struct Handle {
     helper: Option<fn() -> Command>,
     worker: OnceLock<SyncSender<Message>>,
     status: Arc<LatestSlot<SwapInStatus>>,
-    owners: Arc<LatestSlot<GpuMemoryOwners>>,
     waker: Waker,
+    closed: Arc<AtomicBool>,
+    cancelled: Arc<AtomicBool>,
+    busy: Arc<AtomicBool>,
 }
 
 impl Handle {
     pub fn new(available: bool, waker: Waker) -> Self {
         Self {
-            helper: available.then_some(privileged_helper as fn() -> Command),
+            helper: (available && native_supported())
+                .then_some(privileged_helper as fn() -> Command),
             worker: OnceLock::new(),
             status: Default::default(),
-            owners: Default::default(),
             waker,
+            closed: Default::default(),
+            cancelled: Default::default(),
+            busy: Default::default(),
         }
     }
 
     /// Returns `false` if the request had to be dropped.
     pub fn load(&self, targets: Vec<SwapInTarget>) -> bool {
-        self.job(load_line(&targets))
-    }
-
-    /// Returns the RAM that the GPU driver keeps for reuse to the system.
-    pub fn release_gpu_pool(&self) -> bool {
-        self.job("release-gpu-pool\n".to_owned())
-    }
-
-    fn job(&self, line: String) -> bool {
         let Some(helper) = self.helper else {
             self.status.publish(SwapInStatus::Unavailable);
             (self.waker)();
             return true;
         };
-        self.submit(helper, Message::Job(line))
-    }
-
-    /// Asks for the owners of the RAM used by GPU buffers.
-    pub fn read_owners(&self) -> bool {
-        let Some(helper) = self.helper else {
-            self.owners.publish(GpuMemoryOwners::Unavailable);
+        if self.busy.swap(true, Ordering::AcqRel) {
+            return false;
+        }
+        if targets.is_empty()
+            || targets.len() > MAX_TARGETS
+            || targets
+                .iter()
+                .any(|t| t.pid <= 1 || t.start_time_ticks == 0)
+        {
+            self.status.publish(SwapInStatus::Failed(
+                "Invalid or oversized process selection".into(),
+            ));
+            self.busy.store(false, Ordering::Release);
             (self.waker)();
             return true;
-        };
-        self.submit(helper, Message::Owners)
-    }
-
-    pub fn take_owners(&self) -> Option<GpuMemoryOwners> {
-        self.owners.take()
-    }
-
-    fn submit(&self, helper: fn() -> Command, message: Message) -> bool {
-        self.worker
+        }
+        self.cancelled.store(false, Ordering::Release);
+        let sent = self
+            .worker
             .get_or_init(|| {
                 let (sender, messages) = sync_channel(CAPACITY);
                 let worker = Worker {
@@ -220,9 +266,10 @@ impl Handle {
                     messages,
                     sender: sender.clone(),
                     status: self.status.clone(),
-                    owners: self.owners.clone(),
-                    owners_wanted: false,
                     waker: self.waker.clone(),
+                    closed: self.closed.clone(),
+                    cancelled: self.cancelled.clone(),
+                    busy: self.busy.clone(),
                     session: None,
                     retired: vec![],
                     started: 0,
@@ -235,14 +282,24 @@ impl Handle {
                     .expect("Failed to spawn the swap-in thread");
                 sender
             })
-            .try_send(message)
-            .is_ok()
+            .try_send(Message::Load(targets))
+            .is_ok();
+        if !sent {
+            self.busy.store(false, Ordering::Release);
+        }
+        sent
     }
 
     pub fn cancel(&self) -> bool {
-        self.worker
-            .get()
-            .is_some_and(|worker| worker.try_send(Message::Cancel).is_ok())
+        self.cancelled.store(true, Ordering::Release);
+        self.worker.get().is_some_and(|worker| {
+            let _ = worker.try_send(Message::Cancel);
+            true
+        })
+    }
+
+    pub fn available(&self) -> bool {
+        self.helper.is_some()
     }
 
     pub fn take_status(&self) -> Option<SwapInStatus> {
@@ -253,6 +310,7 @@ impl Handle {
 impl Drop for Handle {
     fn drop(&mut self) {
         // Not joined: the helper also ends by itself when its input closes with this process
+        self.closed.store(true, Ordering::Release);
         if let Some(worker) = self.worker.get() {
             let _ = worker.try_send(Message::Close);
         }
@@ -272,79 +330,82 @@ struct Worker {
     messages: Receiver<Message>,
     sender: SyncSender<Message>,
     status: Arc<LatestSlot<SwapInStatus>>,
-    owners: Arc<LatestSlot<GpuMemoryOwners>>,
-    /// Asked for and not answered yet
-    owners_wanted: bool,
     waker: Waker,
+    closed: Arc<AtomicBool>,
+    cancelled: Arc<AtomicBool>,
+    busy: Arc<AtomicBool>,
     session: Option<Session>,
     /// Helpers told to end, waited for once their output closes
     retired: Vec<(u64, Child)>,
     started: u64,
     /// Request to send once the helper is ready
-    waiting: Option<String>,
+    waiting: Option<Vec<SwapInTarget>>,
     active: bool,
 }
 
 impl Worker {
     fn run(mut self) {
-        while let Ok(message) = self.messages.recv() {
-            match message {
-                Message::Job(_) if self.active => {}
-                Message::Job(line) => self.start_or_fail(line),
-                Message::Owners => self.read_owners(),
-                Message::Cancel => self.cancel(),
-                Message::Close => return self.retire(),
-                Message::Helper(number, line) => self.helper_output(number, line),
+        while !self.closed.load(Ordering::Acquire) {
+            self.retired
+                .retain_mut(|(_, child)| child.try_wait().ok().flatten().is_none());
+            if self.active && self.cancelled.swap(false, Ordering::AcqRel) {
+                self.cancel();
             }
+            let received = if self.active || !self.retired.is_empty() {
+                self.messages.recv_timeout(Duration::from_millis(100))
+            } else {
+                self.messages
+                    .recv()
+                    .map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected)
+            };
+            match received {
+                Ok(Message::Load(_)) if self.active => {}
+                Ok(Message::Load(_)) if self.cancelled.swap(false, Ordering::AcqRel) => {
+                    self.publish(SwapInStatus::NotAuthorized);
+                }
+                Ok(Message::Load(_)) if !self.retired.is_empty() => {
+                    self.publish(SwapInStatus::Failed(
+                        "Previous authorization is still closing".into(),
+                    ));
+                }
+                Ok(Message::Load(targets)) => self.load_or_fail(targets),
+                Ok(Message::Cancel) => self.cancel(),
+                Ok(Message::Close) => break,
+                Ok(Message::Helper(number, line)) => self.helper_output(number, line),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        self.retire();
+        // Reap children off the UI thread. Elevated helpers observe the closed pipe.
+        for (_, mut child) in self.retired {
+            let _ = child.wait();
         }
     }
 
     fn publish(&mut self, status: SwapInStatus) {
         self.active = status.is_active();
+        self.busy.store(self.active, Ordering::Release);
         self.status.publish(status);
         (self.waker)();
     }
 
-    fn publish_owners(&mut self, owners: GpuMemoryOwners) {
-        self.owners_wanted = false;
-        self.owners.publish(owners);
-        (self.waker)();
-    }
-
-    fn read_owners(&mut self) {
-        if self.owners_wanted {
-            return;
-        }
-        self.owners_wanted = true;
-        let result = match &mut self.session {
-            Some(session) if session.ready => session.stdin.write_all(b"owners\n"),
-            // Sent when the prompt that is already open is answered
-            Some(_) => Ok(()),
-            None => self.start_helper(),
-        };
-        if let Err(error) = result {
-            self.publish_owners(GpuMemoryOwners::Failed(error.to_string()));
-        }
-    }
-
-    fn start_or_fail(&mut self, line: String) {
-        if let Err(error) = self.start(line) {
+    fn load_or_fail(&mut self, targets: Vec<SwapInTarget>) {
+        if let Err(error) = self.load(targets) {
             self.retire();
             self.publish(SwapInStatus::Failed(error.to_string()));
         }
     }
 
-    fn start(&mut self, line: String) -> std::io::Result<()> {
+    fn load(&mut self, targets: Vec<SwapInTarget>) -> std::io::Result<()> {
         match &mut self.session {
             Some(session) if session.ready => {
-                session.stdin.write_all(line.as_bytes())?;
+                session.stdin.write_all(load_line(&targets).as_bytes())?;
                 self.publish(SwapInStatus::Running { done: 0, total: 0 });
             }
-            session => {
-                if session.is_none() {
-                    self.start_helper()?;
-                }
-                self.waiting = Some(line);
+            _ => {
+                self.start_helper()?;
+                self.waiting = Some(targets);
                 self.publish(SwapInStatus::Authorizing);
             }
         }
@@ -359,6 +420,16 @@ impl Worker {
         self.started += 1;
         let number = self.started;
         let stdin = child.stdin.take().expect("stdin is piped");
+        let fd = stdin.as_raw_fd();
+        // An unresponsive helper must not block cancellation on a full pipe.
+        let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+        if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+            let error = std::io::Error::last_os_error();
+            drop(stdin);
+            cancel_child(&mut child);
+            let _ = child.wait();
+            return Err(error);
+        }
         let stdout = child.stdout.take().expect("stdout is piped");
         self.session = Some(Session {
             number,
@@ -387,7 +458,10 @@ impl Worker {
         match &mut self.session {
             // The helper answers with `finished cancelled`
             Some(session) if session.ready => {
-                let _ = session.stdin.write_all(b"cancel\n");
+                if let Err(error) = session.stdin.write_all(b"cancel\n") {
+                    self.retire();
+                    self.publish(SwapInStatus::Failed(error.to_string()));
+                }
             }
             _ => {
                 self.retire();
@@ -399,9 +473,6 @@ impl Worker {
     /// Ends the helper, or the password prompt that would start it.
     fn retire(&mut self) {
         self.waiting = None;
-        if self.owners_wanted {
-            self.publish_owners(GpuMemoryOwners::NotAuthorized);
-        }
         if let Some(session) = self.session.take() {
             let mut child = session.child;
             drop(session.stdin);
@@ -412,8 +483,8 @@ impl Worker {
 
     fn helper_output(&mut self, number: u64, line: Option<String>) {
         if let Some(at) = self.retired.iter().position(|(n, _)| *n == number) {
-            if line.is_none() {
-                let _ = self.retired.swap_remove(at).1.wait();
+            if line.is_none() && self.retired[at].1.try_wait().ok().flatten().is_some() {
+                self.retired.swap_remove(at);
             }
             return;
         }
@@ -423,21 +494,19 @@ impl Worker {
         let Some(line) = line else {
             return self.helper_ended();
         };
-        if let Some(owners) = parse_owners(&line) {
-            return self.publish_owners(GpuMemoryOwners::Read(owners));
-        }
         match parse_reply(&line) {
             Some(Reply::Ready) => {
                 session.ready = true;
-                if self.owners_wanted {
-                    // A write error also ends the helper's output, reported there
-                    let _ = session.stdin.write_all(b"owners\n");
-                }
-                if let Some(line) = self.waiting.take() {
-                    self.start_or_fail(line);
+                if let Some(targets) = self.waiting.take() {
+                    self.load_or_fail(targets);
                 }
             }
-            Some(Reply::Status(status)) => self.publish(status),
+            Some(Reply::Status(status)) => {
+                if !status.is_active() {
+                    self.retire();
+                }
+                self.publish(status);
+            }
             None => {}
         }
     }
@@ -447,23 +516,33 @@ impl Worker {
             return;
         };
         self.waiting = None;
-        let status = session.child.wait();
-        // 126: the prompt was dismissed, 127: refused (pkexec(1))
-        let refused =
-            !session.ready && matches!(status.as_ref().map(|s| s.code()), Ok(Some(126 | 127)));
-        if self.owners_wanted {
-            self.publish_owners(match &status {
-                _ if refused => GpuMemoryOwners::NotAuthorized,
-                Ok(status) => GpuMemoryOwners::Failed(status.to_string()),
-                Err(error) => GpuMemoryOwners::Failed(error.to_string()),
-            });
+        drop(session.stdin);
+        // EOF may precede exit or an authorization agent may close stdout
+        // while still alive. Do not indefinitely wait on the worker thread.
+        let mut status = session.child.try_wait();
+        for _ in 0..10 {
+            if !matches!(status, Ok(None)) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+            status = session.child.try_wait();
+        }
+        if matches!(status, Ok(None)) {
+            cancel_child(&mut session.child);
+            self.retired.push((session.number, session.child));
         }
         if self.active {
+            let refused = !session.ready
+                && matches!(
+                    status.as_ref().map(|s| s.and_then(|s| s.code())),
+                    Ok(Some(126 | 127))
+                );
             self.publish(if refused {
                 SwapInStatus::NotAuthorized
             } else {
                 SwapInStatus::Failed(match status {
-                    Ok(status) => status.to_string(),
+                    Ok(Some(status)) => status.to_string(),
+                    Ok(None) => "Helper closed output before exiting".into(),
                     Err(error) => error.to_string(),
                 })
             });
@@ -485,6 +564,9 @@ mod tests {
     fn unprivileged_helper() -> Command {
         let mut command = Command::new("/usr/bin/python3");
         command.args(["-I", "-c", HELPER, "0"]);
+        if unsafe { libc::geteuid() } == 0 {
+            command.env("PKEXEC_UID", "65534");
+        }
         command
     }
 
@@ -529,58 +611,15 @@ mod tests {
     }
 
     #[test]
-    fn one_helper_serves_several_requests() {
+    fn invalid_generation_is_not_reported_as_success() {
         let handle = handle(unprivileged_helper);
         // A start time that no process has: nothing is read
         let target = SwapInTarget {
             pid: std::process::id(),
             start_time_ticks: u64::MAX,
         };
-        for _ in 0..2 {
-            assert!(handle.load(vec![target]));
-            assert_eq!(
-                result(&handle),
-                SwapInStatus::Finished {
-                    outcome: SwapInOutcome::Completed,
-                    before: 0,
-                    after: 0
-                }
-            );
-        }
-    }
-
-    #[test]
-    fn owners_and_a_return_share_one_helper() {
-        let handle = handle(unprivileged_helper);
-        assert!(handle.read_owners());
-        assert!(handle.load(vec![]));
-        assert!(matches!(result(&handle), SwapInStatus::Finished { .. }));
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let owners = loop {
-            if let Some(owners) = handle.take_owners() {
-                break owners;
-            }
-            assert!(Instant::now() < deadline);
-            std::thread::sleep(Duration::from_millis(5));
-        };
-        assert!(matches!(owners, GpuMemoryOwners::Read(_)), "{owners:?}");
-    }
-
-    #[test]
-    fn owner_lines_are_parsed() {
-        let me = std::process::id();
-        assert_eq!(
-            parse_owners(&format!("owners {me}:5:4096")),
-            Some(vec![GpuMemoryOwner {
-                pid: me,
-                start_time_ticks: 5,
-                bytes: 4096,
-                privileged: false,
-            }])
-        );
-        assert_eq!(parse_owners("owners"), Some(vec![]));
-        assert_eq!(parse_owners("owners 1:2"), None);
-        assert_eq!(parse_owners("ready"), None);
+        assert!(handle.load(vec![target]));
+        assert!(matches!(result(&handle), SwapInStatus::Failed(_)));
     }
 
     #[test]
@@ -591,7 +630,10 @@ mod tests {
             command
         });
         for _ in 0..2 {
-            assert!(handle.load(vec![]));
+            assert!(handle.load(vec![SwapInTarget {
+                pid: 12345,
+                start_time_ticks: 1
+            }]));
             assert_eq!(result(&handle), SwapInStatus::NotAuthorized);
         }
     }
@@ -603,9 +645,70 @@ mod tests {
             command.arg("30");
             command
         });
-        assert!(handle.load(vec![]));
+        assert!(handle.load(vec![SwapInTarget {
+            pid: 12345,
+            start_time_ticks: 1
+        }]));
         assert!(handle.cancel());
         assert_eq!(result(&handle), SwapInStatus::NotAuthorized);
+    }
+
+    #[test]
+    fn closed_output_does_not_hold_worker_forever() {
+        let handle = handle(|| {
+            let mut c = Command::new("/bin/sh");
+            c.args(["-c", "exec 1>&-; exec /bin/sleep 30"]);
+            c
+        });
+        assert!(handle.load(vec![SwapInTarget {
+            pid: 12345,
+            start_time_ticks: 1
+        }]));
+        let started = Instant::now();
+        assert!(matches!(result(&handle), SwapInStatus::Failed(_)));
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn concurrent_load_does_not_clear_cancel_or_replace_status() {
+        let handle = handle(|| {
+            let mut c = Command::new("/bin/sleep");
+            c.arg("30");
+            c
+        });
+        let t = SwapInTarget {
+            pid: 12345,
+            start_time_ticks: 1,
+        };
+        assert!(handle.load(vec![t]));
+        assert!(!handle.load(vec![t]));
+        assert!(handle.cancel());
+        assert_eq!(result(&handle), SwapInStatus::NotAuthorized);
+    }
+
+    #[test]
+    fn protected_and_oversized_targets_never_start_worker() {
+        let handle = handle(unprivileged_helper);
+        for targets in [
+            vec![SwapInTarget {
+                pid: 1,
+                start_time_ticks: 1,
+            }],
+            vec![
+                SwapInTarget {
+                    pid: 2,
+                    start_time_ticks: 1
+                };
+                MAX_TARGETS + 1
+            ],
+        ] {
+            assert!(handle.load(targets));
+            assert!(matches!(
+                handle.take_status(),
+                Some(SwapInStatus::Failed(_))
+            ));
+            assert!(handle.worker.get().is_none());
+        }
     }
 
     #[test]
