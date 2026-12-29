@@ -394,27 +394,74 @@ impl GpuSnapshot {
         if self.devices.is_empty() {
             return self.aggregate([]);
         }
-        let sum = |used: fn(&GpuDevice) -> Option<u64>| {
-            self.devices
+        let sum = |used: fn(&GpuDevice) -> Option<u64>, state: fn(&GpuDevice) -> TelemetryState| {
+            let missing = self
+                .devices
                 .values()
-                .try_fold(0u64, |sum, device| sum.checked_add(used(device)?))
+                .filter_map(|device| {
+                    let state = state(device);
+                    if !usable(state) {
+                        Some(state)
+                    } else if used(device).is_none() {
+                        Some(TelemetryState::Unknown)
+                    } else {
+                        None
+                    }
+                })
+                .max_by_key(|state| *state as i32);
+            if let Some(state) = missing {
+                return (None, state);
+            }
+            let value = self
+                .devices
+                .values()
+                .try_fold(0u64, |sum, device| sum.checked_add(used(device)?));
+            let state = if value.is_none() {
+                TelemetryState::Unknown
+            } else if self
+                .devices
+                .values()
+                .any(|device| state(device) == TelemetryState::Partial)
+            {
+                TelemetryState::Partial
+            } else {
+                TelemetryState::Available
+            };
+            (value, state)
         };
-        let state = |value: Option<u64>| match value {
-            Some(_) => TelemetryState::Available,
-            None => TelemetryState::Unknown,
-        };
-        let dedicated = sum(|device| device.memory.dedicated_used_bytes);
-        let shared = sum(|device| device.memory.shared_used_bytes);
+        let (dedicated, dedicated_state) = sum(
+            |device| device.memory.dedicated_used_bytes,
+            |device| device.memory.dedicated_state(),
+        );
+        let (shared, shared_state) = sum(
+            |device| device.memory.shared_used_bytes,
+            |device| device.memory.shared_state(),
+        );
         let memory = dedicated.zip(shared).and_then(|(d, s)| d.checked_add(s));
+        let memory_state = [dedicated_state, shared_state]
+            .into_iter()
+            .filter(|state| !usable(*state))
+            .max_by_key(|state| *state as i32)
+            .unwrap_or_else(|| {
+                if memory.is_none() {
+                    TelemetryState::Unknown
+                } else if dedicated_state == TelemetryState::Partial
+                    || shared_state == TelemetryState::Partial
+                {
+                    TelemetryState::Partial
+                } else {
+                    TelemetryState::Available
+                }
+            });
         GpuStats {
             usage: self.usage.clone(),
             dedicated,
             shared,
             memory,
-            dedicated_state: state(dedicated),
-            shared_state: state(shared),
-            memory_state: state(memory),
-            memory_is_resident: true,
+            dedicated_state,
+            shared_state,
+            memory_state,
+            memory_is_resident: memory.is_some(),
         }
     }
 
@@ -805,6 +852,56 @@ mod tests {
         pids.extend([10, 20, 10, u32::MAX]);
         assert_full_scan_parity(&snapshot, pids);
         snapshot
+    }
+
+    #[test]
+    fn total_device_memory_respects_provider_states() {
+        let device = |dedicated,
+                      shared,
+                      dedicated_state: TelemetryState,
+                      shared_state: TelemetryState| GpuDevice {
+            memory: MemoryTelemetry {
+                dedicated_used_bytes: Some(dedicated),
+                shared_used_bytes: Some(shared),
+                dedicated_state: dedicated_state as i32,
+                shared_state: shared_state as i32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut snapshot = GpuSnapshot::default();
+        snapshot.devices.insert(
+            "a".into(),
+            device(10, 4, TelemetryState::Available, TelemetryState::Partial),
+        );
+        snapshot.devices.insert(
+            "b".into(),
+            device(12, 6, TelemetryState::Partial, TelemetryState::Available),
+        );
+        let partial = snapshot.total();
+        assert_eq!(
+            (partial.dedicated, partial.shared, partial.memory),
+            (Some(22), Some(10), Some(32))
+        );
+        assert_eq!(
+            (
+                partial.dedicated_state,
+                partial.shared_state,
+                partial.memory_state
+            ),
+            (
+                TelemetryState::Partial,
+                TelemetryState::Partial,
+                TelemetryState::Partial
+            )
+        );
+        snapshot.devices.get_mut("b").unwrap().memory.shared_state =
+            TelemetryState::Unsupported as i32;
+        let unavailable = snapshot.total();
+        assert_eq!(unavailable.dedicated, Some(22));
+        assert_eq!(unavailable.shared, None);
+        assert_eq!(unavailable.memory, None);
+        assert_eq!(unavailable.memory_state, TelemetryState::Unsupported);
     }
 
     #[test]

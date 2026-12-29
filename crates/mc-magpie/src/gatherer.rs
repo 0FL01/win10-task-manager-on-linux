@@ -43,47 +43,26 @@ const EVENT_CAPACITY: usize = 64;
 /// Capacity of the UI to gatherer request channel.
 const REQUEST_CAPACITY: usize = 64;
 
-/// Memory in use that is in no process's resident memory. `None`: not reported by the kernel.
+/// Independent host memory counters. They need not be disjoint from process
+/// RSS or from all other memory accounting categories.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct OutsideMemory {
-    /// RAM of GPU buffers, in bytes
+    /// System RAM allocated to active GPU objects, in bytes
     pub gpu: Option<u64>,
-    /// RAM the GPU driver has freed but keeps for its next buffers, in bytes. The kernel can take
-    /// it back when memory runs low, but does not count it as available.
+    /// System RAM held for reuse by shrinkable GPU pools, in bytes
     pub gpu_pool: Option<u64>,
-    /// RAM holding compressed swap (zram), in bytes
+    /// RAM allocated to zram block devices (not necessarily active swap), in bytes
     pub zram: Option<u64>,
 }
 
 impl OutsideMemory {
-    fn read() -> Self {
-        let zram: Vec<u64> = std::fs::read_dir("/sys/block")
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|disk| disk.file_name().to_string_lossy().starts_with("zram"))
-            .filter_map(|disk| std::fs::read_to_string(disk.path().join("mm_stat")).ok())
-            .filter_map(|text| zram_memory(&text))
-            .collect();
-        let meminfo = std::fs::read_to_string("/proc/meminfo").unwrap_or_default();
+    fn from_memory(memory: &Memory) -> Self {
         Self {
-            gpu: meminfo_bytes(&meminfo, "GPUActive:"),
-            gpu_pool: meminfo_bytes(&meminfo, "GPUReclaim:"),
-            zram: (!zram.is_empty()).then(|| zram.iter().sum()),
+            gpu: memory.gpu_active,
+            gpu_pool: memory.gpu_reclaim,
+            zram: memory.zram_mem_used_verified,
         }
     }
-}
-
-/// A line of `/proc/meminfo`, in bytes
-fn meminfo_bytes(meminfo: &str, name: &str) -> Option<u64> {
-    let value = meminfo.lines().find_map(|line| line.strip_prefix(name))?;
-    let kib: u64 = value.trim().strip_suffix(" kB")?.parse().ok()?;
-    Some(kib * 1024)
-}
-
-/// `mem_used_total`, the third field of `mm_stat`: what the compressed data takes in RAM
-fn zram_memory(mm_stat: &str) -> Option<u64> {
-    mm_stat.split_whitespace().nth(2)?.parse().ok()
 }
 
 /// One complete snapshot of the system state.
@@ -199,11 +178,6 @@ pub enum Request {
     /// Return swapped memory to RAM; progress arrives through [`MagpieClient::take_swap_in`]
     SwapIn(Vec<crate::SwapInTarget>),
     CancelSwapIn,
-    /// Return the RAM the GPU driver keeps for reuse; progress arrives like that of `SwapIn`
-    ReleaseGpuPool,
-    /// Owners of the RAM used by GPU buffers, read as root; the answer arrives through
-    /// [`MagpieClient::take_gpu_memory_owners`]
-    ReadGpuMemoryOwners,
     ReadSpd {
         id: u64,
     },
@@ -525,8 +499,6 @@ impl MagpieClient {
             Request::CancelHardware { id } => return self.hardware.cancel(id),
             Request::SwapIn(targets) => return self.swap_in.load(targets),
             Request::CancelSwapIn => return self.swap_in.cancel(),
-            Request::ReleaseGpuPool => return self.swap_in.release_gpu_pool(),
-            Request::ReadGpuMemoryOwners => return self.swap_in.read_owners(),
             _ => {}
         }
         match self.requests.try_send(request) {
@@ -568,10 +540,6 @@ impl MagpieClient {
 
     pub fn take_swap_in(&self) -> Option<crate::SwapInStatus> {
         self.swap_in.take_status()
-    }
-
-    pub fn take_gpu_memory_owners(&self) -> Option<crate::GpuMemoryOwners> {
-        self.swap_in.take_owners()
     }
 
     /// Nonblocking invalidation even when critical events are waiting behind UI backpressure.
@@ -700,8 +668,6 @@ fn handle_request(magpie: &Client, outbox: &Outbox, request: Request) {
         | Request::ReadSpd { .. }
         | Request::SwapIn(_)
         | Request::CancelSwapIn
-        | Request::ReadGpuMemoryOwners
-        | Request::ReleaseGpuPool
         | Request::CancelHardware { .. } => {}
     }
 }
@@ -778,7 +744,6 @@ fn gather_from_magpie(ctx: ThreadCtx) {
                     cgroups.read(&readings.running_processes)
                 );
             }
-            readings.outside_memory = Some(OutsideMemory::read());
         }
 
         let disks = timed!("Disks info", Disks, magpie.disks_snapshot());
@@ -789,6 +754,11 @@ fn gather_from_magpie(ctx: ThreadCtx) {
         readings.inventories_pending |= gpus.ready == Some(false);
         readings.gpus = gpus.gpus;
         readings.mem_info = timed!("Memory info", Memory, magpie.memory());
+        // The daemon already samples host procfs/sysfs; use that one coherent
+        // reply even in Flatpak. Old daemons leave the new optional fields absent.
+        if !reduced && readings.mem_info.mem_total > 0 {
+            readings.outside_memory = Some(OutsideMemory::from_memory(&readings.mem_info));
+        }
         if let Some(sample) = ctx.hardware_samples.take() {
             hardware_sample = Some(sample);
         }
@@ -1422,16 +1392,36 @@ mod tests {
     use super::*;
 
     #[test]
-    fn outside_memory_sources_are_parsed() {
-        let meminfo = "Percpu: 1 kB\nGPUActive:      10942864 kB\nGPUReclaim: 5 kB\n";
-        assert_eq!(meminfo_bytes(meminfo, "GPUActive:"), Some(10942864 * 1024));
-        assert_eq!(meminfo_bytes(meminfo, "GPUReclaim:"), Some(5 * 1024));
-        assert_eq!(meminfo_bytes("Percpu: 1 kB\n", "GPUActive:"), None);
-        assert_eq!(
-            zram_memory("3139248128 1045030582 1071460352        0 1463644160 8553 1 2 3\n"),
-            Some(1071460352)
-        );
-        assert_eq!(zram_memory(""), None);
+    fn outside_memory_uses_only_verified_host_counters_and_preserves_absence() {
+        let memory = Memory {
+            mem_total: 1 << 30,
+            gpu_active: Some(0),
+            gpu_reclaim: Some(4 << 20),
+            zram_mem_used: 123,
+            ..Default::default()
+        };
+        let outside = OutsideMemory::from_memory(&memory);
+        assert_eq!(outside.gpu, Some(0));
+        assert_eq!(outside.gpu_pool, Some(4 << 20));
+        assert_eq!(outside.zram, None);
+        let outside = OutsideMemory::from_memory(&Memory {
+            zram_mem_used_verified: Some(900),
+            ..memory
+        });
+        assert_eq!(outside.zram, Some(900));
+
+        // Old JSON fixture serialized before these fields existed retains None.
+        let mut fixture = serde_json::to_value(Readings::new()).unwrap();
+        let memory = fixture["mem_info"].as_object_mut().unwrap();
+        for field in ["gpu_active", "gpu_reclaim", "zram_mem_used_verified"] {
+            memory.remove(field);
+        }
+        fixture.as_object_mut().unwrap().remove("outside_memory");
+        let reading: Readings = serde_json::from_value(fixture).unwrap();
+        assert!(reading.outside_memory.is_none());
+        assert_eq!(reading.mem_info.gpu_active, None);
+        assert_eq!(reading.mem_info.gpu_reclaim, None);
+        assert_eq!(reading.mem_info.zram_mem_used_verified, None);
     }
 
     #[test]

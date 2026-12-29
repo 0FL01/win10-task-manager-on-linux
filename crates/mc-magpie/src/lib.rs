@@ -60,9 +60,7 @@ pub use magpie_types::about::About;
 pub use magpie_types::apps::icon::Icon;
 pub use slot::LatestSlot;
 pub use spd::SpdEeprom;
-pub use swap_in::{
-    GpuMemoryOwner, GpuMemoryOwners, SwapInOutcome, SwapInStatus, SwapInTarget, SWAP_IN_RESERVE,
-};
+pub use swap_in::{SwapInOutcome, SwapInStatus, SwapInTarget, SWAP_IN_RESERVE};
 pub use synthetic::{synthetic_readings, synthetic_series};
 
 pub type Pid = u32;
