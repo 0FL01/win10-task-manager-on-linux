@@ -26,7 +26,8 @@ use mc_core::config::{Config, SortOrder};
 use mc_core::config::{parse_widths, serialize_widths};
 use mc_core::i18n::{i18n, n_};
 use mc_core::table::{
-    Column, RowIcon, RowKind, Usage, VisibleRow, parse_column_order, serialize_column_order,
+    Column, RowIcon, RowKind, SYSTEM_SECTION_KEY, Usage, VisibleRow, parse_column_order,
+    serialize_column_order,
 };
 use mc_magpie::Request;
 
@@ -51,6 +52,9 @@ const NETWORK_LINK_UNKNOWN_HINT: &str =
     n_("Link utilization is unavailable: no usable link speed data.");
 const NAME_W: f32 = 234.;
 const VALUE_W: f32 = 72.;
+/// The default columns fit the default window
+const GPU_ENGINE_W: f32 = 104.;
+const GPU_MEMORY_W: f32 = 140.;
 const INDENT: f32 = 22.;
 /// Own: retain readable names in deeply nested trees.
 const TREE_NAME_RESERVE: f32 = 96.;
@@ -67,10 +71,10 @@ const OPTIONAL: [Column; 11] = [
     Column::Drive,
     Column::Network,
     Column::Gpu,
-    Column::GpuEngine,
-    Column::GpuMemory,
     Column::GpuDedicatedMemory,
+    Column::GpuMemory,
     Column::GpuSharedMemory,
+    Column::GpuEngine,
 ];
 
 pub fn column_title(column: Column) -> String {
@@ -150,8 +154,9 @@ impl ProcessesPage {
             .map(|c| {
                 saved.get(c.id()).copied().unwrap_or(match c {
                     Column::Name => NAME_W,
-                    Column::GpuEngine => m::GPU_ENGINE_W,
-                    Column::GpuDedicatedMemory | Column::GpuSharedMemory => m::GPU_MEMORY_W,
+                    Column::GpuEngine => GPU_ENGINE_W,
+                    Column::GpuDedicatedMemory => GPU_MEMORY_W,
+                    Column::GpuMemory | Column::GpuSharedMemory => m::GPU_MEMORY_W,
                     _ => VALUE_W,
                 })
             })
@@ -259,6 +264,12 @@ impl ProcessesPage {
         count
     }
 
+    /// Navigation from another tab clears the old search projection before selecting a row.
+    /// Doing it afterward would discard the selection and pending scroll in sync_rows.
+    pub(crate) fn clear_filter_for_navigation(&mut self, table: &mut TableView, group: bool) {
+        self.sync_rows(table, group, "");
+    }
+
     fn sync_rows(&mut self, table: &mut TableView, group: bool, filter: &str) {
         let changed = self.filter != filter;
         if changed {
@@ -266,6 +277,7 @@ impl ProcessesPage {
             self.clear_popup();
             self.list.offset = 0.;
             table.scroll_to = None;
+            table.reveal_key = None;
             // The scroll offset also jumps to the first result.
             table.selected = None;
         }
@@ -300,11 +312,33 @@ impl ProcessesPage {
             }
         }
         if !group {
-            self.rows
-                .retain(|row| table.tree.nodes[row.visible.node].kind != RowKind::SectionHeader);
+            // The System counters are deliberately non-additive. Keep their scope
+            // warning visible even when the ordinary process groups are hidden.
+            self.rows.retain(|row| {
+                let node = &table.tree.nodes[row.visible.node];
+                node.kind != RowKind::SectionHeader || node.key == SYSTEM_SECTION_KEY
+            });
         }
     }
 
+    /// Resolve a navigation key against the rows actually drawn after any new readings.
+    fn pending_scroll(&self, table: &mut TableView) -> Option<usize> {
+        if let Some(key) = table.reveal_key.take() {
+            table.scroll_to = None;
+            return self
+                .rows
+                .iter()
+                .position(|row| table.tree.nodes[row.visible.node].key == key);
+        }
+        let index = table.scroll_to.take()?;
+        let source = table.rows.get(index)?;
+        self.rows
+            .iter()
+            .position(|row| row.visible.node == source.node)
+    }
+
+    /// Share that colours a cell; `None` for text columns. An unknown value (a dash) has the
+    /// lightest colour, the same in every column.
     fn heat_percent(table: &TableView, column: Column, usage: &Usage) -> Option<f32> {
         let Usage { stats: s, gpu } = usage;
         let share = |v: f64, total: u64| {
@@ -314,16 +348,19 @@ impl ProcessesPage {
                 (v * 100. / total as f64) as f32
             }
         };
+        let known_share = |v: Option<u64>, total: Option<u64>| {
+            v.zip(total).map_or(0., |(v, total)| share(v as f64, total))
+        };
         Some(match column {
             Column::Cpu => s.cpu_usage,
             Column::Memory => share(s.memory_usage as f64, table.mem_total),
             Column::Swap => share(s.swap_usage as f64, table.swap_total),
             Column::Drive => s.disk_usage * 100. / DISK_HEAT_FULL,
             Column::Network => s.network_usage * 100. / NETWORK_HEAT_FULL,
-            Column::Gpu => gpu.usage.percent?,
-            Column::GpuMemory => share(gpu.memory? as f64, table.gpu_mem_total?),
-            Column::GpuDedicatedMemory => share(gpu.dedicated? as f64, table.gpu_dedicated_total?),
-            Column::GpuSharedMemory => share(gpu.shared? as f64, table.gpu_shared_total?),
+            Column::Gpu => gpu.usage.percent.unwrap_or(0.),
+            Column::GpuMemory => known_share(gpu.memory, table.gpu_mem_total),
+            Column::GpuDedicatedMemory => known_share(gpu.dedicated, table.gpu_dedicated_total),
+            Column::GpuSharedMemory => known_share(gpu.shared, table.gpu_shared_total),
             Column::Name | Column::Pid | Column::GpuEngine => return None,
         })
     }
@@ -344,22 +381,27 @@ impl ProcessesPage {
                 .gpu_memory_percent
                 .map(pct)
                 .unwrap_or((Some("—".into()), false)),
+            Column::GpuDedicatedMemory => t
+                .gpu_dedicated_percent
+                .map(pct)
+                .unwrap_or((Some("—".into()), false)),
             // System-wide; unknown capacity is not zero or a throughput summary.
             Column::Network => t
                 .system_network_capacity_bytes_ps
                 .map(|capacity| pct((t.system_network_bytes_ps / capacity * 100.).clamp(0., 100.)))
                 .unwrap_or((Some("—".into()), false)),
-            Column::Name
-            | Column::Pid
-            | Column::GpuEngine
-            | Column::GpuDedicatedMemory
-            | Column::GpuSharedMemory => (None, false),
+            Column::Name | Column::Pid | Column::GpuEngine | Column::GpuSharedMemory => {
+                (None, false)
+            }
         }
     }
 
     fn cell_text(table: &TableView, column: Column, node_index: usize, expanded: bool) -> String {
         let node = &table.tree.nodes[node_index];
         match column {
+            Column::Pid if node.kind != RowKind::Process => String::new(),
+            Column::Name => node.name.clone(),
+            _ if node.memory_only && column != Column::Memory => "—".into(),
             Column::Cpu => {
                 let v = node.shown_usage(expanded).stats.cpu_usage;
                 if v < 0.05 {
@@ -368,8 +410,18 @@ impl ProcessesPage {
                     format!("{v:.1}%")
                 }
             }
-            Column::Pid if node.kind != RowKind::Process => String::new(),
-            // Per-process network data unavailable (no nethogs or no capture permissions)
+            // The machine row has a separate host-interface measurement. Never
+            // hide it just because the per-PID TCP observation is unavailable.
+            Column::Network
+                if node.kind == RowKind::OutsideMemory && node.icon == RowIcon::Computer =>
+            {
+                if table.totals.system_network_observed {
+                    table.cell_text(column, node_index, expanded)
+                } else {
+                    "—".into()
+                }
+            }
+            // Per-process network data unavailable (no capture permissions)
             Column::Network if table.hide_network => "—".into(),
             _ => table.cell_text(column, node_index, expanded),
         }
@@ -504,14 +556,7 @@ impl ProcessesPage {
         // Rows
         self.sync_rows(table, group, filter);
         let count = self.rows.len();
-        if let Some(index) = table.scroll_to.take()
-            && let Some(row) = self.rows.iter().position(|r| {
-                table
-                    .rows
-                    .get(index)
-                    .is_some_and(|v| v.node == r.visible.node)
-            })
-        {
+        if let Some(row) = self.pending_scroll(table) {
             self.list.scroll_to_row(row, ROW_H, body.height());
         }
         listview::scrollbar(
@@ -553,7 +598,12 @@ impl ProcessesPage {
             }
 
             if node.kind == RowKind::SectionHeader {
-                let label = format!("{} ({})", node.name, row.child_count);
+                // "System" holds no processes to count
+                let label = if node.key == SYSTEM_SECTION_KEY {
+                    node.name.clone()
+                } else {
+                    format!("{} ({})", node.name, row.child_count)
+                };
                 paint::text(
                     &painter,
                     body.left() + 8.,
@@ -584,10 +634,9 @@ impl ProcessesPage {
                     // The normal name origin and trailing padding consume 52 + 6 points.
                     let indent = (row.visible.depth.saturating_sub(1) as f32 * INDENT)
                         .min((sep - x0 - 58. - TREE_NAME_RESERVE).max(0.));
-                    let cell = painter.with_clip_rect(
-                        Rect::from_min_max(pos2(x0, top), pos2(sep - 1., bottom + 1.))
-                            .intersect(body),
-                    );
+                    let name_rect = Rect::from_min_max(pos2(x0, top), pos2(sep - 1., bottom + 1.))
+                        .intersect(body);
+                    let cell = painter.with_clip_rect(name_rect);
                     if row.visible.has_children {
                         let ex = x0 + 10. + indent;
                         expander(&cell, ex, top, row.visible.expanded);
@@ -619,6 +668,20 @@ impl ProcessesPage {
                         },
                         Align::Min,
                     );
+                    // Keep the measured Name width: the longer, non-additive System
+                    // labels remain readable in full without changing other rows' geometry.
+                    if node.kind == RowKind::OutsideMemory
+                        && name != node.name
+                        && name_rect.is_positive()
+                        && ui.rect_contains_pointer(name_rect)
+                    {
+                        ui.interact(
+                            name_rect,
+                            Id::new((&node.key, "memory-name-tip")),
+                            egui::Sense::hover(),
+                        )
+                        .on_hover_text(node.name.as_str());
+                    }
                 } else {
                     let text =
                         Self::cell_text(table, column, row.visible.node, row.visible.expanded);
@@ -644,17 +707,17 @@ impl ProcessesPage {
                         pal::TEXT,
                         align,
                     );
-                    if rect.is_positive() && ui.rect_contains_pointer(rect) {
+                    if rect.is_positive() && !node.memory_only && ui.rect_contains_pointer(rect) {
                         let tooltip = match column {
                             Column::Gpu | Column::GpuEngine => Some(usage.gpu.usage.tooltip()),
                             Column::GpuMemory => {
                                 Some(usage.gpu.memory_tooltip(usage.gpu.memory_state))
                             }
                             Column::GpuDedicatedMemory => {
-                                Some(usage.gpu.memory_tooltip(usage.gpu.dedicated_state))
+                                Some(mc_core::gpu::state_reason(usage.gpu.dedicated_state))
                             }
                             Column::GpuSharedMemory => {
-                                Some(usage.gpu.memory_tooltip(usage.gpu.shared_state))
+                                Some(mc_core::gpu::state_reason(usage.gpu.shared_state))
                             }
                             _ => None,
                         };
@@ -686,12 +749,22 @@ impl ProcessesPage {
             && self.rows[index].actionable
         {
             let node = &table.tree.nodes[self.rows[index].visible.node];
-            if !self.rows[index].visible.has_children {
+            if self.rows[index].visible.has_children {
+                // On a value: down to who uses it. On the name: this row alone
+                let column = ui
+                    .input(|i| i.pointer.interact_pos())
+                    .and_then(|at| spans.iter().position(|&(x0, x1)| at.x >= x0 && at.x < x1))
+                    .map(|column| self.columns[column]);
+                let key = node.key.clone();
+                let found = filter.is_empty()
+                    && column.is_some_and(|column| table.open_largest_user(&key, column));
+                if !found {
+                    toggle = Some(key);
+                }
+            } else if node.kind != RowKind::OutsideMemory {
                 cx.send(Command::OpenDialog(Dialog::ProcessDetails(
                     node.key.clone(),
                 )));
-            } else {
-                toggle = Some(node.key.clone());
             }
         }
         if let Some(key) = toggle {
@@ -724,6 +797,12 @@ impl ProcessesPage {
             .iter()
             .any(|r| table.tree.nodes[r.visible.node].key == key && r.visible.expanded);
         let is_section = node.kind == RowKind::SectionHeader;
+        let has_properties = node.kind != RowKind::OutsideMemory;
+        if !has_properties && !has_children {
+            self.context = None;
+            return;
+        }
+        let service = node.linked_service.clone();
         // Keep all UI entry points in agreement with the actual action guard.
         let can_end = table.can_process_action();
         let mut open = true;
@@ -738,7 +817,7 @@ impl ProcessesPage {
             {
                 table.set_expanded(&key, !expanded);
             }
-            if !is_section {
+            if !is_section && has_properties {
                 if has_children {
                     menu::separator(ui);
                 }
@@ -751,7 +830,12 @@ impl ProcessesPage {
                         .extend(table.process_action(Request::KillProcesses));
                 }
                 menu::separator(ui);
-                if menu::item(ui, &i18n("Properties"), "", true) {
+                if menu::item(ui, &i18n("Go to service"), "", service.is_some())
+                    && let Some(service) = service.clone()
+                {
+                    cx.send(Command::GoToService(service));
+                }
+                if menu::item(ui, &i18n("Properties"), "", has_properties) {
                     cx.send(Command::OpenDialog(Dialog::ProcessDetails(key.clone())));
                 }
             }
@@ -852,8 +936,117 @@ pub fn row_icon(
             );
         }
         (None, RowIcon::None) => {}
+        (None, RowIcon::Service(_)) => super::flatlist::service_glyph(painter, rect),
+        (None, RowIcon::Kernel) => kernel_glyph(painter, rect, pal::KERNEL_BORDER),
+        (None, RowIcon::Computer) => computer_glyph(painter, rect),
+        (None, RowIcon::ServiceProcess) => service_process_glyph(painter, rect),
         (None, _) => process_glyph(painter, rect),
     }
+}
+
+/// Geometry of the kernel glyph, a chip with three pins on each side, in whole physical pixels
+/// from its corner. `unit`: physical pixels per step of the 16×16 grid.
+struct KernelGlyph {
+    line: f32,
+    pin: f32,
+    gap: f32,
+}
+
+impl KernelGlyph {
+    const PINS: usize = 3;
+
+    fn new(unit: f32) -> Self {
+        let line = unit.round();
+        let pin = (1.5 * unit).round();
+        let pins = Self::PINS as f32;
+        // Equal gaps between the pins and to the corners decide the size
+        let gap = (((16. * unit).floor() - 2. * pin - pins * line) / (pins + 1.)).floor();
+        Self { line, pin, gap }
+    }
+
+    fn body(&self) -> f32 {
+        let pins = Self::PINS as f32;
+        pins * self.line + (pins + 1.) * self.gap
+    }
+
+    fn size(&self) -> f32 {
+        self.body() + 2. * self.pin
+    }
+
+    /// Offset of a pin along its side
+    fn pin_at(&self, index: usize) -> f32 {
+        self.pin + self.gap + index as f32 * (self.line + self.gap)
+    }
+}
+
+/// Paints the kernel glyph.
+pub fn kernel_glyph(painter: &egui::Painter, rect: Rect, die_color: egui::Color32) {
+    let ppp = painter.ctx().pixels_per_point();
+    let glyph = KernelGlyph::new(rect.width() * ppp / 16.);
+    let size = glyph.size();
+    let origin = (rect.min.to_vec2() * ppp).round()
+        + egui::Vec2::splat(((rect.width() * ppp - size) / 2.).round());
+    // Not `rect_filled`: egui makes lines one pixel high two pixels high
+    let fill = |x: f32, y: f32, w: f32, h: f32, color| {
+        let (x, y) = (origin.x + x, origin.y + y);
+        let color = pal::resolve(painter.ctx(), color);
+        paint::mesh_rect(painter, x, y, x + w, y + h, color);
+    };
+    let (line, pin, body) = (glyph.line, glyph.pin, glyph.body());
+    for index in 0..KernelGlyph::PINS {
+        let at = glyph.pin_at(index);
+        for far in [0., pin + body] {
+            fill(at, far, line, pin, pal::KERNEL_BORDER);
+            fill(far, at, pin, line, pal::KERNEL_BORDER);
+        }
+    }
+    fill(pin, pin, body, body, pal::KERNEL_BORDER);
+    let inner = body - 2. * line;
+    fill(pin + line, pin + line, inner, inner, pal::KERNEL_FILL);
+    let inset = line + glyph.gap;
+    let die = body - 2. * inset;
+    fill(pin + inset, pin + inset, die, die, die_color);
+}
+
+/// Own glyph of the whole machine: a monitor on its stand, in whole physical pixels.
+pub fn computer_glyph(painter: &egui::Painter, rect: Rect) {
+    let scale = painter.pixels_per_point();
+    let k = (rect.width() / 16.).floor().max(1.);
+    let (x, y) = ((rect.left() * scale).round(), (rect.top() * scale).round());
+    let colors = [
+        pal::KERNEL_BORDER,
+        pal::KERNEL_FILL,
+        pal::KERNEL_BORDER,
+        pal::KERNEL_BORDER,
+    ];
+    for ((x0, y0, x1, y1), color) in computer_glyph_rects(k * scale).into_iter().zip(colors) {
+        let color = pal::resolve(painter.ctx(), color);
+        paint::mesh_rect(painter, x + x0, y + y0, x + x1, y + y1, color);
+    }
+}
+
+/// Case, screen, neck and foot of the monitor (left, top, right, bottom), centred on each other.
+/// `unit`: physical pixels per step of the 16×16 grid.
+fn computer_glyph_rects(unit: f32) -> [(f32, f32, f32, f32); 4] {
+    let line = unit.round().max(1.);
+    let edge = |v: f32| (v * unit).round();
+    let (left, top, right) = (edge(1.), edge(2.), edge(15.));
+    let width = right - left;
+    // As odd or even as the case, so that both sides stay equal
+    let centred = |steps: f32| {
+        let like = width % 2.;
+        let part = like + 2. * ((steps * unit - like) / 2.).round();
+        let start = left + (width - part) / 2.;
+        (start, start + part)
+    };
+    let (neck, foot) = (centred(3.), centred(8.));
+    let (case_bottom, foot_bottom) = (edge(12.), edge(14.).max(edge(12.) + 2. * line));
+    [
+        (left, top, right, case_bottom),
+        (left + line, top + line, right - line, case_bottom - line),
+        (neck.0, case_bottom, neck.1, foot_bottom - line),
+        (foot.0, foot_bottom - line, foot.1, foot_bottom),
+    ]
 }
 
 /// Own generic process glyph: a small window.
@@ -863,6 +1056,13 @@ pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
     paint::fill(painter, x + 1., y + 2., x + 14., y + 4., frame);
     paint::fill(painter, x + 2., y + 5., x + 13., y + 12., pal::WHITE);
     paint::outline(painter, x + 1., y + 2., x + 14., y + 13., frame);
+}
+
+/// Own glyph of a process linked to a service: the existing window with a gear in its body.
+pub fn service_process_glyph(painter: &egui::Painter, rect: Rect) {
+    process_glyph(painter, rect);
+    let center = rect.min + egui::vec2(8., 9.);
+    super::flatlist::small_gear(painter, center, 1.);
 }
 
 /// Row height of the compact ("Fewer details") app list (own design).
@@ -952,6 +1152,38 @@ mod tests {
     use crate::table::TableKind;
 
     #[test]
+    fn kernel_glyph_is_symmetric_in_whole_pixels_at_any_scale() {
+        for percent in (100..=400).step_by(5) {
+            let unit = percent as f32 / 100.;
+            let g = KernelGlyph::new(unit);
+            for value in [g.line, g.pin, g.gap] {
+                assert_eq!(value.fract(), 0., "{unit}");
+                assert!(value >= 1., "{unit}");
+            }
+            assert!(g.size() <= 16. * unit, "{unit}");
+            let last = g.pin_at(KernelGlyph::PINS - 1) + g.line;
+            assert_eq!(g.pin_at(0), g.size() - last, "{unit}");
+            assert!(g.body() > 2. * (g.line + g.gap), "{unit}: core");
+        }
+    }
+
+    #[test]
+    fn computer_glyph_is_symmetric_in_whole_pixels_at_any_scale() {
+        for percent in (100..=400).step_by(5) {
+            let unit = percent as f32 / 100.;
+            let rects = computer_glyph_rects(unit);
+            let (left, _, right, _) = rects[0];
+            for (x0, y0, x1, y1) in rects {
+                for value in [x0, y0, x1, y1] {
+                    assert_eq!(value.fract(), 0., "{unit}");
+                }
+                assert!(x0 < x1 && y0 < y1 && y1 <= (16. * unit).ceil(), "{unit}");
+                assert_eq!(x0 - left, right - x1, "{unit}");
+            }
+        }
+    }
+
+    #[test]
     fn filter_finds_collapsed_descendants_without_selecting_ancestors_or_changing_expansion() {
         let mut data = mc_magpie::synthetic_readings(0, 6);
         let procs = &mut data.running_processes;
@@ -1008,6 +1240,28 @@ mod tests {
     }
 
     #[test]
+    fn reveal_scroll_uses_current_rows_after_an_intervening_snapshot() {
+        let mut data = mc_magpie::synthetic_readings(0, 100);
+        for path in data.process_cgroups.values_mut() {
+            *path = "/system.slice/sshd.service".into();
+        }
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        let mut page = ProcessesPage::default();
+        table.update(&data, &Default::default());
+        page.sync_rows(&mut table, true, "");
+        table.open_service_group("system/s1");
+        let target = table.selected.clone().expect("group selected");
+        // New snapshot can change sort and tree node indices before rendering.
+        data.process_cgroups
+            .insert(101, "/other.slice/task.scope".into());
+        table.update(&data, &Default::default());
+        page.sync_rows(&mut table, true, "");
+        let index = page.pending_scroll(&mut table).expect("scroll target");
+        assert_eq!(table.tree.nodes[page.rows[index].visible.node].key, target);
+        assert!(page.pending_scroll(&mut table).is_none());
+    }
+
+    #[test]
     fn filter_preserves_sort_and_invalidates_selection_on_snapshot_change() {
         let mut data = mc_magpie::synthetic_readings(0, 6);
         let mut table = TableView::new(TableKind::Apps, &mut Config::default());
@@ -1048,6 +1302,77 @@ mod tests {
         assert_eq!(page.rows[0].child_count, 1);
         page.sync_rows(&mut table, true, "1049"); // not a reverse substring of PID 104
         assert!(page.rows.is_empty());
+    }
+
+    #[test]
+    fn system_non_additive_heading_survives_ungrouped_rows() {
+        let mut data = mc_magpie::synthetic_readings(0, 6);
+        data.outside_memory = Some(Default::default());
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        let mut page = ProcessesPage::default();
+        table.update(&data, &Default::default());
+        page.sync_rows(&mut table, false, "");
+        let headings: Vec<_> = page
+            .rows
+            .iter()
+            .filter_map(|row| {
+                let node = &table.tree.nodes[row.visible.node];
+                (node.kind == RowKind::SectionHeader).then_some(node.key.as_str())
+            })
+            .collect();
+        assert_eq!(headings, [SYSTEM_SECTION_KEY]);
+        assert!(
+            page.rows
+                .iter()
+                .any(|row| { table.tree.nodes[row.visible.node].kind == RowKind::OutsideMemory })
+        );
+    }
+
+    #[test]
+    fn system_network_rate_does_not_depend_on_per_pid_or_link_capacity() {
+        let mut data = mc_magpie::synthetic_readings(0, 6);
+        data.outside_memory = Some(Default::default());
+        data.network_unavailable = true;
+        let wifi = data.network_connections.get_mut("wlan0").unwrap();
+        wifi.tx_rate_bytes_ps = 2000.;
+        wifi.rx_rate_bytes_ps = 3000.;
+        wifi.max_speed_bytes_ps = None;
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&data, &Default::default());
+        let machine = table.tree.find_by_key("outside/hlocal").unwrap();
+        let sum = table.tree.find_by_key("outside/hlocal/all").unwrap();
+        assert_eq!(table.totals.system_network_bytes_ps, 5000.);
+        assert_eq!(table.totals.system_network_capacity_bytes_ps, None);
+        let expected = table.cell_text(Column::Network, machine, false);
+        assert_ne!(expected, "—");
+        assert_eq!(
+            ProcessesPage::cell_text(&table, Column::Network, machine, false),
+            expected
+        );
+        assert_eq!(
+            ProcessesPage::cell_text(&table, Column::Network, sum, false),
+            "—"
+        );
+
+        for rate in [-1., f32::NAN, f32::INFINITY] {
+            data.network_connections
+                .get_mut("wlan0")
+                .unwrap()
+                .rx_rate_bytes_ps = rate;
+            table.update(&data, &Default::default());
+            let machine = table.tree.find_by_key("outside/hlocal").unwrap();
+            assert_eq!(
+                ProcessesPage::cell_text(&table, Column::Network, machine, false),
+                "—"
+            );
+        }
+        data.network_connections.clear();
+        table.update(&data, &Default::default());
+        let machine = table.tree.find_by_key("outside/hlocal").unwrap();
+        assert_eq!(
+            ProcessesPage::cell_text(&table, Column::Network, machine, false),
+            "—"
+        );
     }
 
     #[test]
