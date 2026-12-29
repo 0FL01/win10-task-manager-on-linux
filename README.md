@@ -282,11 +282,14 @@ limitations or guarantee that a particular Flatpak build is functional.
 
 ### GPU monitoring
 
-Processes includes GPU, GPU memory and GPU engine by default. GPU Memory is the memory on the
-adapter only; CPU Memory is the RAM, including what a process
-uses there for the GPU. When more than 1 % of the RAM has no known owner, the footer offers to find
-it as root. The header menu also exposes
-total and shared GPU memory. Details offers the four GPU columns through its header menu.
+Processes includes GPU, dedicated GPU memory and GPU engine by default. The header menu also
+exposes total and shared GPU memory; Details offers the four GPU columns through its header menu.
+Process Memory retains the existing estimated resident-memory metric. The read-only System section
+shows the machine's used-memory estimate and separately reported process-memory sum, kernel allocations,
+zram allocator memory and GPU RAM counters where the host kernel reports them. These rows are
+non-additive: shared mappings, reclaimable file pages and GPU counters may overlap. Missing optional
+counters are not treated as zero. Host-side collection also works in Flatpak without privileged reads
+or a cache-eviction action.
 Performance shows each adapter with selectable engine graphs, separate memory graphs,
 available sensors/driver metadata, copy and graph summary (Ctrl+M or double-click).
 

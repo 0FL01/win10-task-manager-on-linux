@@ -262,9 +262,21 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
     totals; disk relative to 100 MB/s; network relative to 100 Mbit/s.
   - Separators `#ead5a0` also left of the first heat column (x 235) and after the last (x 527).
 - Columns: Name + visible numeric columns (measured CPU, Memory, Disk, Network; the default also
-  shows Swap after Memory, GPU and GPU engine, own design; header context menu adds the others); widths 234 / 72,
-  resizable by dragging separators.
+  shows Swap after Memory, GPU, dedicated GPU memory and GPU engine, own design; header context
+  menu adds the others); measured Name width 234 / numeric width 72, with own-design wider GPU
+  columns. Resizable by dragging separators; preserve explicit saved widths.
   Clicking a header sorts (numeric columns start descending, Name ascending).
+- Section "System (non-additive)" (own design), after Apps: the host row uses Performance totals
+  and remains readable when expanded. Children are independent observations: sum of estimated process
+  memory, unreclaimable slab, page tables, kernel stacks, per-CPU allocations, and optional host
+  GPUActive, GPUReclaim and zram allocator counters. These rows are not a physical RAM partition.
+  No inferred Other, per-process GPU RAM addition, privileged owner scan or global cache eviction.
+  Missing optional counters omit the row; a measured zero is distinct from absence. System rows
+  do not target processes or expose process actions.
+- Double click on a numeric resource cell of a branch (own design): identifies the largest individual
+  measured user rather than the largest subtree. Reveals by stable key across updates; ordinary
+  Name double click retains expansion behavior. Service/cgroup links require a verified main PID
+  and matching manager context; no inferred link from a unit name alone.
 - Row menu item "Return from swap to memory" (own design), after Kill: acts on the processes whose
   swap the row shows (collapsed: the whole branch, expanded: the process alone), disabled when
   they have none or the runtime is unsupported. Protected PID 0/1 are excluded. The helper

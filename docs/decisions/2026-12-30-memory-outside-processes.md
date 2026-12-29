@@ -44,3 +44,16 @@ kernel counts it in no process's RSS. The rest is kernel memory and zram.
 - The Details tab shows the memory of the process alone.
 - Restarting a service has no check of what depends on it: `plasma-kwin_wayland.service` is bound to
   the target of the whole session.
+
+## Independent qualification amendment (2026-12-29 UTC)
+
+The original observations above describe the submitted PR, not the qualified implementation.
+The process metric uses hybrid estimated residency and RSS fallback; even exact PSS includes
+reclaimable file pages. `MemAvailable` is an estimate, and DRM residency may overlap mapped
+RAM or other clients. The original additive partition, inferred Other and per-process GPU RAM
+addition do not follow from these counters. Preserve the observed host counters independently.
+`drop_caches=2` drops reclaimable kernel slab across the system; it is not a GPU-pool-specific
+operation. The global action and privileged owner inventory are removed, and the separately
+qualified one-shot swap helper is unchanged apart from an explicit rejection regression test.
+Optional host counters are sampled by the host daemon, preserving absent/zero distinction and
+Flatpak scope; the wire additions are optional. See the [qualification ledger](../goals/2026-12-29-pr21-qualification.md).
