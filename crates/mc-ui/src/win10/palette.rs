@@ -99,6 +99,9 @@ pub const BUTTON_DISABLED_BORDER: Color32 = rgb(0xbfbfbf);
 pub const BUTTON_DISABLED_FILL: Color32 = rgb(0xcccccc);
 pub const LINK: Color32 = rgb(0x0066cc);
 pub const SERVICES_ICON: Color32 = rgb(0x7c8c96);
+/// Control group glyph (own design)
+pub const CGROUP_FILL: Color32 = rgb(0xffe8a6);
+pub const CGROUP_BORDER: Color32 = rgb(0xf0ae00);
 
 pub const LABEL: Color32 = rgb(0x707070);
 pub const DEVICE_SELECTED: Color32 = rgb(0xd9d9d9);

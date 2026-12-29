@@ -50,6 +50,8 @@ pub enum RowKind {
 pub enum RowIcon {
     /// Generic executable icon
     Default,
+    /// Control group
+    Cgroup,
     /// Icon of the app with this id (resolved through the app icon cache)
     App(String),
     /// One of the bundled service state icons
@@ -173,6 +175,12 @@ impl Node {
         } else {
             self.branch_usage()
         }
+    }
+
+    /// An expanded app or control group has no usage of its own to show: everything is in the
+    /// rows below it. Its zeros are not measurements.
+    pub fn usage_is_in_children(&self, expanded: bool) -> bool {
+        expanded && !self.children.is_empty() && matches!(self.kind, RowKind::App | RowKind::Cgroup)
     }
 }
 
@@ -574,7 +582,7 @@ impl Tree {
         };
         let key = format!("cgroups/h{}", host.id);
         let mut root = Node::new(key, RowKind::Cgroup, CGROUPS_SECTION, name.to_owned());
-        root.icon = RowIcon::Default;
+        root.icon = RowIcon::Cgroup;
         let root = self.push(root);
         let mut groups: HashMap<String, usize> = HashMap::new();
         let mut unknown = None;
@@ -599,7 +607,7 @@ impl Tree {
                                 CGROUPS_SECTION,
                                 name.to_owned(),
                             );
-                            node.icon = RowIcon::Default;
+                            node.icon = RowIcon::Cgroup;
                             let index = self.push(node);
                             self.nodes[parent].children.push(index);
                             groups.insert(key, index);
@@ -617,7 +625,7 @@ impl Tree {
                         CGROUPS_SECTION,
                         i18n("Unknown"),
                     );
-                    node.icon = RowIcon::Default;
+                    node.icon = RowIcon::Cgroup;
                     let index = self.push(node);
                     self.nodes[root].children.push(index);
                     index

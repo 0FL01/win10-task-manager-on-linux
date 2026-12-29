@@ -206,7 +206,8 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
 The layout follows public Windows 10 screenshots of "Create new task" and "Run"; parts marked own
 are ours. Windows 10 has a grey strip (`#f0f0f0`, 61 high) under the buttons; we leave it out on
 purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
-- Use `win10::dialog::window`: centred, 377 wide (own), 1 px window outline, the title bar of the
+- Use `win10::dialog::window`: opens centred, dragged by the title bar inside the main window
+  (own; reopened, it is centred again), 377 wide (own), 1 px window outline, the title bar of the
   main window (white, 12 px title at x 9, close button only, red on hover).
 - Everything is `#ffffff` (own): body margin 11/14, button row 42 high without a separator.
 - `dialog::button`: 86×24, 8 apart, right-aligned 13 from the edge; white with a 1 px `#cccccc`
@@ -214,7 +215,11 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
 - "Create new task": application icon 32×32 left of the text, the field starts below the text.
 - `dialog::progress` (own): 15 high, `#26a541` on the button fill and border.
 - Escape and the close button cancel.
-- Older dialogs (properties, SMART data, About, shortcuts, hardware monitoring) are still
+- Properties of a process, app or control group (own): icon 32×32 and name, then two groups under
+  1 px `#e5e5e5` lines: identity and "Resource Usage". Grey labels, black values in one shared
+  column, a click copies the value; a long command line wraps and scrolls above 120 px. One
+  window: opening another row's properties replaces the content.
+- Older dialogs (SMART data, About, shortcuts, hardware monitoring) are still
   `egui::Modal` without a title bar; move them here when they are changed.
 
 ### Optional table search (own design, not measured)
@@ -257,7 +262,8 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
     totals; disk relative to 100 MB/s; network relative to 100 Mbit/s.
   - Separators `#ead5a0` also left of the first heat column (x 235) and after the last (x 527).
 - Columns: Name + visible numeric columns (measured CPU, Memory, Disk, Network; the default also
-  shows Swap after Memory, GPU and GPU engine, own design; header context menu adds the others); widths 234 / 72, resizable by dragging separators.
+  shows Swap after Memory, GPU and GPU engine, own design; header context menu adds the others); widths 360 (own; measured 234) / 72,
+  resizable by dragging separators.
   Clicking a header sorts (numeric columns start descending, Name ascending).
 - Row menu item "Return from swap to memory" (own design), after Kill: acts on the processes whose
   swap the row shows (collapsed: the whole branch, expanded: the process alone), disabled when
@@ -272,7 +278,8 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   cycles and depth-limited branches cannot silently drop a process. The number in the title
   counts apps in the first section and processes in the others. The root control group and PID 1
   are expanded in the default configuration. A collapsed app or group shows the total of
-  everything inside, an expanded one zeros. Groups without processes are not listed. Without any
+  everything inside, an expanded one "—" in every usage column (its processes have rows of
+  their own; a zero would read as a measurement). Groups without processes are not listed. Without any
   valid cgroup v2 memberships (including Flatpak), the Control groups section is absent; when
   membership is available for only some processes, the others appear in an "Unknown" subgroup.
   End task and Kill are not offered for control groups or PID 1 in these trees.
@@ -286,7 +293,8 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   applies inside an app, not across distinct app identities.
   Siblings are sorted by the branch total in both states, so expanding a row does not move it.
   While searching, a process with no matching descendants shows its total, otherwise itself.
-- Processes without an app icon get our own generic window glyph (16×16).
+- Processes without an app icon get our own generic window glyph (16×16); control groups get
+  our own glyph of three joined blocks, see [Own icons](#own-icons-own-design-not-measured).
 - Network column (own design, not a verified Windows multi-adapter algorithm): the summary is
   `100 × Σ(RX + TX) / Σ(link speed)` over connected or traffic-carrying physical interfaces
   (Wired, Wireless, WWAN, Bluetooth, InfiniBand). Idle disconnected interfaces and virtual
@@ -631,6 +639,22 @@ typefaces, grid and one-pixel paint helpers; the following geometry is our own a
 | header names | `#4c607a` |
 | links | `#0066cc` |
 | graph grid | `#d9eaf4` |
+
+### Own icons (own design, not measured)
+The look is light: a pale fill, a thin darker border of the same hue, no heavy solid shapes.
+- Colours come from the default Windows 10 scheme (public accent values, no assets): accent
+  `#0078d7` with its light shades `#429ce3`, `#76b9ed`, `#a6d8ff`; gold `#ffb900`; light greys
+  `#f2f2f2`, `#e6e6e6`, `#cccccc`. A fill is a pale tint, a border the same hue at medium strength.
+- Shape: drawn in code on a 16×16 grid, enlarged by whole factors (32×32 in dialogs). Blocks have
+  corners rounded by 1 px, a 1 px border inside the edge and a soft shadow 1 px down (blur 2,
+  black at 20 %). Joining lines are 1 px in the border colour. At fractional scales equal
+  parts get the same whole number of physical pixels and stay symmetric. Edges are antialiased, unlike
+  measured lines and fills, which stay pixel-exact (`win10::paint`). All chevrons (sorting,
+  expanders, scroll arrows) go through `paint::chevron`, in whole physical pixels.
+- Different kinds of rows differ in shape and in hue, not in hue alone.
+- Control group: a block above two blocks, fill `#ffe8a6`, border `#f0ae00`
+  (`palette::CGROUP_FILL`, `CGROUP_BORDER`), the same in the dark theme.
+- Process: a small window, frame `#4a7cb5`, white body, without a shadow.
 
 ## Probes
 Machine-readable probes (canonical coordinates, expected colour, description) are in

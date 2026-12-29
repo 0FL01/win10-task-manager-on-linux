@@ -260,7 +260,8 @@ fn check(page: &'static str, groups: &[&str], frame_only: bool) {
     // default GPU layout separately rather than changing historical pixel evidence.
     let image = render_with(page, "", (1030., 705.), 0, |app| {
         app.configure_for_test(|config| {
-            config.apps_page_visible_columns = "cpu;memory;drive;network".into()
+            config.apps_page_visible_columns = "cpu;memory;drive;network".into();
+            config.apps_page_column_widths = "name=234".into(); // as in the reference
         });
     });
     let mut failures = vec![];
@@ -519,6 +520,7 @@ fn network_header_click_sorts() {
                             always_on_top_mode: AlwaysOnTopMode::Viewport,
                             fonts: Default::default(),
                             initial_config: Some(Config {
+                                apps_page_column_widths: "name=234".into(),
                                 window_selected_page: "apps-page".into(),
                                 ..Default::default()
                             }),
@@ -1443,6 +1445,7 @@ fn ui_state_survives_restart() {
     let path = dir.join("config.toml");
     let first_config = mc_core::config::Config {
         window_selected_page: "apps-page".into(),
+        apps_page_column_widths: "name=234".into(),
         ..Default::default()
     };
     first_config.save(&path).unwrap();

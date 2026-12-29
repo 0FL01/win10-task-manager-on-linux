@@ -3465,6 +3465,8 @@ mod tests {
         data.running_processes.get_mut(&110).unwrap().exe = "/usr/bin/deep-node".into();
         app.apply_readings(data);
         app.apps.expand_all();
+        // Narrow enough for the deep indent to reach the end of the column
+        app.config.apps_page_column_widths = "name=234".into();
         let expanded = pass(&ctx, &mut app, vec![]);
         let center = text_center(&expanded, "deep-node")
             .expect("deep unfiltered process must display a selectable name");

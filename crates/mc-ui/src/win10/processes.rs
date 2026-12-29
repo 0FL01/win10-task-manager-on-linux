@@ -49,7 +49,8 @@ const NETWORK_LINK_HINT: &str =
     n_("Utilization is relative to the reported local link speed, not your Internet plan's speed.");
 const NETWORK_LINK_UNKNOWN_HINT: &str =
     n_("Link utilization is unavailable: no usable link speed data.");
-const NAME_W: f32 = 234.;
+/// Own: wider than the measured 234, nested trees need the room.
+const NAME_W: f32 = 360.;
 const VALUE_W: f32 = 72.;
 const INDENT: f32 = 22.;
 /// Own: retain readable names in deeply nested trees.
@@ -360,6 +361,9 @@ impl ProcessesPage {
     fn cell_text(table: &TableView, column: Column, node_index: usize, expanded: bool) -> String {
         let node = &table.tree.nodes[node_index];
         match column {
+            Column::Pid if node.kind != RowKind::Process => String::new(),
+            Column::Name => node.name.clone(),
+            _ if node.usage_is_in_children(expanded) => "—".into(),
             Column::Cpu => {
                 let v = node.shown_usage(expanded).stats.cpu_usage;
                 if v < 0.05 {
@@ -368,7 +372,6 @@ impl ProcessesPage {
                     format!("{v:.1}%")
                 }
             }
-            Column::Pid if node.kind != RowKind::Process => String::new(),
             // Per-process network data unavailable (no nethogs or no capture permissions)
             Column::Network if table.hide_network => "—".into(),
             _ => table.cell_text(column, node_index, expanded),
@@ -644,7 +647,10 @@ impl ProcessesPage {
                         pal::TEXT,
                         align,
                     );
-                    if rect.is_positive() && ui.rect_contains_pointer(rect) {
+                    if rect.is_positive()
+                        && !node.usage_is_in_children(row.visible.expanded)
+                        && ui.rect_contains_pointer(rect)
+                    {
                         let tooltip = match column {
                             Column::Gpu | Column::GpuEngine => Some(usage.gpu.usage.tooltip()),
                             Column::GpuMemory => {
@@ -827,20 +833,16 @@ pub fn heat(percent: f32) -> Color32 {
 
 /// Group expander: `>` 5×9 when collapsed, `v` 9×5 when expanded (`#a6a6a6`).
 fn expander(painter: &egui::Painter, x: f32, top: f32, expanded: bool) {
-    for r in 0..9 {
-        let d = (r.min(8 - r)) as f32;
-        if expanded {
-            let (px, py) = (x - 2. + r as f32, top + 11. + d);
-            paint::fill(painter, px, py, px, py, pal::EXPANDER);
-        } else {
-            let (px, py) = (x + 1. + d, top + 9. + r as f32);
-            paint::fill(painter, px, py, px, py, pal::EXPANDER);
-        }
-    }
+    let (at, direction) = if expanded {
+        ((x - 2., top + 11.), paint::Direction::Down)
+    } else {
+        ((x + 1., top + 9.), paint::Direction::Right)
+    };
+    paint::chevron(painter, at, 9., 1., direction, pal::EXPANDER);
 }
 
-/// Paints a row icon: app icons come from the icon theme; other processes get our own
-/// generic window glyph.
+/// Paints a row icon: app icons come from the icon theme; control groups and other processes
+/// get our own glyphs.
 pub fn row_icon(
     painter: &egui::Painter,
     ctx: &egui::Context,
@@ -862,17 +864,110 @@ pub fn row_icon(
             );
         }
         (None, RowIcon::None) => {}
+        (None, RowIcon::Cgroup) => cgroup_glyph(painter, rect),
         (None, _) => process_glyph(painter, rect),
     }
 }
 
+/// Frame and body of the process glyph (left, top, right, bottom) in whole physical pixels from
+/// its corner, so that the borders are equally thick in every row at fractional scales.
+/// `unit`: physical pixels per step of the 16×16 grid.
+fn process_glyph_rects(unit: f32) -> [(f32, f32, f32, f32); 2] {
+    let line = unit.round().max(1.);
+    let edge = |v: f32| (v * unit).round();
+    let (left, top, right, bottom) = (edge(1.), edge(2.), edge(15.), edge(14.));
+    [
+        (left, top, right, bottom),
+        (left + line, top + edge(3.), right - line, bottom - line),
+    ]
+}
+
 /// Own generic process glyph: a small window.
 pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
-    let (x, y) = (rect.left(), rect.top());
-    let frame = Color32::from_rgb(0x4a, 0x7c, 0xb5);
-    paint::fill(painter, x + 1., y + 2., x + 14., y + 4., frame);
-    paint::fill(painter, x + 2., y + 5., x + 13., y + 12., pal::WHITE);
-    paint::outline(painter, x + 1., y + 2., x + 14., y + 13., frame);
+    let scale = painter.pixels_per_point();
+    let k = (rect.width() / 16.).floor().max(1.);
+    let (x, y) = ((rect.left() * scale).round(), (rect.top() * scale).round());
+    let colors = [Color32::from_rgb(0x4a, 0x7c, 0xb5), pal::WHITE];
+    for ((x0, y0, x1, y1), color) in process_glyph_rects(k * scale).into_iter().zip(colors) {
+        let color = pal::resolve(painter.ctx(), color);
+        paint::mesh_rect(painter, x + x0, y + y0, x + x1, y + y1, color);
+    }
+}
+
+/// Control group glyph in whole physical pixels from its corner. At fractional scales blocks
+/// placed on the 16×16 grid would blur differently and look unequal.
+#[derive(Debug, PartialEq)]
+struct CgroupGlyph {
+    /// Side of every block
+    block: f32,
+    /// Thickness of borders and joining lines
+    line: f32,
+    /// Corners of the upper and the two lower blocks
+    blocks: [(f32, f32); 3],
+    /// Joining lines: left, top, right, bottom
+    lines: [(f32, f32, f32, f32); 4],
+}
+
+impl CgroupGlyph {
+    /// `unit`: physical pixels per step of the 16×16 grid.
+    fn new(unit: f32) -> Self {
+        // The nearest whole number that is as odd or even as `like`, so that halves stay whole
+        let nearest = |value: f32, like: f32| like + 2. * ((value - like) / 2.).round();
+        let line = unit.round().max(1.);
+        let block = nearest(5. * unit, line);
+        let gap = nearest(3. * unit, block);
+        let drop = nearest(4. * unit, line);
+        let left = ((16. * unit - 2. * block - gap) / 2.).floor().max(0.);
+        let top = unit.floor();
+        let right = left + block + gap;
+        let middle = (left + right) / 2.;
+        let low = top + block + drop;
+        let bar = top + block + (drop - line) / 2.;
+        let stem = (block - line) / 2.;
+        let (l, m, r) = (left + stem, middle + stem, right + stem);
+        Self {
+            block,
+            line,
+            blocks: [(middle, top), (left, low), (right, low)],
+            lines: [
+                (m, top + block, m + line, bar),
+                (l, bar, r + line, bar + line),
+                (l, bar + line, l + line, low),
+                (r, bar + line, r + line, low),
+            ],
+        }
+    }
+}
+
+/// Own control group glyph: a block with two blocks below it, joined by lines. Light blocks
+/// with a thin border, slightly rounded, over a soft shadow.
+pub fn cgroup_glyph(painter: &egui::Painter, rect: Rect) {
+    let scale = painter.pixels_per_point();
+    let k = (rect.width() / 16.).floor().max(1.);
+    let glyph = CgroupGlyph::new(k * scale);
+    let origin = (rect.min.to_vec2() * scale).round();
+    let at = |x: f32, y: f32| ((origin + egui::vec2(x, y)) / scale).to_pos2();
+    let border = pal::CGROUP_BORDER;
+    for (x0, y0, x1, y1) in glyph.lines {
+        painter.rect_filled(Rect::from_min_max(at(x0, y0), at(x1, y1)), 0., border);
+    }
+    for (x, y) in glyph.blocks {
+        let block = Rect::from_min_max(at(x, y), at(x + glyph.block, y + glyph.block));
+        let shadow = egui::Shadow {
+            offset: [0, k as i8],
+            blur: 2 * k as u8,
+            spread: 0,
+            color: Color32::from_black_alpha(50),
+        };
+        painter.add(shadow.as_shape(block, k));
+        painter.rect(
+            block,
+            k,
+            pal::CGROUP_FILL,
+            egui::Stroke::new(glyph.line / scale, border),
+            egui::StrokeKind::Inside,
+        );
+    }
 }
 
 /// Row height of the compact ("Fewer details") app list (own design).
@@ -960,6 +1055,84 @@ impl ProcessesPage {
 mod tests {
     use super::*;
     use crate::table::TableKind;
+
+    #[test]
+    fn cgroup_glyph_is_symmetric_in_whole_pixels_at_any_scale() {
+        for percent in (100..=400).step_by(5) {
+            let unit = percent as f32 / 100.;
+            let g = CgroupGlyph::new(unit);
+            let [(mx, my), (lx, ly), (rx, ry)] = g.blocks;
+            assert_eq!(ly, ry, "{unit}");
+            assert_eq!(mx - lx, rx - mx, "{unit}");
+            assert!(rx > lx + g.block && ly > my + g.block, "{unit}: {g:?}");
+            assert!(rx + g.block <= (16. * unit).ceil(), "{unit}: {g:?}");
+            assert!(ly + g.block <= (16. * unit).ceil(), "{unit}: {g:?}");
+            let numbers = g.blocks.iter().flat_map(|&(x, y)| [x, y]);
+            let lines = g.lines.iter().flat_map(|&(a, b, c, d)| [a, b, c, d]);
+            for value in numbers.chain(lines).chain([g.block, g.line]) {
+                assert_eq!(value.fract(), 0., "{unit}: {g:?}");
+            }
+            for &(x0, y0, x1, y1) in &g.lines {
+                assert!(x1 > x0 && y1 > y0, "{unit}: {g:?}");
+            }
+            // The stem leaves the upper block at its middle
+            assert_eq!(g.lines[0].0 - mx, mx + g.block - g.lines[0].2, "{unit}");
+        }
+    }
+
+    #[test]
+    fn process_glyph_borders_are_equal_whole_pixels_at_any_scale() {
+        for percent in (100..=400).step_by(5) {
+            let unit = percent as f32 / 100.;
+            let [frame, body] = process_glyph_rects(unit);
+            for value in [
+                frame.0, frame.1, frame.2, frame.3, body.0, body.1, body.2, body.3,
+            ] {
+                assert_eq!(value.fract(), 0., "{unit}");
+            }
+            let line = unit.round();
+            assert_eq!(body.0 - frame.0, line, "{unit}");
+            assert_eq!(frame.2 - body.2, line, "{unit}");
+            assert_eq!(frame.3 - body.3, line, "{unit}");
+            assert!(body.1 - frame.1 > line, "{unit}: title bar");
+        }
+        assert_eq!(
+            process_glyph_rects(1.),
+            [(1., 2., 15., 14.), (2., 5., 14., 13.)]
+        );
+    }
+
+    #[test]
+    fn expanded_apps_and_groups_show_dashes_and_processes_their_own_usage() {
+        let data = mc_magpie::synthetic_readings(0, 6);
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&data, &Default::default());
+        let text =
+            |index, column, expanded| ProcessesPage::cell_text(&table, column, index, expanded);
+        let values = [Column::Cpu, Column::Memory, Column::Swap, Column::Gpu];
+        let mut seen = std::collections::HashSet::new();
+        for (index, node) in table.tree.nodes.iter().enumerate() {
+            if node.children.is_empty() || node.kind == RowKind::SectionHeader {
+                continue;
+            }
+            seen.insert(node.kind);
+            let container = node.kind != RowKind::Process;
+            assert_eq!(node.icon == RowIcon::Cgroup, node.kind == RowKind::Cgroup);
+            assert_eq!(text(index, Column::Name, true), node.name);
+            for column in values {
+                if container {
+                    assert_eq!(text(index, column, true), "—", "{}", node.key);
+                }
+            }
+            for column in [Column::Cpu, Column::Memory] {
+                assert_ne!(text(index, column, false), "—", "{}", node.key);
+                assert_eq!(text(index, column, true) == "—", container, "{}", node.key);
+            }
+        }
+        for kind in [RowKind::App, RowKind::Cgroup, RowKind::Process] {
+            assert!(seen.contains(&kind), "no {kind:?} with children");
+        }
+    }
 
     #[test]
     fn filter_finds_collapsed_descendants_without_selecting_ancestors_or_changing_expansion() {
