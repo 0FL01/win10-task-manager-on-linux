@@ -41,6 +41,8 @@ run('bash', str(Path(__file__).with_name('verify-winit-notices.sh')),
     str(location/'files/share/licenses/taskmanager'))
 daemon=str(location/'files/bin/missioncenter-magpie')
 assert Path(daemon).is_file()
+run(sys.executable, str(Path(__file__).with_name("verify-no-swap-helper.py")),
+    '--root', str(location/'files'), str(location/'files/bin/taskmanager'), daemon)
 args=['flatpak','run','--no-documents-portal','--no-a11y-bus']
 # Test runtime visibility inside the installed application, not the host/SDK.
 run(*args, '--command=sh', app, '-ec',
@@ -110,6 +112,14 @@ with sp.Popen(['sleep','80'],env=env) as sentinel:
             assert not last['inventories_pending'], 'sample did not settle'
             assert last['network_unavailable'] and not last['process_users'] and last['hardware'] is None
             assert not last['process_cgroups'], 'sandbox procfs must not be joined to host PIDs'
+            for sample in samples:
+                reading=json.loads(sample.read_text())
+                memory=reading['mem_info']
+                # Preserve the three optional scalars from the same host IPC reply.
+                expected={'gpu':memory['gpu_active'], 'gpu_pool':memory['gpu_reclaim'],
+                          'zram':memory['zram_mem_used_verified']}
+                assert reading['outside_memory']==expected, 'outside memory must come from host IPC'
+                assert all(x is None or (type(x) is int and x>=0) for x in expected.values())
             if opts.hwmon_fixture:
                 temps={r['temp_index']:r['input_millicelsius'] for r in last['temperatures']}
                 fans={r['fan_index']:r['rpm'] for r in last['fans']}
@@ -118,6 +128,7 @@ with sp.Popen(['sleep','80'],env=env) as sentinel:
             assert not list(data.parent.glob('magpie-*.ipc')), 'stale app IPC socket'
             metrics={k:len(last[k]) for k in ('running_processes','network_connections','gpus','fans','temperatures','disks_info','smart_data','system_services','user_services')}
             metrics.update(samples=len(samples),sentinel_seen=True,packaged_daemon=True,cleanup_ms=round(stop_ms,1),cpu_threads=len(last['cpu']['core_usage_percent']))
+            metrics['outside_memory']=last['outside_memory']
             bench.append(metrics)
     finally:
         if sentinel.poll() is None: sentinel.terminate()
