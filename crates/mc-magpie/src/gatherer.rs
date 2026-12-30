@@ -43,6 +43,28 @@ const EVENT_CAPACITY: usize = 64;
 /// Capacity of the UI to gatherer request channel.
 const REQUEST_CAPACITY: usize = 64;
 
+/// Independent host memory counters. They need not be disjoint from process
+/// RSS or from all other memory accounting categories.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct OutsideMemory {
+    /// System RAM allocated to active GPU objects, in bytes
+    pub gpu: Option<u64>,
+    /// System RAM held for reuse by shrinkable GPU pools, in bytes
+    pub gpu_pool: Option<u64>,
+    /// RAM allocated to zram block devices (not necessarily active swap), in bytes
+    pub zram: Option<u64>,
+}
+
+impl OutsideMemory {
+    fn from_memory(memory: &Memory) -> Self {
+        Self {
+            gpu: memory.gpu_active,
+            gpu_pool: memory.gpu_reclaim,
+            zram: memory.zram_mem_used_verified,
+        }
+    }
+}
+
 /// One complete snapshot of the system state.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Readings {
@@ -73,6 +95,9 @@ pub struct Readings {
     #[serde(default)]
     pub gpu_temperature_sensors: HashMap<String, usize>,
     pub batteries: Vec<Battery>,
+
+    #[serde(default)]
+    pub outside_memory: Option<OutsideMemory>,
 
     pub running_apps: HashMap<String, App>,
     pub running_processes: HashMap<u32, Process>,
@@ -121,6 +146,7 @@ impl Readings {
             gpu_temperature_sensors: HashMap::new(),
             batteries: vec![],
 
+            outside_memory: None,
             running_apps: HashMap::new(),
             running_processes: HashMap::new(),
             host: Default::default(),
@@ -709,6 +735,11 @@ fn gather_from_magpie(ctx: ThreadCtx) {
         readings.inventories_pending |= gpus.ready == Some(false);
         readings.gpus = gpus.gpus;
         readings.mem_info = timed!("Memory info", Memory, magpie.memory());
+        // The daemon already samples host procfs/sysfs; use that one coherent
+        // reply even in Flatpak. Old daemons leave the new optional fields absent.
+        if !reduced && readings.mem_info.mem_total > 0 {
+            readings.outside_memory = Some(OutsideMemory::from_memory(&readings.mem_info));
+        }
         if let Some(sample) = ctx.hardware_samples.take() {
             hardware_sample = Some(sample);
         }
@@ -1340,6 +1371,40 @@ fn replay(ctx: ThreadCtx, mut snapshots: impl Iterator<Item = Readings>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn outside_memory_uses_only_verified_host_counters_and_preserves_absence() {
+        let memory = Memory {
+            mem_total: 1 << 30,
+            gpu_active: Some(0),
+            gpu_reclaim: Some(4 << 20),
+            zram_mem_used: 123,
+            ..Default::default()
+        };
+        let outside = OutsideMemory::from_memory(&memory);
+        assert_eq!(outside.gpu, Some(0));
+        assert_eq!(outside.gpu_pool, Some(4 << 20));
+        assert_eq!(outside.zram, None);
+        let outside = OutsideMemory::from_memory(&Memory {
+            zram_mem_used_verified: Some(900),
+            ..memory
+        });
+        assert_eq!(outside.zram, Some(900));
+
+        // Old JSON fixture serialized before these fields existed retains None.
+        let mut fixture = serde_json::to_value(Readings::new()).unwrap();
+        let memory = fixture["mem_info"].as_object_mut().unwrap();
+        for field in ["gpu_active", "gpu_reclaim", "zram_mem_used_verified"] {
+            memory.remove(field);
+        }
+        fixture.as_object_mut().unwrap().remove("outside_memory");
+        let reading: Readings = serde_json::from_value(fixture).unwrap();
+        assert!(reading.outside_memory.is_none());
+        assert_eq!(reading.mem_info.gpu_active, None);
+        assert_eq!(reading.mem_info.gpu_reclaim, None);
+        assert_eq!(reading.mem_info.zram_mem_used_verified, None);
+    }
+
     #[test]
     fn ordinary_snapshots_and_refresh_continue_during_held_authorization() {
         let speed = Arc::new(AtomicU64::new(1));

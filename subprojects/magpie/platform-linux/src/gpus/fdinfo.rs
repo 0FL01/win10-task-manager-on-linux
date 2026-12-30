@@ -145,7 +145,39 @@ fn parse(text: &str) -> Parsed {
             result.allocated.entry(region).or_insert(bytes);
         }
     }
+    if result.driver == "amdgpu" {
+        reject_incoherent_amdgpu_memory(&mut result);
+    }
     result
+}
+
+/// New amdgpu counters count allocations by preferred placement, residency by
+/// current placement (amdgpu_vm_update_stats_locked). Eviction therefore makes
+/// individual region comparisons invalid. Complete allocated/resident totals
+/// still obey sum(resident) <= sum(allocated). If a driver bug violates that
+/// bound, there is no way to recover the true distribution from fdinfo alone:
+/// discard residency, retain allocation and completely independent engine data.
+/// Older or incomplete schemas cannot establish this bound.
+fn reject_incoherent_amdgpu_memory(parsed: &mut Parsed) {
+    if parsed.allocated.is_empty()
+        || !parsed
+            .resident
+            .keys()
+            .all(|region| parsed.allocated.contains_key(region))
+    {
+        return;
+    }
+    let sum = |regions: &BTreeMap<String, u64>| {
+        regions
+            .values()
+            .try_fold(0u64, |sum, bytes| sum.checked_add(*bytes))
+    };
+    if sum(&parsed.resident)
+        .zip(sum(&parsed.allocated))
+        .is_none_or(|(resident, allocated)| resident > allocated)
+    {
+        parsed.resident.clear();
+    }
 }
 
 /// amdgpu engines present in the hardware, from the IP discovery table in sysfs, and whether video
@@ -380,6 +412,15 @@ fn merge(target: &mut Parsed, other: Parsed) {
         old.capacity = old.capacity.or(counter.capacity);
         old.maxfreq = old.maxfreq.or(counter.maxfreq);
     }
+    // The same DRM client can be read through several fd aliases while a
+    // buffer moves from VRAM to GTT (or back). Keep one coherent amdgpu memory
+    // sample, not the maxima of different placements/instants. Engine
+    // cumulative counters above still take maxima, independent of residency.
+    if target.driver == "amdgpu" {
+        target.resident = other.resident;
+        target.allocated = other.allocated;
+        return;
+    }
     for (region, value) in other.resident {
         target
             .resident
@@ -439,7 +480,11 @@ fn usage(old: &Counter, new: &Counter, elapsed: Duration) -> (Option<f32>, Telem
     )
 }
 
-fn known_region(region: &str, dedicated: bool) -> bool {
+fn known_region(region: &str, dedicated: bool, driver: &str) -> bool {
+    // amdgpu calls TTM_PL_SYSTEM "cpu"; this is system memory, not VRAM.
+    if driver == "amdgpu" && region == "cpu" {
+        return !dedicated;
+    }
     let prefixes: &[&str] = if dedicated {
         &["vram", "local", "lmem"]
     } else {
@@ -452,10 +497,10 @@ fn known_region(region: &str, dedicated: bool) -> bool {
     })
 }
 
-fn sum_regions(regions: &BTreeMap<String, u64>, dedicated: bool) -> Option<u64> {
+fn sum_regions(regions: &BTreeMap<String, u64>, dedicated: bool, driver: &str) -> Option<u64> {
     let mut result: Option<u64> = None;
     for (region, bytes) in regions {
-        if known_region(region, dedicated) {
+        if known_region(region, dedicated, driver) {
             result = Some(result.unwrap_or(0).checked_add(*bytes)?);
         }
     }
@@ -754,8 +799,8 @@ impl Collector {
                 TelemetryState::Warmup
             };
             sample.partial |= usage_state == TelemetryState::Unsupported;
-            let dedicated = sum_regions(&group.parsed.resident, true);
-            let shared = sum_regions(&group.parsed.resident, false);
+            let dedicated = sum_regions(&group.parsed.resident, true, &group.parsed.driver);
+            let shared = sum_regions(&group.parsed.resident, false, &group.parsed.driver);
             let allocated = (!group.parsed.allocated.is_empty())
                 .then(|| {
                     group
@@ -767,12 +812,11 @@ impl Collector {
                 .flatten();
             let resident = dedicated.is_some() || shared.is_some();
             let memory_state = if resident
-                && group
-                    .parsed
-                    .resident
-                    .keys()
-                    .all(|region| known_region(region, true) || known_region(region, false))
-            {
+                && group.parsed.resident.iter().all(|(region, bytes)| {
+                    *bytes == 0
+                        || known_region(region, true, &group.parsed.driver)
+                        || known_region(region, false, &group.parsed.driver)
+                }) {
                 TelemetryState::Available
             } else if resident || allocated.is_some() {
                 TelemetryState::Partial
@@ -1179,6 +1223,87 @@ mod tests {
         )));
     }
     #[test]
+    fn amdgpu_residency_checks_total_not_preferred_region_limits() {
+        let resident = |text: &str| parse(&format!("drm-driver: amdgpu\n{text}")).resident;
+        let phantom = resident(
+            "drm-total-vram: 488 KiB\ndrm-resident-vram: 1769 KiB\n\
+             drm-total-gtt: 38 KiB\ndrm-resident-gtt: 38 KiB\n",
+        );
+        assert!(phantom.is_empty());
+        // Buffers evicted to system memory still have their total in VRAM
+        let evicted = resident(
+            "drm-total-vram: 100 KiB\ndrm-resident-vram: 10 KiB\n\
+             drm-total-gtt: 5 KiB\ndrm-resident-gtt: 95 KiB\n",
+        );
+        assert_eq!((evicted["vram"], evicted["gtt"]), (10 << 10, 95 << 10));
+        assert_eq!(resident("drm-resident-vram: 7 KiB\n")["vram"], 7 << 10);
+        assert_eq!(
+            resident("drm-resident-vram: 7 KiB\ndrm-total-gtt: 1 KiB\n")["vram"],
+            7 << 10,
+            "incomplete allocation schema is not a valid cap"
+        );
+        assert!(resident(
+            "drm-total-vram: 18446744073709551615 B\ndrm-total-gtt: 1 B\n\
+                           drm-resident-vram: 1 B\ndrm-resident-gtt: 1 B\n"
+        )
+        .is_empty());
+    }
+
+    #[test]
+    fn inconsistent_residency_does_not_invent_a_distribution() {
+        let root = Fixture::new();
+        let fd = "drm-driver: amdgpu\ndrm-pdev: 0000:01:00.0\ndrm-client-id: 1\n\
+                  drm-total-vram: 100 KiB\ndrm-total-gtt: 5 KiB\n\
+                  drm-resident-vram: 100 KiB\ndrm-resident-gtt: 105 KiB\n";
+        root.process(11, 42, &[fd]);
+        let result = Collector::default().collect(&root.0, &devices(), Duration::from_secs(1));
+        let client = &result[&devices()[0].id].clients[0];
+        assert_eq!(client.dedicated_memory_bytes, None);
+        assert_eq!(client.shared_memory_bytes, None);
+        assert_eq!(client.allocated_memory_bytes, Some(105 << 10));
+        assert_eq!(client.memory_state, TelemetryState::Partial as i32);
+        assert_eq!(client.memory_is_resident, Some(false));
+        assert_eq!(client.overall_usage_percent, Some(0.));
+    }
+
+    #[test]
+    fn duplicate_client_reads_keep_a_single_memory_sample() {
+        let root = Fixture::new();
+        let first = "drm-driver: amdgpu\ndrm-pdev: 0000:01:00.0\ndrm-client-id: 1\n\
+                     drm-total-vram: 100 KiB\ndrm-total-gtt: 0\n\
+                     drm-resident-vram: 100 KiB\ndrm-resident-gtt: 0\n";
+        let second = "drm-driver: amdgpu\ndrm-pdev: 0000:01:00.0\ndrm-client-id: 1\n\
+                      drm-total-vram: 100 KiB\ndrm-total-gtt: 0\n\
+                      drm-resident-vram: 0\ndrm-resident-gtt: 100 KiB\n";
+        root.process(11, 42, &[first]);
+        root.process(12, 43, &[second]);
+        let result = Collector::default().collect(&root.0, &devices(), Duration::from_secs(1));
+        let client = &result[&devices()[0].id].clients[0];
+        assert_eq!(client.owners.len(), 2);
+        assert_eq!(
+            client.dedicated_memory_bytes.unwrap() + client.shared_memory_bytes.unwrap(),
+            100 << 10
+        );
+        assert_eq!(client.allocated_memory_bytes, Some(100 << 10));
+    }
+
+    #[test]
+    fn amdgpu_cpu_region_is_reported_as_shared_memory() {
+        let root = Fixture::new();
+        let fd = "drm-driver: amdgpu\ndrm-pdev: 0000:01:00.0\ndrm-client-id: 1\n\
+                  drm-total-vram: 20 KiB\ndrm-total-gtt: 5 KiB\ndrm-total-cpu: 5 KiB\n\
+                  drm-resident-vram: 10 KiB\ndrm-resident-gtt: 5 KiB\ndrm-resident-cpu: 15 KiB\n\
+                  drm-total-gds: 0\ndrm-resident-gds: 0\n";
+        root.process(11, 42, &[fd]);
+        let result = Collector::default().collect(&root.0, &devices(), Duration::from_secs(1));
+        let client = &result[&devices()[0].id].clients[0];
+        assert_eq!(client.dedicated_memory_bytes, Some(10 << 10));
+        assert_eq!(client.shared_memory_bytes, Some(20 << 10));
+        assert_eq!(client.allocated_memory_bytes, Some(30 << 10));
+        assert_eq!(client.memory_state, TelemetryState::Available as i32);
+    }
+
+    #[test]
     fn allocated_memory_is_never_promoted_to_resident() {
         let parsed = parse("drm-driver: i915\ndrm-total-system: 2 MiB\ndrm-shared-system: 1 MiB\n");
         assert!(parsed.resident.is_empty());
@@ -1189,11 +1314,11 @@ mod tests {
             2048
         );
         assert_eq!(
-            sum_regions(&BTreeMap::from([("local0".into(), 4096)]), true),
+            sum_regions(&BTreeMap::from([("local0".into(), 4096)]), true, "xe"),
             Some(4096)
         );
         assert_eq!(
-            sum_regions(&BTreeMap::from([("system0".into(), 8192)]), false),
+            sum_regions(&BTreeMap::from([("system0".into(), 8192)]), false, "xe"),
             Some(8192)
         );
     }
