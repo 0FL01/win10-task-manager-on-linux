@@ -26,6 +26,7 @@ pub mod dialog;
 pub mod fan_spin;
 pub mod flatlist;
 pub mod fonts;
+mod glyphs;
 pub(crate) mod language_picker;
 pub mod listview;
 pub mod menu;

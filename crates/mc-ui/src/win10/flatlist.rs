@@ -29,6 +29,7 @@ use mc_core::table::RowIcon;
 
 use mc_core::config::{parse_widths, serialize_widths};
 
+use super::glyphs::{self, Glyph, RowGlyph};
 use super::listview::{self, ColumnHeader, HeaderKind, ListState};
 use super::paint::{self, Font};
 use super::{metrics as m, palette as pal, processes};
@@ -353,7 +354,10 @@ impl FlatList {
                 {
                     let rect = Rect::from_min_size(pos2(x0 + 5., top + 2.), vec2(16., 16.));
                     match icon {
-                        RowIcon::Service(_) => flat_service_glyph(&cell, rect),
+                        RowIcon::Service(_) => {
+                            let glyph = RowGlyph::FlatService;
+                            glyphs::paint(&cell, Glyph::Row(glyph, rect.width() as u16), rect.min);
+                        }
                         _ => processes::row_icon(&cell, ui.ctx(), cx, icon, rect),
                     }
                     x = x0 + 23.;
@@ -424,14 +428,16 @@ impl FlatList {
 /// Small service glyph used in the flat service list; same visual and geometry
 /// as the pre-PR21 list. The larger cgroup/service-process icons keep their own
 /// semantics and geometry.
-fn flat_service_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn flat_service_glyph(painter: &egui::Painter, rect: Rect) {
     let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);
     let c = rect.center();
     for k in 0..8 {
         let a = k as f32 * std::f32::consts::TAU / 8.;
-        let (s, co) = a.sin_cos();
+        // Exactly level and upright teeth: egui snaps only those to whole pixels, and a rounding
+        // error of the sine would make that depend on where the glyph is
+        let direction = (egui::Vec2::angled(a) * 1e4).round() / 1e4;
         painter.line_segment(
-            [c + vec2(co, s) * 4.5, c + vec2(co, s) * 7.],
+            [c + direction * 4.5, c + direction * 7.],
             egui::Stroke::new(2.2, color),
         );
     }
@@ -560,7 +566,7 @@ impl Gear {
 }
 
 /// Own service glyph: a large gear and a small one in mesh.
-pub fn service_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn service_glyph(painter: &egui::Painter, rect: Rect) {
     let ppp = painter.pixels_per_point();
     let unit = rect.width() / 16.;
     let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);
