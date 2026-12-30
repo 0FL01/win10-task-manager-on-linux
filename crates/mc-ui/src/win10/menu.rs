@@ -23,10 +23,11 @@
 use egui::containers::menu::MenuConfig;
 use egui::containers::menu::SubMenu;
 use egui::{
-    Align, Frame, Id, Margin, Popup, PopupAnchor, PopupCloseBehavior, PopupKind, Pos2, Response,
-    Sense, Shadow, Stroke, Style, Ui, UiKind, UiStackInfo, pos2, vec2,
+    Align, Color32, Frame, Id, Margin, Painter, Popup, PopupAnchor, PopupCloseBehavior, PopupKind,
+    Pos2, Rect, Response, Sense, Shadow, Stroke, Style, Ui, UiKind, UiStackInfo, pos2, vec2,
 };
 
+use super::glyphs::{self, Glyph};
 use super::paint::{self, Font};
 use super::{metrics as m, palette as pal};
 
@@ -164,32 +165,43 @@ fn row(
         );
     }
     let cx = rect.left() + m::POPUP_MARK_X;
-    let ink = pal::resolve(ui.ctx(), ink);
     let cy = rect.center().y;
+    let glyph = |glyph, center: Pos2| {
+        let min = center - vec2(MARK_SIZE, MARK_SIZE) / 2.;
+        glyphs::paint_mask(painter, glyph, min, ink);
+    };
     match mark {
         Mark::None => {}
-        Mark::Check => {
-            painter.line(
-                vec![
-                    pos2(cx - 4., cy),
-                    pos2(cx - 1., cy + 3.),
-                    pos2(cx + 5., cy - 4.),
-                ],
-                Stroke::new(1.3, ink),
-            );
-        }
-        Mark::Radio => {
-            painter.circle_filled(pos2(cx, cy), 3., ink);
-        }
+        Mark::Check => glyph(Glyph::MenuCheck, pos2(cx, cy)),
+        Mark::Radio => glyph(Glyph::MenuRadio, pos2(cx, cy)),
     }
     if submenu {
-        let x = rect.right() - 12.;
-        painter.line(
-            vec![pos2(x, cy - 4.), pos2(x + 4., cy), pos2(x, cy + 4.)],
-            Stroke::new(1., ink),
-        );
+        glyph(Glyph::MenuSubmenu, pos2(rect.right() - 12., cy));
     }
     response
+}
+
+/// Side of the box of the marks below, which are placed around its centre
+pub(super) const MARK_SIZE: f32 = 12.;
+
+pub(super) fn check_glyph(painter: &Painter, rect: Rect, ink: Color32) {
+    let Pos2 { x, y } = rect.center();
+    painter.line(
+        vec![pos2(x - 4., y), pos2(x - 1., y + 3.), pos2(x + 5., y - 4.)],
+        Stroke::new(1.3, ink),
+    );
+}
+
+pub(super) fn radio_glyph(painter: &Painter, rect: Rect, ink: Color32) {
+    painter.circle_filled(rect.center(), 3., ink);
+}
+
+pub(super) fn submenu_glyph(painter: &Painter, rect: Rect, ink: Color32) {
+    let Pos2 { x, y } = rect.center();
+    painter.line(
+        vec![pos2(x, y - 4.), pos2(x + 4., y), pos2(x, y + 4.)],
+        Stroke::new(1., ink),
+    );
 }
 
 /// Plain menu item; closes the menu when clicked.
