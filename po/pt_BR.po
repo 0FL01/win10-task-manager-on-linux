@@ -7,10 +7,11 @@ msgid ""
 msgstr ""
 "Project-Id-Version: missioncenter\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 06:39+0000\n"
+"POT-Creation-Date: 2026-12-30 07:08+0000\n"
 "PO-Revision-Date: 2026-07-21 00:01+0000\n"
 "Last-Translator: Rubens Stuginski Jr <rubens.stuginski@gmail.com>\n"
-"Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/mission-center/mission-center/pt_BR/>\n"
+"Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/"
+"mission-center/mission-center/pt_BR/>\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -32,8 +33,8 @@ msgid_plural "{} months"
 msgstr[0] "{} mês"
 msgstr[1] "{} meses"
 
-#: crates/mc-core/src/format.rs:42 crates/mc-core/src/i18n.rs:574
-#: crates/mc-core/src/i18n.rs:575
+#: crates/mc-core/src/format.rs:42 crates/mc-core/src/i18n.rs:714
+#: crates/mc-core/src/i18n.rs:715
 #, rust-format
 msgid "{} day"
 msgid_plural "{} days"
@@ -97,7 +98,7 @@ msgstr "Codificação de vídeo"
 msgid "Video Decode"
 msgstr "Decodificação de vídeo"
 
-#: crates/mc-core/src/gpu.rs:27 crates/mc-ui/src/perf/gpu.rs:1102
+#: crates/mc-core/src/gpu.rs:27 crates/mc-ui/src/perf/gpu.rs:1218
 msgid "Video Encode/Decode"
 msgstr "Codificação/decodificação de vídeo"
 
@@ -109,7 +110,7 @@ msgstr "Vídeo"
 msgid "Video Enhance"
 msgstr "Aprimoramento de vídeo"
 
-#: crates/mc-core/src/gpu.rs:37 crates/mc-ui/src/perf/gpu.rs:1104
+#: crates/mc-core/src/gpu.rs:37 crates/mc-ui/src/perf/gpu.rs:1220
 msgid ""
 "Encoding and decoding share one hardware queue; the driver does not count "
 "them separately"
@@ -160,16 +161,14 @@ msgstr "GPU {} - {}"
 msgid "Only overall utilization is available; the active engine is unknown"
 msgstr "Apenas o uso geral está disponível; o mecanismo ativo é desconhecido"
 
-#: crates/mc-core/src/gpu.rs:142
-msgid "Driver-reported allocation; residency is not available"
-msgstr ""
-"Alocação informada pelo driver; informação de residência na memória "
-"indisponível"
+#: crates/mc-core/src/gpu.rs:157
+msgid "Driver-reported allocation; not a resident-memory total"
+msgstr "Alocação informada pelo driver; não é o total de memória residente"
 
-#: crates/mc-core/src/i18n.rs:556 crates/mc-core/src/i18n.rs:561
-#: crates/mc-core/src/table.rs:479 crates/mc-ui/src/app.rs:2027
-#: crates/mc-ui/src/app.rs:2033 crates/mc-ui/src/cx.rs:66
-#: crates/mc-ui/src/perf/cpu.rs:552 crates/mc-ui/src/table.rs:188
+#: crates/mc-core/src/i18n.rs:640 crates/mc-core/src/i18n.rs:645
+#: crates/mc-core/src/table.rs:860 crates/mc-ui/src/app.rs:2447
+#: crates/mc-ui/src/app.rs:2455 crates/mc-ui/src/cx.rs:66
+#: crates/mc-ui/src/perf/cpu.rs:569 crates/mc-ui/src/table.rs:211
 msgid "Processes"
 msgstr "Processos"
 
@@ -197,128 +196,180 @@ msgstr "Latências CAS compatíveis"
 msgid "JEDEC CL-tRCD-tRP-tRAS"
 msgstr "CL-tRCD-tRP-tRAS JEDEC"
 
-#: crates/mc-core/src/table.rs:473 crates/mc-ui/src/table.rs:187
+#: crates/mc-core/src/table.rs:426
+msgid "Processes (sum of process memory)"
+msgstr "Processos (soma da memória dos processos)"
+
+#: crates/mc-core/src/table.rs:427
+msgid "Active GPU objects (RAM)"
+msgstr "Objetos ativos da GPU (RAM)"
+
+#: crates/mc-core/src/table.rs:428
+msgid "RAM kept by the GPU driver for reuse"
+msgstr "RAM mantida pelo driver da GPU para reutilização"
+
+#: crates/mc-core/src/table.rs:429
+msgid "Unreclaimable slab"
+msgstr "Slab não recuperável"
+
+#: crates/mc-core/src/table.rs:430
+msgid "Page tables"
+msgstr "Tabelas de páginas"
+
+#: crates/mc-core/src/table.rs:431
+msgid "Kernel stacks"
+msgstr "Pilhas do kernel"
+
+#: crates/mc-core/src/table.rs:432
+msgid "Per-CPU data"
+msgstr "Dados por CPU"
+
+#: crates/mc-core/src/table.rs:433
+msgid "Zram allocator memory"
+msgstr "Memória do alocador zram"
+
+#. Synthetic bucket: a real cgroup's literal name is never localized.
+#: crates/mc-core/src/table.rs:701 crates/mc-ui/src/dialogs.rs:283
+#: crates/mc-ui/src/perf/batteries.rs:208 crates/mc-ui/src/perf/battery.rs:59
+#: crates/mc-ui/src/perf/battery.rs:370 crates/mc-ui/src/perf/cpu.rs:243
+#: crates/mc-ui/src/perf/cpu.rs:247 crates/mc-ui/src/perf/cpu.rs:257
+#: crates/mc-ui/src/perf/cpu.rs:262 crates/mc-ui/src/perf/disk.rs:159
+#: crates/mc-ui/src/perf/disk.rs:163 crates/mc-ui/src/perf/disk.rs:170
+#: crates/mc-ui/src/perf/disk.rs:222 crates/mc-ui/src/perf/disk.rs:280
+#: crates/mc-ui/src/perf/disk.rs:287 crates/mc-ui/src/perf/disk.rs:308
+#: crates/mc-ui/src/perf/gpu.rs:98 crates/mc-ui/src/perf/gpu.rs:165
+#: crates/mc-ui/src/perf/gpu.rs:454 crates/mc-ui/src/perf/gpu.rs:867
+#: crates/mc-ui/src/perf/mem_slots.rs:59 crates/mc-ui/src/perf/memory.rs:159
+#: crates/mc-ui/src/perf/memory.rs:223 crates/mc-ui/src/perf/memory.rs:236
+#: crates/mc-ui/src/perf/memory.rs:260 crates/mc-ui/src/perf/memory.rs:277
+#: crates/mc-ui/src/perf/memory.rs:577 crates/mc-ui/src/perf/memory.rs:651
+#: crates/mc-ui/src/perf/network.rs:50 crates/mc-ui/src/perf/network.rs:130
+#: crates/mc-ui/src/perf/network.rs:199 crates/mc-ui/src/perf/network.rs:341
+#: crates/mc-ui/src/perf/network.rs:342 crates/mc-ui/src/smart.rs:140
+#: crates/mc-ui/src/smart.rs:380 crates/mc-ui/src/table.rs:225
+#: crates/mc-ui/src/win10/details.rs:129
+msgid "Unknown"
+msgstr "Desconhecido"
+
+#: crates/mc-core/src/table.rs:757 crates/mc-ui/src/table.rs:212
+msgid "System (non-additive)"
+msgstr "Sistema (valores não somáveis)"
+
+#: crates/mc-core/src/table.rs:854 crates/mc-ui/src/table.rs:209
 msgid "Apps"
 msgstr "Aplicativos"
 
-#: crates/mc-core/src/table.rs:564 crates/mc-ui/src/table.rs:189
+#: crates/mc-core/src/table.rs:911 crates/mc-ui/src/table.rs:210
+msgid "Control groups"
+msgstr "Grupos de controle"
+
+#: crates/mc-core/src/table.rs:971 crates/mc-ui/src/table.rs:213
 msgid "User Services"
 msgstr "Serviços do usuário"
 
-#: crates/mc-core/src/table.rs:570 crates/mc-ui/src/table.rs:190
+#: crates/mc-core/src/table.rs:977 crates/mc-ui/src/table.rs:214
 msgid "System Services"
 msgstr "Serviços do sistema"
 
-#: crates/mc-ui/src/app.rs:462
+#: crates/mc-ui/src/app.rs:472
 msgid "Launch shortcuts saved in the desktop settings."
-msgstr ""
-"Atalhos de inicialização salvos nas configurações da área de trabalho."
+msgstr "Atalhos de inicialização salvos nas configurações da área de trabalho."
 
-#: crates/mc-ui/src/app.rs:651
+#: crates/mc-ui/src/app.rs:677
 msgid "Hardware access enabled."
 msgstr "Acesso ao hardware ativado."
 
-#: crates/mc-ui/src/app.rs:654
+#: crates/mc-ui/src/app.rs:680
 msgid "Local monitoring stopped; permanent access revoked."
 msgstr "Monitoramento local interrompido; acesso permanente revogado."
 
-#: crates/mc-ui/src/app.rs:848
+#: crates/mc-ui/src/app.rs:1012
 msgid "Cancelling the pending operation before revoking access…"
 msgstr "Cancelando a operação pendente antes de revogar o acesso…"
 
-#: crates/mc-ui/src/app.rs:870
-msgid ""
-"Cancellation requested; waiting for the authorized operation to finish."
+#: crates/mc-ui/src/app.rs:1034
+msgid "Cancellation requested; waiting for the authorized operation to finish."
 msgstr ""
 "Cancelamento solicitado; aguardando a conclusão da operação autorizada."
 
-#: crates/mc-ui/src/app.rs:929
+#: crates/mc-ui/src/app.rs:1089
 msgid "The hardware request could not be queued. Try again."
 msgstr ""
 "Não foi possível colocar a solicitação de hardware na fila. Tente novamente."
 
-#: crates/mc-ui/src/app.rs:946
+#: crates/mc-ui/src/app.rs:1106
 msgid "Waiting for hardware authorization…"
 msgstr "Aguardando autorização de acesso ao hardware…"
 
-#: crates/mc-ui/src/app.rs:948
+#: crates/mc-ui/src/app.rs:1108
 msgid "Disabling hardware access…"
 msgstr "Desativando o acesso ao hardware…"
 
-#: crates/mc-ui/src/app.rs:950
+#: crates/mc-ui/src/app.rs:1110
 msgid "Waiting for service installation authorization…"
 msgstr "Aguardando autorização para instalar o serviço…"
 
-#: crates/mc-ui/src/app.rs:952 crates/mc-ui/src/perf/mem_slots.rs:339
+#: crates/mc-ui/src/app.rs:1112 crates/mc-ui/src/perf/mem_slots.rs:426
 msgid "Reading SPD…"
 msgstr "Lendo SPD…"
 
-#: crates/mc-ui/src/app.rs:1022 crates/mc-ui/src/app.rs:1301
-#: crates/mc-ui/src/app.rs:2689 crates/mc-ui/src/app.rs:2698
-#: crates/mc-ui/src/app.rs:2727 crates/mc-ui/src/app.rs:2751
-#: crates/mc-ui/src/dialogs.rs:497 crates/mc-ui/src/dialogs.rs:507
+#: crates/mc-ui/src/app.rs:1182 crates/mc-ui/src/app.rs:1460
+#: crates/mc-ui/src/app.rs:3388 crates/mc-ui/src/app.rs:3397
+#: crates/mc-ui/src/app.rs:3426 crates/mc-ui/src/app.rs:3450
+#: crates/mc-ui/src/dialogs.rs:514 crates/mc-ui/src/dialogs.rs:524
 msgid "Search"
 msgstr "Procurar"
 
-#: crates/mc-ui/src/app.rs:1030
-msgid ""
-"A font for the selected language was not found. Some characters may be "
-"missing."
-msgstr ""
-"Não foi encontrada uma fonte para o idioma selecionado. Alguns caracteres "
-"podem não ser exibidos."
-
-#: crates/mc-ui/src/app.rs:1032 crates/mc-ui/src/app.rs:1521
-#: crates/mc-ui/src/app.rs:1712 crates/mc-ui/src/perf/mem_slots.rs:350
-#: crates/mc-ui/src/smart.rs:278 crates/mc-ui/src/smart.rs:352
+#: crates/mc-ui/src/app.rs:1189 crates/mc-ui/src/app.rs:1844
+#: crates/mc-ui/src/perf/mem_slots.rs:437 crates/mc-ui/src/smart.rs:278
+#: crates/mc-ui/src/smart.rs:352 crates/mc-ui/src/win10/language_picker.rs:256
 msgid "Close"
 msgstr "Fechar"
 
-#: crates/mc-ui/src/app.rs:1188
+#: crates/mc-ui/src/app.rs:1347
 msgid "Run new task"
 msgstr "Executar nova tarefa"
 
-#: crates/mc-ui/src/app.rs:1192
+#: crates/mc-ui/src/app.rs:1351
 msgid "Exit"
 msgstr "Sair"
 
-#: crates/mc-ui/src/app.rs:1207
+#: crates/mc-ui/src/app.rs:1366
 msgid "Waiting for the window manager to confirm always on top."
 msgstr ""
 "Aguardando confirmação do modo sempre visível pelo gerenciador de janelas."
 
-#: crates/mc-ui/src/app.rs:1212
+#: crates/mc-ui/src/app.rs:1371
 msgid "Always on top is unavailable on this desktop."
 msgstr "A opção Sempre visível não está disponível nesta área de trabalho."
 
-#: crates/mc-ui/src/app.rs:1215
+#: crates/mc-ui/src/app.rs:1374
 msgid "The window manager could not find the Task Manager window."
 msgstr ""
 "O gerenciador de janelas não encontrou a janela do Gerenciador de Tarefas."
 
-#: crates/mc-ui/src/app.rs:1218
+#: crates/mc-ui/src/app.rs:1377
 msgid "The window manager could not identify a unique Task Manager window."
 msgstr ""
 "O gerenciador de janelas não identificou uma única janela do Gerenciador de "
 "Tarefas."
 
-#: crates/mc-ui/src/app.rs:1221
+#: crates/mc-ui/src/app.rs:1380
 msgid "The window manager did not apply the requested always-on-top state."
 msgstr ""
 "O gerenciador de janelas não aplicou o estado sempre visível solicitado."
 
-#: crates/mc-ui/src/app.rs:1224
+#: crates/mc-ui/src/app.rs:1383
 msgid "The window manager did not confirm always on top in time."
-msgstr ""
-"O gerenciador de janelas não confirmou a opção Sempre visível a tempo."
+msgstr "O gerenciador de janelas não confirmou a opção Sempre visível a tempo."
 
-#: crates/mc-ui/src/app.rs:1227
+#: crates/mc-ui/src/app.rs:1386
 msgid "Could not communicate with the window manager to set always on top."
 msgstr ""
-"Não foi possível comunicar com o gerenciador de janelas para definir a opção"
-" Sempre visível."
+"Não foi possível comunicar com o gerenciador de janelas para definir a opção "
+"Sempre visível."
 
-#: crates/mc-ui/src/app.rs:1230
+#: crates/mc-ui/src/app.rs:1389
 msgid ""
 "Could not remove the window manager script. Further always-on-top changes "
 "are disabled."
@@ -326,207 +377,202 @@ msgstr ""
 "Não foi possível remover o script do gerenciador de janelas. Novas "
 "alterações da opção Sempre visível foram desativadas."
 
-#: crates/mc-ui/src/app.rs:1236
+#: crates/mc-ui/src/app.rs:1395
 msgid "Always on top"
 msgstr "Sempre visível"
 
-#: crates/mc-ui/src/app.rs:1244
+#: crates/mc-ui/src/app.rs:1403
 msgid "Language…"
 msgstr "Idioma…"
 
-#: crates/mc-ui/src/app.rs:1247 crates/mc-ui/src/dialogs.rs:518
+#: crates/mc-ui/src/app.rs:1406 crates/mc-ui/src/dialogs.rs:535
 msgid "Keyboard Shortcuts"
 msgstr "Atalhos do teclado"
 
-#: crates/mc-ui/src/app.rs:1266 crates/mc-ui/src/dialogs.rs:477
+#: crates/mc-ui/src/app.rs:1425 crates/mc-ui/src/dialogs.rs:494
 msgid "Show Keyboard Shortcuts"
 msgstr "Mostrar Atalhos do teclado"
 
-#: crates/mc-ui/src/app.rs:1272 crates/mc-ui/src/app.rs:1685
+#: crates/mc-ui/src/app.rs:1431 crates/mc-ui/src/app.rs:1817
 msgid "Extended hardware monitoring"
 msgstr "Monitoramento avançado de hardware"
 
-#: crates/mc-ui/src/app.rs:1283
+#: crates/mc-ui/src/app.rs:1442
 msgid "Install hardware monitoring service…"
 msgstr "Instalar serviço de monitoramento de hardware…"
 
-#: crates/mc-ui/src/app.rs:1292
+#: crates/mc-ui/src/app.rs:1451
 #, rust-format
 msgid "About {}"
 msgstr "Sobre {}"
 
-#: crates/mc-ui/src/app.rs:1307
+#: crates/mc-ui/src/app.rs:1466
 msgid "Theme"
 msgstr "Tema"
 
-#: crates/mc-ui/src/app.rs:1310
+#: crates/mc-ui/src/app.rs:1469
 msgid "Light"
 msgstr "Claro"
 
-#: crates/mc-ui/src/app.rs:1311
+#: crates/mc-ui/src/app.rs:1470
 msgid "Dark"
 msgstr "Escuro"
 
-#: crates/mc-ui/src/app.rs:1312 crates/mc-ui/src/perf/system.rs:54
+#: crates/mc-ui/src/app.rs:1471 crates/mc-ui/src/perf/system.rs:54
 #: crates/mc-ui/src/perf/system.rs:71 crates/mc-ui/src/perf/system.rs:141
 #: crates/mc-ui/src/perf/system.rs:271
 msgid "System"
 msgstr "Sistema"
 
-#: crates/mc-ui/src/app.rs:1320
+#: crates/mc-ui/src/app.rs:1479
 msgid "Refresh now"
 msgstr "Atualizar agora"
 
-#: crates/mc-ui/src/app.rs:1326
+#: crates/mc-ui/src/app.rs:1485
 msgid "Group by type"
 msgstr "Agrupar por tipo"
 
-#: crates/mc-ui/src/app.rs:1332
+#: crates/mc-ui/src/app.rs:1491
 msgid "Expand all"
 msgstr "Expandir tudo"
 
-#: crates/mc-ui/src/app.rs:1335
+#: crates/mc-ui/src/app.rs:1494
 msgid "Collapse all"
 msgstr "Recolher tudo"
 
-#: crates/mc-ui/src/app.rs:1342
+#: crates/mc-ui/src/app.rs:1501
 msgid "Show virtual network adapters"
 msgstr "Mostrar adaptadores de rede virtuais"
 
-#: crates/mc-ui/src/app.rs:1351
+#: crates/mc-ui/src/app.rs:1510
 msgid "Animate fans"
 msgstr "Animar ventoinhas"
 
-#: crates/mc-ui/src/app.rs:1357
+#: crates/mc-ui/src/app.rs:1516
 msgid "Update speed"
 msgstr "Velocidade de atualização"
 
-#: crates/mc-ui/src/app.rs:1358 crates/mc-ui/src/perf/cooling.rs:395
+#: crates/mc-ui/src/app.rs:1517 crates/mc-ui/src/perf/cooling.rs:396
 msgid "High"
 msgstr "Alta"
 
-#: crates/mc-ui/src/app.rs:1358
+#: crates/mc-ui/src/app.rs:1517
 msgid "Normal"
 msgstr "Normal"
 
-#: crates/mc-ui/src/app.rs:1358
+#: crates/mc-ui/src/app.rs:1517
 msgid "Low"
 msgstr "Baixa"
 
-#: crates/mc-ui/src/app.rs:1367
+#: crates/mc-ui/src/app.rs:1526
 msgid "Paused"
 msgstr "Em pausa"
 
-#: crates/mc-ui/src/app.rs:1410
+#: crates/mc-ui/src/app.rs:1562
 msgid "Create new task"
 msgstr "Criar nova tarefa"
 
-#: crates/mc-ui/src/app.rs:1418
+#: crates/mc-ui/src/app.rs:1570
 msgid "Type the name of a program and Task Manager will start it."
-msgstr ""
-"Digite o nome de um programa e o Gerenciador de Tarefas irá iniciá-lo."
+msgstr "Digite o nome de um programa e o Gerenciador de Tarefas irá iniciá-lo."
 
-#: crates/mc-ui/src/app.rs:1422
+#: crates/mc-ui/src/app.rs:1574
 msgid "Open:"
 msgstr "Abrir:"
 
-#: crates/mc-ui/src/app.rs:1435
+#: crates/mc-ui/src/app.rs:1587
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: crates/mc-ui/src/app.rs:1440
+#: crates/mc-ui/src/app.rs:1592
 msgid "OK"
 msgstr "OK"
 
-#: crates/mc-ui/src/app.rs:1465
-msgid "Language"
-msgstr "Idioma"
-
-#: crates/mc-ui/src/app.rs:1469
-msgid "Search languages"
-msgstr "Pesquisar idiomas"
-
-#: crates/mc-ui/src/app.rs:1506
-msgid "System default"
-msgstr "Padrão do sistema"
-
-#: crates/mc-ui/src/app.rs:1515
+#: crates/mc-ui/src/app.rs:1615
 msgid "Applying language…"
 msgstr "Aplicando idioma…"
 
-#: crates/mc-ui/src/app.rs:1518
+#: crates/mc-ui/src/app.rs:1618
 msgid "The selected translation is unavailable; English is shown."
 msgstr "A tradução selecionada está indisponível; o inglês é exibido."
 
-#: crates/mc-ui/src/app.rs:1565
+#: crates/mc-ui/src/app.rs:1623
+msgid ""
+"A font for the selected language was not found. Some characters may be "
+"missing."
+msgstr ""
+"Não foi encontrada uma fonte para o idioma selecionado. Alguns caracteres "
+"podem não ser exibidos."
+
+#: crates/mc-ui/src/app.rs:1689
 msgid "File"
 msgstr "Arquivo"
 
-#: crates/mc-ui/src/app.rs:1565
+#: crates/mc-ui/src/app.rs:1689
 msgid "Options"
 msgstr "Opções"
 
-#: crates/mc-ui/src/app.rs:1565 crates/mc-ui/src/app.rs:2746
-#: crates/mc-ui/src/app.rs:2927 crates/mc-ui/src/win10/performance.rs:408
+#: crates/mc-ui/src/app.rs:1689 crates/mc-ui/src/app.rs:3445
+#: crates/mc-ui/src/app.rs:3654 crates/mc-ui/src/win10/performance.rs:408
 msgid "View"
 msgstr "Exibir"
 
-#: crates/mc-ui/src/app.rs:1588
+#: crates/mc-ui/src/app.rs:1712
 msgid "Fewer details"
 msgstr "Menos detalhes"
 
-#: crates/mc-ui/src/app.rs:1590
+#: crates/mc-ui/src/app.rs:1714
 msgid "More details"
 msgstr "Mais detalhes"
 
-#: crates/mc-ui/src/app.rs:1598 crates/mc-ui/src/app.rs:1661
+#: crates/mc-ui/src/app.rs:1722 crates/mc-ui/src/app.rs:1788
 #: crates/mc-ui/src/win10/details.rs:324
-#: crates/mc-ui/src/win10/processes.rs:718
+#: crates/mc-ui/src/win10/processes.rs:824
 msgid "End task"
 msgstr "Finalizar tarefa"
 
-#: crates/mc-ui/src/app.rs:1688
+#: crates/mc-ui/src/app.rs:1820
 msgid ""
 "Without an installed service, the helper runs only until Task Manager "
 "closes. Install the service for persistent access across restarts."
 msgstr ""
-"Sem um serviço instalado, o auxiliar é executado apenas até o Gerenciador de"
-" Tarefas ser fechado. Instale o serviço para manter o acesso após "
+"Sem um serviço instalado, o auxiliar é executado apenas até o Gerenciador de "
+"Tarefas ser fechado. Instale o serviço para manter o acesso após "
 "reinicializações."
 
-#: crates/mc-ui/src/app.rs:1690
+#: crates/mc-ui/src/app.rs:1822
 msgid "Off"
 msgstr "Desativado"
 
-#: crates/mc-ui/src/app.rs:1691
+#: crates/mc-ui/src/app.rs:1823
 msgid "Temporary"
 msgstr "Temporário"
 
-#: crates/mc-ui/src/app.rs:1692
+#: crates/mc-ui/src/app.rs:1824
 msgid "Persistent"
 msgstr "Persistente"
 
-#: crates/mc-ui/src/app.rs:1695
+#: crates/mc-ui/src/app.rs:1827
 msgid "Revoked"
 msgstr "Revogado"
 
-#: crates/mc-ui/src/app.rs:1696
+#: crates/mc-ui/src/app.rs:1828
 msgid "Granted"
 msgstr "Concedido"
 
-#: crates/mc-ui/src/app.rs:1697
+#: crates/mc-ui/src/app.rs:1829
 msgid "Unconfirmed"
 msgstr "Não confirmado"
 
-#: crates/mc-ui/src/app.rs:1699
+#: crates/mc-ui/src/app.rs:1831
 msgid "Access"
 msgstr "Acesso"
 
-#: crates/mc-ui/src/app.rs:1699
+#: crates/mc-ui/src/app.rs:1831
 msgid "Permanent grant"
 msgstr "Autorização permanente"
 
-#: crates/mc-ui/src/app.rs:1701
+#: crates/mc-ui/src/app.rs:1833
 msgid ""
 "Without an installed helper, authorization runs administrator code embedded "
 "in this build. Installed-helper authorization does not fall back after "
@@ -536,34 +582,34 @@ msgstr ""
 "incorporado nesta compilação. Se a autorização do auxiliar instalado for "
 "negada, não será utilizado um método alternativo."
 
-#: crates/mc-ui/src/app.rs:1702
+#: crates/mc-ui/src/app.rs:1834
 msgid "Retry hardware access…"
 msgstr "Tentar novamente o acesso ao hardware…"
 
-#: crates/mc-ui/src/app.rs:1705
+#: crates/mc-ui/src/app.rs:1837
 msgid "Revoke permanent access"
 msgstr "Revogar acesso permanente"
 
-#: crates/mc-ui/src/app.rs:1708
+#: crates/mc-ui/src/app.rs:1840
 msgid "Cancel operation"
 msgstr "Cancelar operação"
 
-#: crates/mc-ui/src/app.rs:1709
+#: crates/mc-ui/src/app.rs:1841
 msgid "Install service…"
 msgstr "Instalar serviço…"
 
-#: crates/mc-ui/src/app.rs:2731 crates/mc-ui/src/dialogs.rs:215
-#: crates/mc-ui/src/smart.rs:387 crates/mc-ui/src/smart.rs:409
-#: crates/mc-ui/src/win10/details.rs:265
-#: crates/mc-ui/src/win10/processes.rs:78
-#: crates/mc-ui/src/win10/services.rs:202
+#: crates/mc-ui/src/app.rs:3430 crates/mc-ui/src/dialogs.rs:215
+#: crates/mc-ui/src/dialogs.rs:401 crates/mc-ui/src/smart.rs:387
+#: crates/mc-ui/src/smart.rs:409 crates/mc-ui/src/win10/details.rs:265
+#: crates/mc-ui/src/win10/processes.rs:82
+#: crates/mc-ui/src/win10/services.rs:230
 msgid "Name"
 msgstr "Nome"
 
-#: crates/mc-ui/src/app.rs:2884 crates/mc-ui/src/app.rs:2889
-#: crates/mc-ui/src/app.rs:2898 crates/mc-ui/src/app.rs:2919
-#: crates/mc-ui/src/perf/cpu.rs:548 crates/mc-ui/src/perf/gpu.rs:575
-#: crates/mc-ui/src/perf/gpu.rs:1009
+#: crates/mc-ui/src/app.rs:3611 crates/mc-ui/src/app.rs:3616
+#: crates/mc-ui/src/app.rs:3625 crates/mc-ui/src/app.rs:3646
+#: crates/mc-ui/src/perf/cpu.rs:565 crates/mc-ui/src/perf/gpu.rs:586
+#: crates/mc-ui/src/perf/gpu.rs:1125
 msgid "Utilization"
 msgstr "Utilização"
 
@@ -571,7 +617,7 @@ msgstr "Utilização"
 msgid "Performance"
 msgstr "Performance"
 
-#: crates/mc-ui/src/cx.rs:68 crates/mc-ui/src/win10/services.rs:252
+#: crates/mc-ui/src/cx.rs:68 crates/mc-ui/src/win10/services.rs:284
 msgid "Details"
 msgstr "Detalhes"
 
@@ -584,7 +630,7 @@ msgid "Service Details"
 msgstr "Detalhes do Serviço"
 
 #: crates/mc-ui/src/dialogs.rs:175 crates/mc-ui/src/perf/battery.rs:450
-#: crates/mc-ui/src/perf/mod.rs:836
+#: crates/mc-ui/src/perf/mod.rs:884
 msgid "State"
 msgstr "Estado"
 
@@ -605,25 +651,25 @@ msgid "Start service"
 msgstr "Iniciar serviço"
 
 #: crates/mc-ui/src/dialogs.rs:205 crates/mc-ui/src/win10/details.rs:124
-#: crates/mc-ui/src/win10/services.rs:91
+#: crates/mc-ui/src/win10/services.rs:102
 msgid "Running"
 msgstr "Executando"
 
-#: crates/mc-ui/src/dialogs.rs:207 crates/mc-ui/src/perf/network.rs:44
-#: crates/mc-ui/src/win10/services.rs:93
+#: crates/mc-ui/src/dialogs.rs:207 crates/mc-ui/src/perf/network.rs:51
+#: crates/mc-ui/src/win10/services.rs:104
 msgid "Failed"
 msgstr "Com falha"
 
-#: crates/mc-ui/src/dialogs.rs:209 crates/mc-ui/src/win10/services.rs:95
+#: crates/mc-ui/src/dialogs.rs:209 crates/mc-ui/src/win10/services.rs:106
 msgid "Stopped"
 msgstr "Parado"
 
-#: crates/mc-ui/src/dialogs.rs:225 crates/mc-ui/src/win10/services.rs:204
+#: crates/mc-ui/src/dialogs.rs:225 crates/mc-ui/src/win10/services.rs:232
 msgid "Description"
 msgstr "Descrição"
 
 #: crates/mc-ui/src/dialogs.rs:235 crates/mc-ui/src/win10/details.rs:267
-#: crates/mc-ui/src/win10/services.rs:205
+#: crates/mc-ui/src/win10/services.rs:233
 msgid "Status"
 msgstr "Status"
 
@@ -631,11 +677,11 @@ msgstr "Status"
 msgid "Enabled"
 msgstr "Habilitado"
 
-#: crates/mc-ui/src/dialogs.rs:254 crates/mc-ui/src/perf/cpu.rs:256
-#: crates/mc-ui/src/perf/memory.rs:608 crates/mc-ui/src/perf/network.rs:189
-#: crates/mc-ui/src/perf/network.rs:264 crates/mc-ui/src/smart.rs:40
-#: crates/mc-ui/src/smart.rs:117 crates/mc-ui/src/win10/details.rs:186
-#: crates/mc-ui/src/win10/details.rs:202
+#: crates/mc-ui/src/dialogs.rs:254 crates/mc-ui/src/perf/cpu.rs:265
+#: crates/mc-ui/src/perf/memory.rs:642 crates/mc-ui/src/perf/network.rs:44
+#: crates/mc-ui/src/perf/network.rs:200 crates/mc-ui/src/perf/network.rs:293
+#: crates/mc-ui/src/smart.rs:40 crates/mc-ui/src/smart.rs:117
+#: crates/mc-ui/src/win10/details.rs:186 crates/mc-ui/src/win10/details.rs:202
 msgid "N/A"
 msgstr "N/A"
 
@@ -647,7 +693,7 @@ msgstr "ID do Processo"
 msgid "User"
 msgstr "Usuário"
 
-#: crates/mc-ui/src/dialogs.rs:273 crates/mc-ui/src/win10/services.rs:206
+#: crates/mc-ui/src/dialogs.rs:273 crates/mc-ui/src/win10/services.rs:234
 msgid "Group"
 msgstr "Grupo"
 
@@ -655,26 +701,7 @@ msgstr "Grupo"
 msgid "File Location"
 msgstr "Localização do arquivo"
 
-#: crates/mc-ui/src/dialogs.rs:283 crates/mc-ui/src/perf/batteries.rs:208
-#: crates/mc-ui/src/perf/battery.rs:59 crates/mc-ui/src/perf/battery.rs:370
-#: crates/mc-ui/src/perf/cpu.rs:220 crates/mc-ui/src/perf/cpu.rs:238
-#: crates/mc-ui/src/perf/cpu.rs:248 crates/mc-ui/src/perf/cpu.rs:253
-#: crates/mc-ui/src/perf/disk.rs:159 crates/mc-ui/src/perf/disk.rs:163
-#: crates/mc-ui/src/perf/disk.rs:170 crates/mc-ui/src/perf/disk.rs:222
-#: crates/mc-ui/src/perf/disk.rs:280 crates/mc-ui/src/perf/disk.rs:287
-#: crates/mc-ui/src/perf/disk.rs:308 crates/mc-ui/src/perf/gpu.rs:98
-#: crates/mc-ui/src/perf/gpu.rs:165 crates/mc-ui/src/perf/gpu.rs:454
-#: crates/mc-ui/src/perf/gpu.rs:856 crates/mc-ui/src/perf/mem_slots.rs:59
-#: crates/mc-ui/src/perf/memory.rs:149 crates/mc-ui/src/perf/memory.rs:210
-#: crates/mc-ui/src/perf/memory.rs:223 crates/mc-ui/src/perf/memory.rs:248
-#: crates/mc-ui/src/perf/network.rs:43 crates/mc-ui/src/perf/network.rs:121
-#: crates/mc-ui/src/perf/network.rs:188 crates/mc-ui/src/perf/network.rs:310
-#: crates/mc-ui/src/perf/network.rs:311 crates/mc-ui/src/smart.rs:140
-#: crates/mc-ui/src/smart.rs:380 crates/mc-ui/src/win10/details.rs:129
-msgid "Unknown"
-msgstr "Desconhecido"
-
-#: crates/mc-ui/src/dialogs.rs:295 crates/mc-ui/src/dialogs.rs:391
+#: crates/mc-ui/src/dialogs.rs:295 crates/mc-ui/src/dialogs.rs:396
 msgid "Process"
 msgstr "Processo"
 
@@ -694,179 +721,187 @@ msgstr "Copiar log para a área de transferência"
 msgid "_Quit"
 msgstr "_Sair"
 
-#: crates/mc-ui/src/dialogs.rs:388
+#: crates/mc-ui/src/dialogs.rs:392
 msgid "Section Header"
 msgstr "Cabeçalho da seção"
 
-#: crates/mc-ui/src/dialogs.rs:389
+#: crates/mc-ui/src/dialogs.rs:393
 msgid "Service"
 msgstr "Serviço"
 
-#: crates/mc-ui/src/dialogs.rs:390
+#: crates/mc-ui/src/dialogs.rs:394
 msgid "App"
 msgstr "Aplicativo"
 
-#: crates/mc-ui/src/dialogs.rs:394
+#: crates/mc-ui/src/dialogs.rs:395
+msgid "Control group"
+msgstr "Grupo de controle"
+
+#: crates/mc-ui/src/dialogs.rs:397 crates/mc-ui/src/dialogs.rs:447
+#: crates/mc-ui/src/perf/memory.rs:82 crates/mc-ui/src/perf/memory.rs:317
+#: crates/mc-ui/src/perf/memory.rs:614 crates/mc-ui/src/perf/system.rs:167
+#: crates/mc-ui/src/win10/details.rs:270 crates/mc-ui/src/win10/processes.rs:85
+msgid "Memory"
+msgstr "Memória"
+
+#: crates/mc-ui/src/dialogs.rs:400
 msgid "App ID"
 msgstr "ID do aplicativo"
 
-#: crates/mc-ui/src/dialogs.rs:396 crates/mc-ui/src/win10/details.rs:266
-#: crates/mc-ui/src/win10/processes.rs:79
-#: crates/mc-ui/src/win10/services.rs:203
+#: crates/mc-ui/src/dialogs.rs:402 crates/mc-ui/src/win10/details.rs:266
+#: crates/mc-ui/src/win10/processes.rs:83
+#: crates/mc-ui/src/win10/services.rs:231
 msgid "PID"
 msgstr "PID"
 
-#: crates/mc-ui/src/dialogs.rs:412 crates/mc-ui/src/perf/mem_slots.rs:331
+#: crates/mc-ui/src/dialogs.rs:422 crates/mc-ui/src/perf/mem_slots.rs:414
 #: crates/mc-ui/src/smart.rs:200
 msgid "Type"
 msgstr "Tipo"
 
-#: crates/mc-ui/src/dialogs.rs:416
+#: crates/mc-ui/src/dialogs.rs:426
 msgid "Command Line"
 msgstr "Linha de comandos"
 
-#: crates/mc-ui/src/dialogs.rs:429
+#: crates/mc-ui/src/dialogs.rs:439
 msgid "Resource Usage"
 msgstr "Uso de recursos"
 
-#: crates/mc-ui/src/dialogs.rs:435 crates/mc-ui/src/perf/cooling.rs:114
-#: crates/mc-ui/src/perf/cpu.rs:107 crates/mc-ui/src/perf/cpu.rs:330
-#: crates/mc-ui/src/perf/cpu.rs:615 crates/mc-ui/src/win10/details.rs:269
-#: crates/mc-ui/src/win10/processes.rs:80
+#: crates/mc-ui/src/dialogs.rs:445 crates/mc-ui/src/perf/cooling.rs:115
+#: crates/mc-ui/src/perf/cpu.rs:108 crates/mc-ui/src/perf/cpu.rs:340
+#: crates/mc-ui/src/perf/cpu.rs:639 crates/mc-ui/src/win10/details.rs:269
+#: crates/mc-ui/src/win10/processes.rs:84
 msgid "CPU"
 msgstr "CPU"
 
-#: crates/mc-ui/src/dialogs.rs:437 crates/mc-ui/src/perf/memory.rs:81
-#: crates/mc-ui/src/perf/memory.rs:292 crates/mc-ui/src/perf/memory.rs:580
-#: crates/mc-ui/src/perf/system.rs:167 crates/mc-ui/src/win10/details.rs:270
-#: crates/mc-ui/src/win10/processes.rs:81
-msgid "Memory"
-msgstr "Memória"
-
-#: crates/mc-ui/src/dialogs.rs:440 crates/mc-ui/src/win10/processes.rs:82
+#: crates/mc-ui/src/dialogs.rs:450 crates/mc-ui/src/win10/processes.rs:86
 msgid "Swap"
 msgstr "Swap"
 
-#: crates/mc-ui/src/dialogs.rs:442
+#: crates/mc-ui/src/dialogs.rs:452
 msgid "Drives"
 msgstr "Discos"
 
-#: crates/mc-ui/src/dialogs.rs:446 crates/mc-ui/src/perf/battery.rs:80
-#: crates/mc-ui/src/win10/processes.rs:84
+#: crates/mc-ui/src/dialogs.rs:456 crates/mc-ui/src/perf/battery.rs:80
+#: crates/mc-ui/src/win10/processes.rs:88
 msgid "Network"
 msgstr "Rede"
 
-#: crates/mc-ui/src/dialogs.rs:449 crates/mc-ui/src/perf/cooling.rs:109
-#: crates/mc-ui/src/win10/details.rs:271
-#: crates/mc-ui/src/win10/processes.rs:85
+#: crates/mc-ui/src/dialogs.rs:459 crates/mc-ui/src/perf/cooling.rs:110
+#: crates/mc-ui/src/win10/details.rs:271 crates/mc-ui/src/win10/processes.rs:89
 msgid "GPU"
 msgstr "GPU"
 
-#: crates/mc-ui/src/dialogs.rs:450 crates/mc-ui/src/win10/details.rs:272
-#: crates/mc-ui/src/win10/processes.rs:86
+#: crates/mc-ui/src/dialogs.rs:460 crates/mc-ui/src/win10/details.rs:272
+#: crates/mc-ui/src/win10/processes.rs:90
 msgid "GPU engine"
 msgstr "Mecanismo da GPU"
 
-#: crates/mc-ui/src/dialogs.rs:452 crates/mc-ui/src/win10/processes.rs:87
+#: crates/mc-ui/src/dialogs.rs:462 crates/mc-ui/src/win10/processes.rs:91
 msgid "GPU Memory"
 msgstr "Memória da GPU"
 
-#: crates/mc-ui/src/dialogs.rs:473
+#: crates/mc-ui/src/dialogs.rs:469 crates/mc-ui/src/perf/gpu.rs:603
+#: crates/mc-ui/src/win10/details.rs:273 crates/mc-ui/src/win10/processes.rs:92
+msgid "Dedicated GPU memory"
+msgstr "Memória dedicada da GPU"
+
+#: crates/mc-ui/src/dialogs.rs:490
 msgid "Global"
 msgstr "Globais"
 
-#: crates/mc-ui/src/dialogs.rs:475
+#: crates/mc-ui/src/dialogs.rs:492
 msgid "Open Menu"
 msgstr "Abrir Menu Principal"
 
-#: crates/mc-ui/src/dialogs.rs:476
+#: crates/mc-ui/src/dialogs.rs:493
 msgid "Close Window"
 msgstr "Fechar Janela"
 
-#: crates/mc-ui/src/dialogs.rs:478
+#: crates/mc-ui/src/dialogs.rs:495
 msgid "Show Performance Page"
 msgstr "Mostrar aba de Performance"
 
-#: crates/mc-ui/src/dialogs.rs:479
+#: crates/mc-ui/src/dialogs.rs:496
 msgid "Show Apps Page"
 msgstr "Mostrar aba de Aplicativos"
 
-#: crates/mc-ui/src/dialogs.rs:480
+#: crates/mc-ui/src/dialogs.rs:497
 msgid "Show Services Page"
 msgstr "Mostrar aba de serviços"
 
-#: crates/mc-ui/src/dialogs.rs:482
+#: crates/mc-ui/src/dialogs.rs:499
 msgid "Toggle Sidebar"
 msgstr "Alternar Barra Lateral"
 
-#: crates/mc-ui/src/dialogs.rs:487
+#: crates/mc-ui/src/dialogs.rs:504
 msgid "Performance Page"
 msgstr "Página de Performance"
 
-#: crates/mc-ui/src/dialogs.rs:489
+#: crates/mc-ui/src/dialogs.rs:506
 msgid "Copy Device Information"
 msgstr "Copiar informações do dispositivo"
 
-#: crates/mc-ui/src/dialogs.rs:490
+#: crates/mc-ui/src/dialogs.rs:507
 msgid "Toggle Summary Mode"
 msgstr "Alternar para modo sumário"
 
-#: crates/mc-ui/src/dialogs.rs:491
+#: crates/mc-ui/src/dialogs.rs:508
 msgid "Select a Device"
 msgstr "Selecione um dispositivo"
 
-#: crates/mc-ui/src/dialogs.rs:495
+#: crates/mc-ui/src/dialogs.rs:512
 msgid "Apps Page"
 msgstr "Página de Aplicativos"
 
-#: crates/mc-ui/src/dialogs.rs:498 crates/mc-ui/src/dialogs.rs:508
+#: crates/mc-ui/src/dialogs.rs:515 crates/mc-ui/src/dialogs.rs:525
 msgid "Collapse All"
 msgstr "Encolher tudo"
 
-#: crates/mc-ui/src/dialogs.rs:499
+#: crates/mc-ui/src/dialogs.rs:516
 msgid "Stop App or Process"
 msgstr "Parar aplicativo ou processo"
 
-#: crates/mc-ui/src/dialogs.rs:500
+#: crates/mc-ui/src/dialogs.rs:517
 msgid "Force Stop App or Process"
 msgstr "Forçar parada do app ou processo"
 
-#: crates/mc-ui/src/dialogs.rs:501 crates/mc-ui/src/dialogs.rs:512
+#: crates/mc-ui/src/dialogs.rs:518 crates/mc-ui/src/dialogs.rs:529
 msgid "Show Details Dialog"
 msgstr "Mostrar diálogo com detalhes"
 
-#: crates/mc-ui/src/dialogs.rs:505
+#: crates/mc-ui/src/dialogs.rs:522
 msgid "Services Page"
 msgstr "Aba de serviços"
 
-#: crates/mc-ui/src/dialogs.rs:509
+#: crates/mc-ui/src/dialogs.rs:526
 msgid "Start Service"
 msgstr "Iniciar serviço"
 
-#: crates/mc-ui/src/dialogs.rs:510
+#: crates/mc-ui/src/dialogs.rs:527
 msgid "Stop Service"
 msgstr "Parar serviço"
 
-#: crates/mc-ui/src/dialogs.rs:511
+#: crates/mc-ui/src/dialogs.rs:528
 msgid "Restart Service"
 msgstr "Reiniciar Serviço"
 
-#: crates/mc-ui/src/dialogs.rs:533
+#: crates/mc-ui/src/dialogs.rs:550
 msgid "Hold to pause"
 msgstr "Manter pressionado para pausar"
 
-#: crates/mc-ui/src/dialogs.rs:556 crates/mc-ui/src/dialogs.rs:557
+#: crates/mc-ui/src/dialogs.rs:573 crates/mc-ui/src/dialogs.rs:574
 msgid "translator-credits"
 msgstr ""
 "Tiago Lucas Flach https://github.com/tiagoFlach\n"
 "Thiago de Mendonça Mildemberger https://github.com/tmildemberger\n"
 "David Oliveira https://github.com/Mark-B97"
 
-#: crates/mc-ui/src/dialogs.rs:563
+#: crates/mc-ui/src/dialogs.rs:580
 msgid "Based on Mission Center"
 msgstr "Baseado no Mission Center"
 
-#: crates/mc-ui/src/dialogs.rs:566
+#: crates/mc-ui/src/dialogs.rs:583
 msgid ""
 "Uses the Mission Center statistics backend (magpie) and code from the "
 "Mission Center project."
@@ -874,29 +909,29 @@ msgstr ""
 "Utiliza o backend de estatísticas do Mission Center (magpie) e código do "
 "projeto Mission Center."
 
-#: crates/mc-ui/src/dialogs.rs:575
+#: crates/mc-ui/src/dialogs.rs:592
 msgid "Standing on the shoulders of giants"
 msgstr "Sobre os ombros de gigantes"
 
-#: crates/mc-ui/src/dialogs.rs:580
+#: crates/mc-ui/src/dialogs.rs:597
 msgid "And many more... Thank you all!"
 msgstr "E muitos outros… Obrigado a todos!"
 
-#: crates/mc-ui/src/dialogs.rs:598
+#: crates/mc-ui/src/dialogs.rs:615
 msgid "System Information"
 msgstr "Informações do sistema"
 
-#: crates/mc-ui/src/dialogs.rs:600
+#: crates/mc-ui/src/dialogs.rs:617
 msgid "Copy All"
 msgstr "Copiar tudo"
 
-#: crates/mc-ui/src/perf/batteries.rs:62
-#: crates/mc-ui/src/perf/batteries.rs:183 crates/mc-ui/src/perf/mod.rs:807
+#: crates/mc-ui/src/perf/batteries.rs:62 crates/mc-ui/src/perf/batteries.rs:183
+#: crates/mc-ui/src/perf/mod.rs:855
 msgid "Batteries"
 msgstr "Baterias"
 
 #: crates/mc-ui/src/perf/batteries.rs:138 crates/mc-ui/src/perf/battery.rs:410
-#: crates/mc-ui/src/perf/battery.rs:493 crates/mc-ui/src/perf/cpu.rs:592
+#: crates/mc-ui/src/perf/battery.rs:493 crates/mc-ui/src/perf/cpu.rs:616
 #: crates/mc-ui/src/perf/disk.rs:389
 msgid "100%"
 msgstr "100%"
@@ -915,7 +950,7 @@ msgstr[0] "{} dispositivo"
 msgstr[1] "{} dispositivos"
 
 #: crates/mc-ui/src/perf/batteries.rs:247 crates/mc-ui/src/perf/battery.rs:439
-#: crates/mc-ui/src/perf/battery.rs:481 crates/mc-ui/src/perf/mod.rs:835
+#: crates/mc-ui/src/perf/battery.rs:481 crates/mc-ui/src/perf/mod.rs:883
 msgid "Percentage"
 msgstr "Porcentagem"
 
@@ -939,13 +974,13 @@ msgid "Full"
 msgstr "Cheio"
 
 #: crates/mc-ui/src/perf/battery.rs:211 crates/mc-ui/src/perf/battery.rs:331
-#: crates/mc-ui/src/perf/battery.rs:377 crates/mc-ui/src/perf/cpu.rs:246
+#: crates/mc-ui/src/perf/battery.rs:377 crates/mc-ui/src/perf/cpu.rs:255
 #: crates/mc-ui/src/perf/disk.rs:166 crates/mc-ui/src/perf/disk.rs:283
 msgid "Yes"
 msgstr "Sim"
 
 #: crates/mc-ui/src/perf/battery.rs:211 crates/mc-ui/src/perf/battery.rs:331
-#: crates/mc-ui/src/perf/battery.rs:379 crates/mc-ui/src/perf/cpu.rs:247
+#: crates/mc-ui/src/perf/battery.rs:379 crates/mc-ui/src/perf/cpu.rs:256
 #: crates/mc-ui/src/perf/disk.rs:168 crates/mc-ui/src/perf/disk.rs:285
 msgid "No"
 msgstr "Não"
@@ -984,7 +1019,7 @@ msgid "Serial:"
 msgstr "N.º de série:"
 
 #: crates/mc-ui/src/perf/battery.rs:470 crates/mc-ui/src/perf/disk.rs:361
-#: crates/mc-ui/src/perf/memory.rs:548 crates/mc-ui/src/perf/mod.rs:839
+#: crates/mc-ui/src/perf/memory.rs:582 crates/mc-ui/src/perf/mod.rs:887
 msgid "Type:"
 msgstr "Tipo:"
 
@@ -1000,9 +1035,9 @@ msgstr "Potência de entrada"
 msgid "Battery Charge over past week"
 msgstr "Carga da bateria na última semana"
 
-#: crates/mc-ui/src/perf/battery.rs:512 crates/mc-ui/src/perf/cpu.rs:244
+#: crates/mc-ui/src/perf/battery.rs:512 crates/mc-ui/src/perf/cpu.rs:253
 #: crates/mc-ui/src/perf/fan.rs:177 crates/mc-ui/src/perf/gpu.rs:101
-#: crates/mc-ui/src/perf/temperature.rs:168
+#: crates/mc-ui/src/perf/temperature.rs:184
 msgid "Unsupported"
 msgstr "Sem suporte"
 
@@ -1010,250 +1045,253 @@ msgstr "Sem suporte"
 msgid "Powering System:"
 msgstr "Alimenta o sistema:"
 
-#: crates/mc-ui/src/perf/cooling.rs:112 crates/mc-ui/src/perf/cooling.rs:677
+#: crates/mc-ui/src/perf/cooling.rs:113 crates/mc-ui/src/perf/cooling.rs:678
 #: crates/mc-ui/src/perf/system.rs:81
 msgid "Motherboard"
 msgstr "Placa-mãe"
 
-#: crates/mc-ui/src/perf/cooling.rs:188 crates/mc-ui/src/perf/cooling.rs:470
+#: crates/mc-ui/src/perf/cooling.rs:189 crates/mc-ui/src/perf/cooling.rs:472
 msgid "Cooling"
 msgstr "Refrigeração"
 
-#: crates/mc-ui/src/perf/cooling.rs:306
+#: crates/mc-ui/src/perf/cooling.rs:307
 msgid "PWM duty cycle"
 msgstr "Ciclo de trabalho PWM"
 
-#: crates/mc-ui/src/perf/cooling.rs:309
+#: crates/mc-ui/src/perf/cooling.rs:310
 msgid "Speed relative to the reported maximum"
 msgstr "Velocidade em relação ao máximo informado"
 
-#: crates/mc-ui/src/perf/cooling.rs:317
+#: crates/mc-ui/src/perf/cooling.rs:318
 msgid "PWM"
 msgstr "PWM"
 
-#: crates/mc-ui/src/perf/cooling.rs:345 crates/mc-ui/src/perf/cooling.rs:508
+#: crates/mc-ui/src/perf/cooling.rs:346 crates/mc-ui/src/perf/cooling.rs:509
 #, rust-format
 msgid "Stopped ({})"
 msgstr "Paradas ({})"
 
-#: crates/mc-ui/src/perf/cooling.rs:366 crates/mc-ui/src/perf/disk.rs:312
+#: crates/mc-ui/src/perf/cooling.rs:367 crates/mc-ui/src/perf/disk.rs:312
 #: crates/mc-ui/src/perf/fan.rs:60 crates/mc-ui/src/perf/fan.rs:136
 #: crates/mc-ui/src/perf/fan.rs:156 crates/mc-ui/src/perf/fan.rs:197
 #, rust-format
 msgid "{} RPM"
 msgstr "{} RPM"
 
-#: crates/mc-ui/src/perf/cooling.rs:396
+#: crates/mc-ui/src/perf/cooling.rs:397
 msgid "Critical"
 msgstr "Crítico"
 
-#: crates/mc-ui/src/perf/cooling.rs:409
+#: crates/mc-ui/src/perf/cooling.rs:410
 #, rust-format
 msgid "{}/{} fan"
 msgid_plural "{}/{} fans"
 msgstr[0] "{}/{} ventoinha"
 msgstr[1] "{}/{} ventoinhas"
 
-#: crates/mc-ui/src/perf/cooling.rs:417
+#: crates/mc-ui/src/perf/cooling.rs:418
 #, rust-format
 msgid "{} sensor"
 msgid_plural "{} sensors"
 msgstr[0] "{} sensor"
 msgstr[1] "{} sensores"
 
-#: crates/mc-ui/src/perf/cooling.rs:489
+#: crates/mc-ui/src/perf/cooling.rs:490
 #, rust-format
 msgid "Max {}"
 msgstr "Máx. {}"
 
-#: crates/mc-ui/src/perf/cooling.rs:500
+#: crates/mc-ui/src/perf/cooling.rs:501 crates/mc-ui/src/perf/temperature.rs:42
 msgid "Hottest sensor"
 msgstr "Sensor mais quente"
 
-#: crates/mc-ui/src/perf/cooling.rs:513 crates/mc-ui/src/perf/fan.rs:164
+#: crates/mc-ui/src/perf/cooling.rs:514 crates/mc-ui/src/perf/fan.rs:164
 msgid "Fan speed over "
 msgstr "Velocidade da ventoinha ao longo de "
 
-#: crates/mc-ui/src/perf/cooling.rs:690
-#: crates/mc-ui/src/perf/temperature.rs:50 crates/mc-ui/src/smart.rs:87
-#: crates/mc-ui/src/smart.rs:93 crates/mc-ui/src/smart.rs:121
+#: crates/mc-ui/src/perf/cooling.rs:691 crates/mc-ui/src/perf/temperature.rs:66
+#: crates/mc-ui/src/smart.rs:87 crates/mc-ui/src/smart.rs:93
+#: crates/mc-ui/src/smart.rs:121
 #, rust-format
 msgid "{} °C"
 msgstr "{} °C"
 
-#: crates/mc-ui/src/perf/cpu.rs:193 crates/mc-ui/src/perf/cpu.rs:333
+#: crates/mc-ui/src/perf/cpu.rs:195 crates/mc-ui/src/perf/cpu.rs:343
 #, rust-format
 msgid "CPU {}"
 msgstr "CPU {}"
 
-#: crates/mc-ui/src/perf/cpu.rs:362 crates/mc-ui/src/perf/cpu.rs:372
+#: crates/mc-ui/src/perf/cpu.rs:374 crates/mc-ui/src/perf/cpu.rs:384
 msgid "BCLK:"
 msgstr "BCLK:"
 
-#: crates/mc-ui/src/perf/cpu.rs:366 crates/mc-ui/src/perf/cpu.rs:389
+#: crates/mc-ui/src/perf/cpu.rs:378 crates/mc-ui/src/perf/cpu.rs:401
 msgid "CPU voltage:"
 msgstr "Tensão da CPU:"
 
-#: crates/mc-ui/src/perf/cpu.rs:380
+#: crates/mc-ui/src/perf/cpu.rs:392
 msgid "CPU multiplier:"
 msgstr "Multiplicador da CPU:"
 
-#: crates/mc-ui/src/perf/cpu.rs:393
+#: crates/mc-ui/src/perf/cpu.rs:405
 msgid "Multiplier source:"
 msgstr "Origem do multiplicador:"
 
-#: crates/mc-ui/src/perf/cpu.rs:394
+#: crates/mc-ui/src/perf/cpu.rs:406
 msgid "BCLK source:"
 msgstr "Origem do BCLK:"
 
-#: crates/mc-ui/src/perf/cpu.rs:395
+#: crates/mc-ui/src/perf/cpu.rs:407
 msgid "Voltage source:"
 msgstr "Origem da tensão:"
 
-#: crates/mc-ui/src/perf/cpu.rs:409
+#: crates/mc-ui/src/perf/cpu.rs:421
 msgid "Cores:"
 msgstr "Núcleos:"
 
-#: crates/mc-ui/src/perf/cpu.rs:422
+#: crates/mc-ui/src/perf/cpu.rs:434
 msgid "Core types:"
 msgstr "Tipos de núcleos:"
 
-#: crates/mc-ui/src/perf/cpu.rs:444
+#: crates/mc-ui/src/perf/cpu.rs:456
 msgid "Socket"
 msgstr "Soquete"
 
-#: crates/mc-ui/src/perf/cpu.rs:445
+#: crates/mc-ui/src/perf/cpu.rs:457
 msgid "Core"
 msgstr "Núcleo"
 
-#. Extra values go next to "Up time" (the shortest row) so the statistics stay
-#. narrow
-#: crates/mc-ui/src/perf/cpu.rs:539
+#. Extra values go next to "Up time" (the shortest row) so the statistics stay narrow
+#: crates/mc-ui/src/perf/cpu.rs:556
 msgid "Up time"
 msgstr "Tempo de atividade"
 
-#: crates/mc-ui/src/perf/cpu.rs:541
+#: crates/mc-ui/src/perf/cpu.rs:558
 msgid "Temperature"
 msgstr "Temperatura"
 
-#: crates/mc-ui/src/perf/cpu.rs:544
+#: crates/mc-ui/src/perf/cpu.rs:561
 msgid "Power Draw"
 msgstr "Potência consumida"
 
-#: crates/mc-ui/src/perf/cpu.rs:549
+#: crates/mc-ui/src/perf/cpu.rs:566
 msgid "Speed"
 msgstr "Velocidade"
 
-#: crates/mc-ui/src/perf/cpu.rs:553
+#: crates/mc-ui/src/perf/cpu.rs:570
 msgid "Threads"
 msgstr "Threads"
 
-#: crates/mc-ui/src/perf/cpu.rs:554
+#: crates/mc-ui/src/perf/cpu.rs:571
 msgid "Handles"
 msgstr "Identificadores"
 
-#: crates/mc-ui/src/perf/cpu.rs:559
+#: crates/mc-ui/src/perf/cpu.rs:578
+msgid "Maximum frequency:"
+msgstr "Frequência máxima:"
+
+#: crates/mc-ui/src/perf/cpu.rs:580
 msgid "Base Speed:"
 msgstr "Velocidade Base:"
 
-#: crates/mc-ui/src/perf/cpu.rs:560
+#: crates/mc-ui/src/perf/cpu.rs:584
 msgid "Sockets:"
 msgstr "Soquetes:"
 
-#: crates/mc-ui/src/perf/cpu.rs:561
+#: crates/mc-ui/src/perf/cpu.rs:585
 msgid "Virtual processors:"
 msgstr "Processadores virtuais:"
 
-#: crates/mc-ui/src/perf/cpu.rs:562
+#: crates/mc-ui/src/perf/cpu.rs:586
 msgid "Virtualization:"
 msgstr "Virtualização:"
 
-#: crates/mc-ui/src/perf/cpu.rs:563
+#: crates/mc-ui/src/perf/cpu.rs:587
 msgid "Virtual machine:"
 msgstr "Máquina virtual:"
 
-#: crates/mc-ui/src/perf/cpu.rs:564
+#: crates/mc-ui/src/perf/cpu.rs:588
 msgid "L1 cache:"
 msgstr "Cache L1:"
 
-#: crates/mc-ui/src/perf/cpu.rs:565
+#: crates/mc-ui/src/perf/cpu.rs:589
 msgid "L2 cache:"
 msgstr "Cache L2:"
 
-#: crates/mc-ui/src/perf/cpu.rs:566
+#: crates/mc-ui/src/perf/cpu.rs:590
 msgid "L3 cache:"
 msgstr "Cache L3:"
 
-#: crates/mc-ui/src/perf/cpu.rs:569
+#: crates/mc-ui/src/perf/cpu.rs:593
 msgid "Cpufreq driver:"
 msgstr "Driver de CPUfreq:"
 
-#: crates/mc-ui/src/perf/cpu.rs:570
+#: crates/mc-ui/src/perf/cpu.rs:594
 msgid "Cpufreq governor:"
 msgstr "Governador de CPUfreq:"
 
-#: crates/mc-ui/src/perf/cpu.rs:571
+#: crates/mc-ui/src/perf/cpu.rs:595
 msgid "Power preference:"
 msgstr "Preferência de energia:"
 
-#: crates/mc-ui/src/perf/cpu.rs:579 crates/mc-ui/src/perf/gpu.rs:737
+#: crates/mc-ui/src/perf/cpu.rs:603 crates/mc-ui/src/perf/gpu.rs:748
 msgid "Utilization over "
 msgstr "Utilização ao longo "
 
-#: crates/mc-ui/src/perf/cpu.rs:603 crates/mc-ui/src/perf/gpu.rs:344
+#: crates/mc-ui/src/perf/cpu.rs:627 crates/mc-ui/src/perf/gpu.rs:344
 msgid "Power draw over "
 msgstr "Consumo de potência durante "
 
-#: crates/mc-ui/src/perf/cpu.rs:604 crates/mc-ui/src/perf/gpu.rs:345
+#: crates/mc-ui/src/perf/cpu.rs:628 crates/mc-ui/src/perf/gpu.rs:345
 msgid "Clock speed over "
 msgstr "Frequência de clock durante "
 
-#: crates/mc-ui/src/perf/cpu.rs:605 crates/mc-ui/src/perf/gpu.rs:346
-#: crates/mc-ui/src/perf/temperature.rs:155
+#: crates/mc-ui/src/perf/cpu.rs:629 crates/mc-ui/src/perf/gpu.rs:346
+#: crates/mc-ui/src/perf/temperature.rs:171
 msgid "Temperature over "
 msgstr "Temperatura ao longo de "
 
-#: crates/mc-ui/src/perf/cpu.rs:629
+#: crates/mc-ui/src/perf/cpu.rs:653
 msgid "Change _Top Graph To"
 msgstr "Alterar gráfico _superior"
 
-#: crates/mc-ui/src/perf/cpu.rs:631
+#: crates/mc-ui/src/perf/cpu.rs:655
 msgid "Overall U_tilization"
 msgstr "U_tilização geral"
 
-#: crates/mc-ui/src/perf/cpu.rs:632
+#: crates/mc-ui/src/perf/cpu.rs:656
 msgid "Logical _Processors"
 msgstr "Processadores _Lógicos"
 
-#: crates/mc-ui/src/perf/cpu.rs:633
+#: crates/mc-ui/src/perf/cpu.rs:657
 msgid "_All Threads"
 msgstr "_Todas as threads"
 
-#: crates/mc-ui/src/perf/cpu.rs:635
+#: crates/mc-ui/src/perf/cpu.rs:659
 msgid "All Threads _Stacked"
 msgstr "Todas as threads _empilhadas"
 
-#: crates/mc-ui/src/perf/cpu.rs:652
+#: crates/mc-ui/src/perf/cpu.rs:676
 msgid "Change B_ottom Graph To"
 msgstr "Alterar gráfico _inferior"
 
-#: crates/mc-ui/src/perf/cpu.rs:655 crates/mc-ui/src/perf/gpu.rs:395
+#: crates/mc-ui/src/perf/cpu.rs:679 crates/mc-ui/src/perf/gpu.rs:395
 msgid "_Power Draw"
 msgstr "_Potência consumida"
 
-#: crates/mc-ui/src/perf/cpu.rs:656 crates/mc-ui/src/perf/gpu.rs:398
+#: crates/mc-ui/src/perf/cpu.rs:680 crates/mc-ui/src/perf/gpu.rs:398
 msgid "_Temperature"
 msgstr "_Temperatura"
 
-#: crates/mc-ui/src/perf/cpu.rs:657
+#: crates/mc-ui/src/perf/cpu.rs:681
 msgid "_Clock Speed"
 msgstr "_Frequência de clock"
 
-#: crates/mc-ui/src/perf/cpu.rs:658 crates/mc-ui/src/perf/gpu.rs:402
+#: crates/mc-ui/src/perf/cpu.rs:682 crates/mc-ui/src/perf/gpu.rs:402
 msgid "_None"
 msgstr "_Nenhum"
 
-#: crates/mc-ui/src/perf/cpu.rs:668
+#: crates/mc-ui/src/perf/cpu.rs:692
 msgid "Show Kernel Times"
 msgstr "Mostrar Tempos do Kernel"
 
@@ -1370,7 +1408,7 @@ msgstr "Frequência de rotação"
 msgid "Active time over "
 msgstr "Tempo ativo ao longo de "
 
-#: crates/mc-ui/src/perf/disk.rs:393 crates/mc-ui/src/perf/network.rs:284
+#: crates/mc-ui/src/perf/disk.rs:393 crates/mc-ui/src/perf/network.rs:312
 msgid "Throughput over "
 msgstr "Taxa de transferência ao longo de "
 
@@ -1395,7 +1433,7 @@ msgstr "Velocidade da ventoinha"
 msgid "PWM Percentage"
 msgstr "Porcentagem PWM"
 
-#: crates/mc-ui/src/perf/fan.rs:152 crates/mc-ui/src/perf/temperature.rs:143
+#: crates/mc-ui/src/perf/fan.rs:152 crates/mc-ui/src/perf/temperature.rs:159
 msgid "Sensor:"
 msgstr "Sensor:"
 
@@ -1403,15 +1441,7 @@ msgstr "Sensor:"
 msgid "Maximum speed:"
 msgstr "Velocidade máxima:"
 
-#: crates/mc-ui/src/perf/cpu.rs:569
-msgid "Maximum frequency:"
-msgstr "Frequência máxima:"
-
-#: crates/mc-ui/src/perf/mem_slots.rs:420 crates/mc-ui/src/perf/memory.rs:167
-msgid "Peak transfer rate:"
-msgstr "Taxa de transferência máx.:"
-
-#: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:537
+#: crates/mc-ui/src/perf/gpu.rs:99 crates/mc-ui/src/perf/memory.rs:563
 msgid "Available"
 msgstr "Disponível"
 
@@ -1436,12 +1466,12 @@ msgid "Driver unavailable"
 msgstr "Driver indisponível"
 
 #: crates/mc-ui/src/perf/gpu.rs:166 crates/mc-ui/src/perf/gpu.rs:200
-#: crates/mc-ui/src/perf/gpu.rs:964
+#: crates/mc-ui/src/perf/gpu.rs:1080
 #, rust-format
 msgid "GPU {}"
 msgstr "GPU {}"
 
-#: crates/mc-ui/src/perf/gpu.rs:234 crates/mc-ui/src/perf/gpu.rs:1119
+#: crates/mc-ui/src/perf/gpu.rs:234 crates/mc-ui/src/perf/gpu.rs:1235
 msgid "Overall utilization"
 msgstr "Utilização geral"
 
@@ -1457,120 +1487,115 @@ msgstr "Alterar gráfico inferior"
 msgid "_Clock Speeds"
 msgstr "_Frequências de clock"
 
-#: crates/mc-ui/src/perf/gpu.rs:577 crates/mc-ui/src/perf/gpu.rs:1010
+#: crates/mc-ui/src/perf/gpu.rs:588 crates/mc-ui/src/perf/gpu.rs:1126
 msgid "GPU temperature"
 msgstr "Temperatura da GPU"
 
-#: crates/mc-ui/src/perf/gpu.rs:582 crates/mc-ui/src/perf/gpu.rs:991
-#: crates/mc-ui/src/perf/gpu.rs:995 crates/mc-ui/src/perf/gpu.rs:1013
+#: crates/mc-ui/src/perf/gpu.rs:593 crates/mc-ui/src/perf/gpu.rs:1107
+#: crates/mc-ui/src/perf/gpu.rs:1111 crates/mc-ui/src/perf/gpu.rs:1129
 msgid "GPU hotspot"
 msgstr "Ponto quente da GPU"
 
-#: crates/mc-ui/src/perf/gpu.rs:583 crates/mc-ui/src/perf/gpu.rs:992
-#: crates/mc-ui/src/perf/gpu.rs:999 crates/mc-ui/src/perf/gpu.rs:1014
+#: crates/mc-ui/src/perf/gpu.rs:594 crates/mc-ui/src/perf/gpu.rs:1108
+#: crates/mc-ui/src/perf/gpu.rs:1115 crates/mc-ui/src/perf/gpu.rs:1130
 msgid "VRAM temperature"
 msgstr "Temperatura da VRAM"
 
-#: crates/mc-ui/src/perf/gpu.rs:592 crates/mc-ui/src/win10/details.rs:273
-#: crates/mc-ui/src/win10/processes.rs:88
-msgid "Dedicated GPU memory"
-msgstr "Memória dedicada da GPU"
-
-#: crates/mc-ui/src/perf/gpu.rs:597 crates/mc-ui/src/win10/details.rs:274
-#: crates/mc-ui/src/win10/processes.rs:89
+#: crates/mc-ui/src/perf/gpu.rs:608 crates/mc-ui/src/win10/details.rs:274
+#: crates/mc-ui/src/win10/processes.rs:93
 msgid "Shared GPU memory"
 msgstr "Memória compartilhada da GPU"
 
-#: crates/mc-ui/src/perf/gpu.rs:601
+#: crates/mc-ui/src/perf/gpu.rs:612
 msgid "GPU memory"
 msgstr "Memória da GPU"
 
-#: crates/mc-ui/src/perf/gpu.rs:608
+#: crates/mc-ui/src/perf/gpu.rs:619
 msgid "Clock Speed"
 msgstr "Velocidade do Clock"
 
-#: crates/mc-ui/src/perf/gpu.rs:609
+#: crates/mc-ui/src/perf/gpu.rs:620
 msgid "Memory Speed"
 msgstr "Velocidade da memória"
 
-#: crates/mc-ui/src/perf/gpu.rs:620
+#: crates/mc-ui/src/perf/gpu.rs:631
 msgid "Status:"
 msgstr "Status:"
 
-#: crates/mc-ui/src/perf/gpu.rs:622
+#: crates/mc-ui/src/perf/gpu.rs:633
 msgid "Dedicated memory status:"
 msgstr "Status da memória dedicada:"
 
-#: crates/mc-ui/src/perf/gpu.rs:625
+#: crates/mc-ui/src/perf/gpu.rs:636
 msgid "Shared memory status:"
 msgstr "Status da memória compartilhada:"
 
-#: crates/mc-ui/src/perf/gpu.rs:626
+#: crates/mc-ui/src/perf/gpu.rs:637
 msgid "Sample age:"
 msgstr "Idade da amostra:"
 
-#: crates/mc-ui/src/perf/gpu.rs:630
+#: crates/mc-ui/src/perf/gpu.rs:641
 msgid "GPU voltage:"
 msgstr "Tensão da GPU:"
 
-#: crates/mc-ui/src/perf/gpu.rs:634
+#: crates/mc-ui/src/perf/gpu.rs:645
 msgid "Busiest engine:"
 msgstr "Mecanismo mais ocupado:"
 
-#: crates/mc-ui/src/perf/gpu.rs:649
+#: crates/mc-ui/src/perf/gpu.rs:660
 msgid "OpenGL version:"
 msgstr "Versão OpenGL:"
 
-#: crates/mc-ui/src/perf/gpu.rs:657
+#: crates/mc-ui/src/perf/gpu.rs:668
 msgid "Vulkan version:"
 msgstr "Versão Vulkan:"
 
-#: crates/mc-ui/src/perf/gpu.rs:670
+#: crates/mc-ui/src/perf/gpu.rs:681
 msgid "PCI Express speed:"
 msgstr "Velocidade PCI Express:"
 
-#: crates/mc-ui/src/perf/gpu.rs:676
+#: crates/mc-ui/src/perf/gpu.rs:687
 msgid "Max PCI Express speed:"
 msgstr "Velocidade máxima PCI Express:"
 
-#: crates/mc-ui/src/perf/gpu.rs:681
+#: crates/mc-ui/src/perf/gpu.rs:692
 msgid "Device address:"
 msgstr "Endereço do dispositivo:"
 
-#: crates/mc-ui/src/perf/gpu.rs:684
+#: crates/mc-ui/src/perf/gpu.rs:695
 msgid "Driver-reserved memory:"
 msgstr "Memória reservada pelo driver:"
 
-#: crates/mc-ui/src/perf/gpu.rs:688
+#: crates/mc-ui/src/perf/gpu.rs:699
 msgid "Integrated GPU:"
 msgstr "GPU integrada:"
 
-#: crates/mc-ui/src/perf/gpu.rs:743
+#: crates/mc-ui/src/perf/gpu.rs:754
 msgid "Dedicated GPU memory usage"
 msgstr "Uso da memória dedicada da GPU"
 
-#: crates/mc-ui/src/perf/gpu.rs:748
+#: crates/mc-ui/src/perf/gpu.rs:759
 msgid "Shared GPU memory usage"
 msgstr "Uso da memória compartilhada da GPU"
 
-#: crates/mc-ui/src/perf/gpu.rs:781
+#: crates/mc-ui/src/perf/gpu.rs:792
 msgid "Change graph to"
 msgstr "Alterar gráfico"
 
-#: crates/mc-ui/src/perf/gpu.rs:787
+#: crates/mc-ui/src/perf/gpu.rs:798
 msgid "Multiple engines"
 msgstr "Vários mecanismos"
 
-#: crates/mc-ui/src/perf/gpu.rs:790
+#: crates/mc-ui/src/perf/gpu.rs:801
 msgid "Single engine"
 msgstr "Um único mecanismo"
 
-#: crates/mc-ui/src/perf/gpu.rs:797
+#: crates/mc-ui/src/perf/gpu.rs:808
 #, rust-format
 msgid "Engine graph {}"
 msgstr "Gráfico do mecanismo {}"
 
-#: crates/mc-ui/src/perf/gpu.rs:869
+#: crates/mc-ui/src/perf/gpu.rs:880
 msgid "Measured from visible DRM clients"
 msgstr "Medido a partir dos clientes DRM visíveis"
 
@@ -1609,22 +1634,30 @@ msgstr ""
 msgid ""
 "Other ({})\n"
 "\n"
-"Programs, kernel and other memory outside Cache, Shared and Buff. All four non-free sections together equal physically occupied RAM (MemTotal minus MemFree), not the primary In use value. MemAvailable is an estimate, not a section of this bar."
+"Programs, kernel and other memory outside Cache, Shared and Buff. All four "
+"non-free sections together equal physically occupied RAM (MemTotal minus "
+"MemFree), not the primary In use value. MemAvailable is an estimate, not a "
+"section of this bar."
 msgstr ""
 "Outra ({})\n"
 "\n"
-"Programas, kernel e outra memória fora do cache, memória compartilhada e buffers. As quatro seções não livres somam a RAM fisicamente ocupada (MemTotal menos MemFree), não o valor principal Em uso. MemAvailable é uma estimativa, não uma seção desta barra."
+"Programas, kernel e outra memória fora do cache, memória compartilhada e "
+"buffers. As quatro seções não livres somam a RAM fisicamente ocupada "
+"(MemTotal menos MemFree), não o valor principal Em uso. MemAvailable é uma "
+"estimativa, não uma seção desta barra."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:80
 #, rust-format
 msgid ""
 "Cache ({})\n"
 "\n"
-"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + SReclaimable. This is not the raw Cached counter."
+"File cache excluding Shared, plus reclaimable slab: max(Cached - Shmem, 0) + "
+"SReclaimable. This is not the raw Cached counter."
 msgstr ""
 "Cache ({})\n"
 "\n"
-"Cache de arquivos excluindo a memória compartilhada, mais slab recuperável: max(Cached - Shmem, 0) + SReclaimable. Não é o contador Cached bruto."
+"Cache de arquivos excluindo a memória compartilhada, mais slab recuperável: "
+"max(Cached - Shmem, 0) + SReclaimable. Não é o contador Cached bruto."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:86
 #, rust-format
@@ -1635,7 +1668,8 @@ msgid ""
 msgstr ""
 "Compartilhada ({})\n"
 "\n"
-"Memória compartilhada (Shmem), incluindo tmpfs. Contabilizada separadamente do cache."
+"Memória compartilhada (Shmem), incluindo tmpfs. Contabilizada separadamente "
+"do cache."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:91
 #, rust-format
@@ -1653,11 +1687,13 @@ msgstr ""
 msgid ""
 "Free ({})\n"
 "\n"
-"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free memory."
+"Unoccupied physical memory (MemFree). Cache, including ZFS ARC, is not free "
+"memory."
 msgstr ""
 "Livre ({})\n"
 "\n"
-"Memória física desocupada (MemFree). O cache, incluindo ZFS ARC, não é memória livre."
+"Memória física desocupada (MemFree). O cache, incluindo ZFS ARC, não é "
+"memória livre."
 
 #: crates/mc-ui/src/perf/mem_composition.rs:103
 msgid ""
@@ -1666,12 +1702,11 @@ msgid ""
 "limited to remaining total memory. Values shown are the displayed partition."
 msgstr ""
 "Contadores ajustados: se Cached for menor que Shmem, a diferença é "
-"considerada zero antes de adicionar SReclaimable; os estouros são saturados;"
-" Livre, Compartilhada, Buffers e depois Cache são limitados à memória total "
+"considerada zero antes de adicionar SReclaimable; os estouros são saturados; "
+"Livre, Compartilhada, Buffers e depois Cache são limitados à memória total "
 "restante. Os valores mostram a partição exibida."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:54
-#: crates/mc-ui/src/perf/mem_slots.rs:329
+#: crates/mc-ui/src/perf/mem_slots.rs:54 crates/mc-ui/src/perf/mem_slots.rs:412
 msgctxt "memory slot"
 msgid "Empty"
 msgstr "Vazio"
@@ -1684,7 +1719,7 @@ msgstr "Velocidade configurada (SMBIOS)"
 msgid "Speed (SMBIOS)"
 msgstr "Velocidade (SMBIOS)"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:128
+#: crates/mc-ui/src/perf/mem_slots.rs:278
 msgid ""
 "No readable SPD EEPROMs. Enable extended hardware monitoring or check the "
 "kernel SPD driver."
@@ -1692,75 +1727,79 @@ msgstr ""
 "Nenhuma EEPROM SPD legível. Ative o monitoramento avançado de hardware ou "
 "verifique o driver SPD do kernel."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:131
+#: crates/mc-ui/src/perf/mem_slots.rs:281
 msgid "SPD read completed."
 msgstr "Leitura do SPD concluída."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:146
+#: crates/mc-ui/src/perf/mem_slots.rs:296
 msgid "Memory slots"
 msgstr "Slots de memória"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:188
+#: crates/mc-ui/src/perf/mem_slots.rs:338
 msgid "Slot"
 msgstr "Slot"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:293
+#: crates/mc-ui/src/perf/mem_slots.rs:376
 msgid "Click to view module and read SPD"
 msgstr "Clique para ver o módulo e ler o SPD"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:311
+#: crates/mc-ui/src/perf/mem_slots.rs:394
 msgid "Firmware did not expose slot locations."
 msgstr "O firmware não informou as localizações dos slots."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:314
+#: crates/mc-ui/src/perf/mem_slots.rs:397
 msgid "Additional slots have unknown locations."
 msgstr "Os slots adicionais têm localizações desconhecidas."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:328
+#: crates/mc-ui/src/perf/mem_slots.rs:411
 msgid "Memory module"
 msgstr "Módulo de memória"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:330
+#: crates/mc-ui/src/perf/mem_slots.rs:413
 msgid "Capacity"
 msgstr "Capacidade"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:331
-#: crates/mc-ui/src/perf/mem_slots.rs:367
+#: crates/mc-ui/src/perf/mem_slots.rs:414
+#: crates/mc-ui/src/perf/mem_slots.rs:454
 msgid "Form factor"
 msgstr "Formato"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:331 crates/mc-ui/src/perf/system.rs:74
+#: crates/mc-ui/src/perf/mem_slots.rs:414 crates/mc-ui/src/perf/system.rs:74
 #: crates/mc-ui/src/perf/system.rs:83 crates/mc-ui/src/perf/system.rs:91
 msgid "Manufacturer"
 msgstr "Fabricante"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:331
-#: crates/mc-ui/src/perf/mem_slots.rs:369
+#: crates/mc-ui/src/perf/mem_slots.rs:414
+#: crates/mc-ui/src/perf/mem_slots.rs:456
 msgid "Part number"
 msgstr "Número de peça"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:331
-#: crates/mc-ui/src/perf/mem_slots.rs:372
+#: crates/mc-ui/src/perf/mem_slots.rs:414
+#: crates/mc-ui/src/perf/mem_slots.rs:459
 msgid "Serial number"
 msgstr "Número de série"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:335
+#: crates/mc-ui/src/perf/mem_slots.rs:420 crates/mc-ui/src/perf/memory.rs:167
+msgid "Peak transfer rate:"
+msgstr "Taxa de transferência máx.:"
+
+#: crates/mc-ui/src/perf/mem_slots.rs:422
 msgid "Configured voltage (SMBIOS)"
 msgstr "Tensão configurada (SMBIOS)"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:336
+#: crates/mc-ui/src/perf/mem_slots.rs:423
 msgid "Ranks (SMBIOS)"
 msgstr "Ranks (SMBIOS)"
 
-#: crates/mc-ui/src/perf/mem_slots.rs:338
+#: crates/mc-ui/src/perf/mem_slots.rs:425
 msgid ""
-"JEDEC capabilities stored on the module; these are not the currently applied"
-" timings."
+"JEDEC capabilities stored on the module; these are not the currently applied "
+"timings."
 msgstr ""
 "Capacidades JEDEC armazenadas no módulo; não são as temporizações aplicadas "
 "atualmente."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:342
+#: crates/mc-ui/src/perf/mem_slots.rs:429
 msgid ""
 "No unique SPD serial match. Choose an EEPROM below; bus addresses do not "
 "identify physical slots."
@@ -1768,64 +1807,68 @@ msgstr ""
 "Não há correspondência única de número de série SPD. Escolha uma EEPROM "
 "abaixo; os endereços de barramento não identificam os slots físicos."
 
-#: crates/mc-ui/src/perf/mem_slots.rs:366
+#: crates/mc-ui/src/perf/mem_slots.rs:453
 msgid "SPD source"
 msgstr "Origem do SPD"
 
-#: crates/mc-ui/src/perf/memory.rs:159
+#: crates/mc-ui/src/perf/memory.rs:162 crates/mc-ui/src/perf/memory.rs:577
+msgid "Speed:"
+msgstr "Velocidade:"
+
+#: crates/mc-ui/src/perf/memory.rs:172
 #, rust-format
 msgid "{} of {}"
 msgstr "{} de {}"
 
-#: crates/mc-ui/src/perf/memory.rs:255
+#: crates/mc-ui/src/perf/memory.rs:279
 msgid "Mixed modules"
 msgstr "Módulos mistos"
 
-#: crates/mc-ui/src/perf/memory.rs:333 crates/mc-ui/src/perf/memory.rs:363
+#: crates/mc-ui/src/perf/memory.rs:359 crates/mc-ui/src/perf/memory.rs:389
 msgid "FCLK:"
 msgstr "FCLK:"
 
-#: crates/mc-ui/src/perf/memory.rs:334 crates/mc-ui/src/perf/memory.rs:364
+#: crates/mc-ui/src/perf/memory.rs:360 crates/mc-ui/src/perf/memory.rs:390
 msgid "MCLK:"
 msgstr "MCLK:"
 
-#: crates/mc-ui/src/perf/memory.rs:335 crates/mc-ui/src/perf/memory.rs:365
+#: crates/mc-ui/src/perf/memory.rs:361 crates/mc-ui/src/perf/memory.rs:391
 msgid "UCLK:"
 msgstr "UCLK:"
 
-#: crates/mc-ui/src/perf/memory.rs:346 crates/mc-ui/src/perf/memory.rs:375
+#: crates/mc-ui/src/perf/memory.rs:372 crates/mc-ui/src/perf/memory.rs:401
 msgid "UCLK:MCLK:"
 msgstr "UCLK:MCLK:"
 
-#: crates/mc-ui/src/perf/memory.rs:350 crates/mc-ui/src/perf/memory.rs:397
+#: crates/mc-ui/src/perf/memory.rs:376 crates/mc-ui/src/perf/memory.rs:423
 msgid "RAM voltage:"
 msgstr "Tensão da RAM:"
 
-#: crates/mc-ui/src/perf/memory.rs:379
+#: crates/mc-ui/src/perf/memory.rs:405
 msgid "Intel Gear:"
 msgstr "Intel Gear:"
 
-#: crates/mc-ui/src/perf/memory.rs:382
+#: crates/mc-ui/src/perf/memory.rs:408
 msgid "Clock source:"
 msgstr "Origem do clock:"
 
-#: crates/mc-ui/src/perf/memory.rs:383
+#: crates/mc-ui/src/perf/memory.rs:409
 msgid "Gear source:"
 msgstr "Origem do modo Gear:"
 
-#: crates/mc-ui/src/perf/memory.rs:401
+#: crates/mc-ui/src/perf/memory.rs:427
 msgid "Corrected errors (EDAC):"
 msgstr "Erros corrigidos (EDAC):"
 
-#: crates/mc-ui/src/perf/memory.rs:405
+#: crates/mc-ui/src/perf/memory.rs:431
 msgid "Uncorrected errors (EDAC):"
 msgstr "Erros não corrigidos (EDAC):"
 
-#: crates/mc-ui/src/perf/memory.rs:417
+#: crates/mc-ui/src/perf/memory.rs:443
 msgid "Hardware-corrupted memory:"
 msgstr "Memória corrompida pelo hardware:"
 
-#: crates/mc-ui/src/perf/memory.rs:458
+#: crates/mc-ui/src/perf/memory.rs:484
 #, rust-format
 msgid ""
 "Installed: {}\n"
@@ -1840,37 +1883,45 @@ msgstr ""
 "\n"
 "A diferença inclui reservas de firmware e alocações iniciais do kernel."
 
-#: crates/mc-ui/src/perf/memory.rs:463
+#: crates/mc-ui/src/perf/memory.rs:489
 #, rust-format
 msgid ""
 "OS-managed RAM: {}\n"
 "\n"
-"Installed capacity cannot be determined reliably from the available memory inventory."
+"Installed capacity cannot be determined reliably from the available memory "
+"inventory."
 msgstr ""
 "RAM gerenciada pelo SO: {}\n"
 "\n"
-"A capacidade instalada não pode ser determinada de forma confiável a partir do inventário de memória disponível."
+"A capacidade instalada não pode ser determinada de forma confiável a partir "
+"do inventário de memória disponível."
 
-#: crates/mc-ui/src/perf/memory.rs:482
+#: crates/mc-ui/src/perf/memory.rs:508
 #, rust-format
 msgid ""
 "In use ({})\n"
 "\n"
-"MemTotal minus MemAvailable. MemAvailable estimates memory available without swapping, including reclaimable cache and buffers. If MemAvailable exceeds MemTotal, MemFree is used instead. Cached is shown separately and must not be added to In use."
+"MemTotal minus MemAvailable. MemAvailable estimates memory available without "
+"swapping, including reclaimable cache and buffers. If MemAvailable exceeds "
+"MemTotal, MemFree is used instead. Cached is shown separately and must not "
+"be added to In use."
 msgstr ""
 "Em uso ({})\n"
 "\n"
-"MemTotal menos MemAvailable. MemAvailable estima a memória disponível sem usar swap, incluindo cache e buffers recuperáveis. Se MemAvailable exceder MemTotal, MemFree será usado em seu lugar. A memória em cache é exibida separadamente e não deve ser somada a Em uso."
+"MemTotal menos MemAvailable. MemAvailable estima a memória disponível sem "
+"usar swap, incluindo cache e buffers recuperáveis. Se MemAvailable exceder "
+"MemTotal, MemFree será usado em seu lugar. A memória em cache é exibida "
+"separadamente e não deve ser somada a Em uso."
 
-#: crates/mc-ui/src/perf/memory.rs:536
+#: crates/mc-ui/src/perf/memory.rs:562
 msgid "In use"
 msgstr "Em uso"
 
-#: crates/mc-ui/src/perf/memory.rs:540
+#: crates/mc-ui/src/perf/memory.rs:566
 msgid "Committed"
 msgstr "Comprometida"
 
-#: crates/mc-ui/src/perf/memory.rs:541
+#: crates/mc-ui/src/perf/memory.rs:567
 msgid "Cached"
 msgstr "Em cache"
 
@@ -1878,128 +1929,117 @@ msgstr "Em cache"
 msgid "Current speed:"
 msgstr "Taxa atual:"
 
-#: crates/mc-ui/src/perf/memory.rs:545
-msgid "Speed:"
-msgstr "Velocidade:"
-
-#: crates/mc-ui/src/perf/memory.rs:546
+#: crates/mc-ui/src/perf/memory.rs:580
 msgid "Slots used:"
 msgstr "Slots usados:"
 
-#: crates/mc-ui/src/perf/memory.rs:547
+#: crates/mc-ui/src/perf/memory.rs:581
 msgid "Form factor:"
 msgstr "Formato de memória:"
 
-#: crates/mc-ui/src/perf/memory.rs:552
+#: crates/mc-ui/src/perf/memory.rs:586
 msgid "Getting additional memory information failed"
 msgstr "Falha ao obter informações adicionais sobre a memória"
 
-#: crates/mc-ui/src/perf/memory.rs:558
+#: crates/mc-ui/src/perf/memory.rs:592
 msgid "Installed:"
 msgstr "Instalada:"
 
-#: crates/mc-ui/src/perf/memory.rs:560
+#: crates/mc-ui/src/perf/memory.rs:594
 msgid "Outside OS-managed RAM:"
 msgstr "Fora da RAM gerenciada pelo SO:"
 
-#: crates/mc-ui/src/perf/memory.rs:564
+#: crates/mc-ui/src/perf/memory.rs:598
 msgid "OS-managed RAM:"
 msgstr "RAM gerenciada pelo SO:"
 
-#: crates/mc-ui/src/perf/memory.rs:567
+#: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
 msgstr "Uso de memória ao longo de "
 
-#: crates/mc-ui/src/perf/memory.rs:574
+#: crates/mc-ui/src/perf/memory.rs:608
 msgid "Swap usage over "
 msgstr "Uso de swap ao longo de "
 
-#: crates/mc-ui/src/perf/memory.rs:597
+#: crates/mc-ui/src/perf/memory.rs:631
 msgid "Show Swap Usage"
 msgstr "Mostrar Uso de Swap"
 
-#: crates/mc-ui/src/perf/mod.rs:836
+#: crates/mc-ui/src/perf/mod.rs:884
 msgid "Discharging"
 msgstr "Descarregando"
 
-#: crates/mc-ui/src/perf/mod.rs:839
+#: crates/mc-ui/src/perf/mod.rs:887
 msgid "Mouse"
 msgstr "Mouse"
-
-#: crates/mc-ui/src/perf/network.rs:45
-msgid "Disconnected"
-msgstr "Desconectado"
-
-#: crates/mc-ui/src/perf/network.rs:46
-msgid "Disconnecting"
-msgstr "Desconectando"
-
-#: crates/mc-ui/src/perf/network.rs:47
-msgid "Connected"
-msgstr "Conectado"
-
-#: crates/mc-ui/src/perf/network.rs:48
-msgid "Connecting"
-msgstr "Conectando"
-
-#: crates/mc-ui/src/perf/network.rs:49
-msgid "Configuring"
-msgstr "Configurando"
-
-#: crates/mc-ui/src/perf/network.rs:50
-msgid "Waiting for auth"
-msgstr "Aguardando autenticação"
-
-#: crates/mc-ui/src/perf/network.rs:51
-msgid "Unavailable"
-msgstr "Indisponível"
-
-#: crates/mc-ui/src/perf/network.rs:52
-msgid "Loading"
-msgstr "Carregando"
-
-#: crates/mc-ui/src/perf/network.rs:229
-#, rust-format
-msgid "{}"
-msgstr "{}"
-
-#: crates/mc-ui/src/perf/network.rs:231
-#, rust-format
-msgid "S: {} · R: {}"
-msgstr "E: {} · R: {}"
-
-#: crates/mc-ui/src/perf/network.rs:244
-msgid "Send"
-msgstr "Enviando"
-
-#: crates/mc-ui/src/perf/network.rs:245
-msgid "Receive"
-msgstr "Recebendo"
-
-#: crates/mc-ui/src/perf/network.rs:248
-msgid "Total Sent"
-msgstr "Total Enviado"
-
-#: crates/mc-ui/src/perf/network.rs:249
-msgid "Total Received"
-msgstr "Total Recebido"
-
-#: crates/mc-ui/src/perf/network.rs:254
-msgid "Interface name:"
-msgstr "Nome da interface:"
-
-#: crates/mc-ui/src/perf/network.rs:255
-msgid "Connection type:"
-msgstr "Tipo de conexão:"
-
-#: crates/mc-ui/src/perf/network.rs:256
-msgid "Connection status:"
-msgstr "Status da conexão:"
 
 #: crates/mc-ui/src/perf/network.rs:43
 #, rust-format
 msgid "{} Mbps"
 msgstr "{} Mbps"
+
+#: crates/mc-ui/src/perf/network.rs:52
+msgid "Disconnected"
+msgstr "Desconectado"
+
+#: crates/mc-ui/src/perf/network.rs:53
+msgid "Disconnecting"
+msgstr "Desconectando"
+
+#: crates/mc-ui/src/perf/network.rs:54
+msgid "Connected"
+msgstr "Conectado"
+
+#: crates/mc-ui/src/perf/network.rs:55
+msgid "Connecting"
+msgstr "Conectando"
+
+#: crates/mc-ui/src/perf/network.rs:56
+msgid "Configuring"
+msgstr "Configurando"
+
+#: crates/mc-ui/src/perf/network.rs:57
+msgid "Waiting for auth"
+msgstr "Aguardando autenticação"
+
+#: crates/mc-ui/src/perf/network.rs:58
+msgid "Unavailable"
+msgstr "Indisponível"
+
+#: crates/mc-ui/src/perf/network.rs:59
+msgid "Loading"
+msgstr "Carregando"
+
+#: crates/mc-ui/src/perf/network.rs:259
+#, rust-format
+msgid "{}"
+msgstr "{}"
+
+#: crates/mc-ui/src/perf/network.rs:261
+#, rust-format
+msgid "S: {} · R: {}"
+msgstr "E: {} · R: {}"
+
+#: crates/mc-ui/src/perf/network.rs:274
+msgid "Send"
+msgstr "Enviando"
+
+#: crates/mc-ui/src/perf/network.rs:275
+msgid "Receive"
+msgstr "Recebendo"
+
+#: crates/mc-ui/src/perf/network.rs:278
+msgid "Total Sent"
+msgstr "Total Enviado"
+
+#: crates/mc-ui/src/perf/network.rs:279
+msgid "Total Received"
+msgstr "Total Recebido"
+
+#. Keep the link visible in the first column on narrow windows.
+#: crates/mc-ui/src/perf/network.rs:285
+msgid "SSID:"
+msgstr "SSID:"
 
 #: crates/mc-ui/src/perf/network.rs:286
 msgid "Channel:"
@@ -2013,35 +2053,43 @@ msgstr "Recepção PHY:"
 msgid "PHY TX:"
 msgstr "Transmissão PHY:"
 
-#: crates/mc-ui/src/perf/network.rs:259
-msgid "SSID:"
-msgstr "SSID:"
-
-#: crates/mc-ui/src/perf/network.rs:261
+#: crates/mc-ui/src/perf/network.rs:290
 msgid "Signal strength:"
 msgstr "Força do sinal:"
 
-#: crates/mc-ui/src/perf/network.rs:270
-msgid "Maximum Bitrate:"
-msgstr "Taxa de bits máxima:"
-
-#: crates/mc-ui/src/perf/network.rs:273
+#: crates/mc-ui/src/perf/network.rs:295
 msgid "Frequency:"
 msgstr "Frequência:"
 
-#: crates/mc-ui/src/perf/network.rs:275
+#: crates/mc-ui/src/perf/network.rs:297
+msgid "Interface name:"
+msgstr "Nome da interface:"
+
+#: crates/mc-ui/src/perf/network.rs:298
+msgid "Connection type:"
+msgstr "Tipo de conexão:"
+
+#: crates/mc-ui/src/perf/network.rs:299
+msgid "Connection status:"
+msgstr "Status da conexão:"
+
+#: crates/mc-ui/src/perf/network.rs:301
+msgid "Maximum Bitrate:"
+msgstr "Taxa de bits máxima:"
+
+#: crates/mc-ui/src/perf/network.rs:303
 msgid "Hardware address:"
 msgstr "Endereço do hardware:"
 
-#: crates/mc-ui/src/perf/network.rs:276
+#: crates/mc-ui/src/perf/network.rs:304
 msgid "IPv4 address:"
 msgstr "Endereço IPv4:"
 
-#: crates/mc-ui/src/perf/network.rs:277
+#: crates/mc-ui/src/perf/network.rs:305
 msgid "IPv6 address:"
 msgstr "Endereço IPv6:"
 
-#: crates/mc-ui/src/perf/network.rs:297
+#: crates/mc-ui/src/perf/network.rs:325
 msgid "Network Se_ttings"
 msgstr "Configurações de Rede"
 
@@ -2055,11 +2103,13 @@ msgstr "{}×"
 msgid ""
 "Swap usage ({} of {})\n"
 "\n"
-"Logical swap slots in use, including pages held compressed in zram and zswap. This is not the amount written to disk."
+"Logical swap slots in use, including pages held compressed in zram and "
+"zswap. This is not the amount written to disk."
 msgstr ""
 "Uso da swap ({} de {})\n"
 "\n"
-"Slots lógicos de swap em uso, incluindo páginas comprimidas em zram e zswap. Não é a quantidade gravada no disco."
+"Slots lógicos de swap em uso, incluindo páginas comprimidas em zram e zswap. "
+"Não é a quantidade gravada no disco."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:116
 #, rust-format
@@ -2087,7 +2137,8 @@ msgid ""
 "RAM used: {}\n"
 "Saved: {}\n"
 "\n"
-"The ratio is stored data divided by RAM used (mem_used_total), which includes allocator overhead and metadata."
+"The ratio is stored data divided by RAM used (mem_used_total), which "
+"includes allocator overhead and metadata."
 msgstr ""
 "zram ({})\n"
 "\n"
@@ -2097,21 +2148,24 @@ msgstr ""
 "RAM usada: {}\n"
 "Economizado: {}\n"
 "\n"
-"A razão é a quantidade de dados armazenados dividida pela RAM usada (mem_used_total), que inclui a sobrecarga do alocador e os metadados."
+"A razão é a quantidade de dados armazenados dividida pela RAM usada "
+"(mem_used_total), que inclui a sobrecarga do alocador e os metadados."
 
 #: crates/mc-ui/src/perf/swap_compression.rs:160
 #, rust-format
 msgid ""
 "zswap ({})\n"
 "\n"
-"Compressed RAM cache for pages on their way to swap; a layer in front of swap, not an extra swap device.\n"
+"Compressed RAM cache for pages on their way to swap; a layer in front of "
+"swap, not an extra swap device.\n"
 "Stored: {}\n"
 "RAM used: {}\n"
 "Saved: {}"
 msgstr ""
 "zswap ({})\n"
 "\n"
-"Cache de RAM comprimida para páginas a caminho da swap; uma camada anterior à swap, não um dispositivo adicional de swap.\n"
+"Cache de RAM comprimida para páginas a caminho da swap; uma camada anterior "
+"à swap, não um dispositivo adicional de swap.\n"
 "Armazenado: {}\n"
 "RAM usada: {}\n"
 "Economizado: {}"
@@ -2195,19 +2249,19 @@ msgstr "Memória dedicada"
 msgid "Storage"
 msgstr "Armazenamento"
 
-#: crates/mc-ui/src/perf/temperature.rs:141
+#: crates/mc-ui/src/perf/temperature.rs:157
 msgid "Current Temperature"
 msgstr "Temperatura atual"
 
-#: crates/mc-ui/src/perf/temperature.rs:142
+#: crates/mc-ui/src/perf/temperature.rs:158
 msgid "Highest"
 msgstr "Mais alta"
 
-#: crates/mc-ui/src/perf/temperature.rs:145
+#: crates/mc-ui/src/perf/temperature.rs:161
 msgid "High limit:"
 msgstr "Limite superior:"
 
-#: crates/mc-ui/src/perf/temperature.rs:148
+#: crates/mc-ui/src/perf/temperature.rs:164
 msgid "Critical limit:"
 msgstr "Limite crítico:"
 
@@ -2378,7 +2432,7 @@ msgid "Failed To Eject"
 msgstr "Falha ao ejetar"
 
 #: crates/mc-ui/src/smart.rs:338 crates/mc-ui/src/win10/details.rs:327
-#: crates/mc-ui/src/win10/processes.rs:722
+#: crates/mc-ui/src/win10/processes.rs:828
 msgid "Kill"
 msgstr "Forçar encerramento"
 
@@ -2446,11 +2500,23 @@ msgstr "Nome de usuário"
 msgid "Copy"
 msgstr "Copiar"
 
-#: crates/mc-ui/src/win10/paint.rs:325
+#: crates/mc-ui/src/win10/language_picker.rs:121
+msgid "Language"
+msgstr "Idioma"
+
+#: crates/mc-ui/src/win10/language_picker.rs:125
+msgid "Search languages"
+msgstr "Pesquisar idiomas"
+
+#: crates/mc-ui/src/win10/language_picker.rs:218
+msgid "System default"
+msgstr "Padrão do sistema"
+
+#: crates/mc-ui/src/win10/paint.rs:332
 msgid "Copied"
 msgstr "Copiado"
 
-#: crates/mc-ui/src/win10/paint.rs:330
+#: crates/mc-ui/src/win10/paint.rs:337
 msgid "Click to copy"
 msgstr "Clique para copiar"
 
@@ -2483,7 +2549,7 @@ msgid "Swap usage"
 msgstr "Uso da swap"
 
 #. / Network column: what the per-process values (TCP socket counters) include
-#: crates/mc-ui/src/win10/processes.rs:42
+#: crates/mc-ui/src/win10/processes.rs:43
 msgid ""
 "Per-process values count TCP traffic of your processes; UDP (such as QUIC) "
 "and other users' processes are not visible."
@@ -2492,7 +2558,7 @@ msgstr ""
 "tráfego UDP (como QUIC) e os processos de outros usuários não são visíveis."
 
 #. / Network column while the kernel's socket statistics cannot be read
-#: crates/mc-ui/src/win10/processes.rs:46
+#: crates/mc-ui/src/win10/processes.rs:47
 msgid ""
 "Per-process network usage is unavailable: the kernel's socket statistics "
 "could not be read. The column total shows all network interfaces."
@@ -2501,56 +2567,56 @@ msgstr ""
 "estatísticas dos sockets do kernel. O total da coluna mostra todas as "
 "interfaces de rede."
 
-#: crates/mc-ui/src/win10/processes.rs:49
+#: crates/mc-ui/src/win10/processes.rs:50
 msgid ""
 "Utilization is relative to the reported local link speed, not your Internet "
 "plan's speed."
 msgstr ""
-"O uso é relativo à velocidade informada do enlace local, não à velocidade do"
-" seu plano de Internet."
+"O uso é relativo à velocidade informada do enlace local, não à velocidade do "
+"seu plano de Internet."
 
-#: crates/mc-ui/src/win10/processes.rs:51
+#: crates/mc-ui/src/win10/processes.rs:52
 msgid "Link utilization is unavailable: no usable link speed data."
 msgstr ""
 "O uso do enlace está indisponível: não há dados utilizáveis sobre sua "
 "velocidade."
 
-#: crates/mc-ui/src/win10/processes.rs:83
+#: crates/mc-ui/src/win10/processes.rs:87
 msgid "Disk"
 msgstr "Disco"
 
-#: crates/mc-ui/src/win10/processes.rs:453
+#: crates/mc-ui/src/win10/processes.rs:528
 #, rust-format
 msgid "All network interfaces: {}"
 msgstr "Todas as interfaces de rede: {}"
 
-#: crates/mc-ui/src/win10/processes.rs:727
+#: crates/mc-ui/src/win10/processes.rs:833
+msgid "Go to service"
+msgstr "Ir para o serviço"
+
+#: crates/mc-ui/src/win10/processes.rs:838
 msgid "Properties"
 msgstr "Propriedades"
 
-#: crates/mc-core/src/table.rs crates/mc-ui/src/table.rs
-msgid "Control groups"
-msgstr "Grupos de controle"
-
-#: crates/mc-ui/src/dialogs.rs
-msgid "Control group"
-msgstr "Grupo de controle"
-
-#: crates/mc-ui/src/win10/services.rs:97
+#: crates/mc-ui/src/win10/services.rs:108
 msgid "Disabled"
 msgstr "Desativado"
 
-#: crates/mc-ui/src/win10/services.rs:242
+#: crates/mc-ui/src/win10/services.rs:271
 msgid "Start"
 msgstr "Começar"
 
-#: crates/mc-ui/src/win10/services.rs:245
+#: crates/mc-ui/src/win10/services.rs:274
 msgid "Stop"
 msgstr "Parar"
 
-#: crates/mc-ui/src/win10/services.rs:248
+#: crates/mc-ui/src/win10/services.rs:277
 msgid "Restart"
 msgstr "Reiniciar"
+
+#: crates/mc-ui/src/win10/services.rs:281
+msgid "Go to processes"
+msgstr "Ir para os processos"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:2
 #: data/io.github.taskmanager.TaskManager.desktop.in:3
@@ -2565,10 +2631,9 @@ msgstr "Monitorar processos, desempenho e serviços"
 
 #: data/io.github.taskmanager.TaskManager.desktop.in:12
 msgid ""
-"Task manager;Resource monitor;System monitor;Processor;Processes;Performance"
-" "
-"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service"
-" Manager;Service List;System Services;User Services;systemd;systemctl"
+"Task manager;Resource monitor;System monitor;Processor;Processes;Performance "
+"monitor;CPU;GPU;Disc;Disk;Memory;Network;Utilisation;Utilization;Service;Services;Service "
+"Manager;Service List;System Services;User Services;systemd;systemctl"
 msgstr ""
 "Gerenciador de tarefas;Monitor de recursos;Monitor de "
 "sistema;Processador;Processos;Monitor de "
@@ -2582,12 +2647,12 @@ msgid ""
 "network, GPU, fans and batteries, a flat process list with owners and "
 "states, and systemd services you can start, stop and restart."
 msgstr ""
-"O Gerenciador de Tarefas mostra os processos, o desempenho, os detalhes e os"
-" serviços do sistema em uma interface familiar com abas: uso de CPU, "
-"memória, disco e rede por processo com cores de acordo com a intensidade, "
-"gráficos em tempo real de CPU, memória, discos, rede, GPU, ventoinhas e "
-"baterias, uma lista simples de processos com proprietários e estados, e "
-"serviços systemd que você pode iniciar, parar e reiniciar."
+"O Gerenciador de Tarefas mostra os processos, o desempenho, os detalhes e os "
+"serviços do sistema em uma interface familiar com abas: uso de CPU, memória, "
+"disco e rede por processo com cores de acordo com a intensidade, gráficos em "
+"tempo real de CPU, memória, discos, rede, GPU, ventoinhas e baterias, uma "
+"lista simples de processos com proprietários e estados, e serviços systemd "
+"que você pode iniciar, parar e reiniciar."
 
 #: data/io.github.taskmanager.TaskManager.metainfo.xml.in:20
 msgid ""
@@ -2600,6 +2665,11 @@ msgstr ""
 "estatísticas do Mission Center (magpie) e código do projeto Mission Center "
 "de seus desenvolvedores (GPL-3.0-or-later). Sua interface foi escrita do "
 "zero com egui."
+
+#~ msgid "Driver-reported allocation; residency is not available"
+#~ msgstr ""
+#~ "Alocação informada pelo driver; informação de residência na memória "
+#~ "indisponível"
 
 #~ msgid "Fan"
 #~ msgstr "Ventoinha"
@@ -2618,11 +2688,13 @@ msgstr ""
 #~ msgid ""
 #~ "Modified ({})\n"
 #~ "\n"
-#~ "Memory whose contents must be written to disk before it can be used by another process"
+#~ "Memory whose contents must be written to disk before it can be used by "
+#~ "another process"
 #~ msgstr ""
 #~ "Modificada ({}B)\n"
 #~ "\n"
-#~ "Memória cujo conteúdo deve ser escrito ao disco antes que possa ser usada por outro processo"
+#~ "Memória cujo conteúdo deve ser escrito ao disco antes que possa ser usada "
+#~ "por outro processo"
 
 #, rust-format
 #~ msgid ""
@@ -2632,17 +2704,21 @@ msgstr ""
 #~ msgstr ""
 #~ "Espera ({}B)\n"
 #~ "\n"
-#~ "Memória que contém dados e códigos armazenados em cache que não estão em uso ativo"
+#~ "Memória que contém dados e códigos armazenados em cache que não estão em "
+#~ "uso ativo"
 
 #, rust-format
 #~ msgid ""
 #~ "Free ({})\n"
 #~ "\n"
-#~ "Memory that is not currently in use, and that will be repurposed first when the operating system, drivers, or applications need more memory"
+#~ "Memory that is not currently in use, and that will be repurposed first "
+#~ "when the operating system, drivers, or applications need more memory"
 #~ msgstr ""
 #~ "Livre ({}B)\n"
 #~ "\n"
-#~ "Memória que não está em uso no momento, e irá ser reaproveitada primeiro quando o sistema operacional, drivers ou aplicativos precisarem de mais memória"
+#~ "Memória que não está em uso no momento, e irá ser reaproveitada primeiro "
+#~ "quando o sistema operacional, drivers ou aplicativos precisarem de mais "
+#~ "memória"
 
 #~ msgid "Swap used"
 #~ msgstr "Swap usada"
