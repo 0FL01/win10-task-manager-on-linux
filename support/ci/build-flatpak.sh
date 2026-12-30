@@ -65,6 +65,8 @@ done
 # This is an unfiltered app payload: every LINGUAS catalog must survive copying.
 python3 "$root_dir/support/ci/verify-locales.py" "$root/share/locale"
 bash "$root_dir/support/ci/verify-winit-notices.sh" "$root/share/licenses/taskmanager"
+python3 "$root_dir/support/ci/verify-no-swap-helper.py" --root "$root" \
+    "$root/bin/taskmanager" "$root/bin/missioncenter-magpie"
 # No pkexec helper, systemd unit or polkit policy from the native package is exported.
 # The Wayland/X11 UI uses /dev/dri. Host Magpie uses the explicitly advertised D-Bus bridge.
 flatpak build-finish --command=taskmanager --device=dri --share=ipc \
@@ -80,12 +82,13 @@ flatpak build-bundle --arch=x86_64 --runtime-repo=https://flathub.org/repo/flath
 test -s "$bundle"
 # Import the actual finished bundle, not the builder/export staging tree.
 # A fresh OSTree repository has no pre-existing objects or refs with which to
-# accidentally satisfy a stale/partial artifact. Check out only locale files.
+# accidentally satisfy a stale/partial artifact. Verify the exported payload,
+# including the ELF binaries that could contain an embedded deferred helper.
 ostree --repo="$tmp/bundle-repo" init --mode=archive
 flatpak build-import-bundle "$tmp/bundle-repo" "$bundle"
-ostree --repo="$tmp/bundle-repo" checkout --user-mode --subpath=/files/share/locale \
-    "app/$app/x86_64/stable" "$tmp/exported-locale"
-python3 "$root_dir/support/ci/verify-locales.py" "$tmp/exported-locale"
-ostree --repo="$tmp/bundle-repo" checkout --user-mode --subpath=/files/share/licenses/taskmanager \
-    "app/$app/x86_64/stable" "$tmp/exported-notices"
-bash "$root_dir/support/ci/verify-winit-notices.sh" "$tmp/exported-notices"
+ostree --repo="$tmp/bundle-repo" checkout --user-mode --subpath=/files \
+    "app/$app/x86_64/stable" "$tmp/exported-files"
+python3 "$root_dir/support/ci/verify-locales.py" "$tmp/exported-files/share/locale"
+bash "$root_dir/support/ci/verify-winit-notices.sh" "$tmp/exported-files/share/licenses/taskmanager"
+python3 "$root_dir/support/ci/verify-no-swap-helper.py" --root "$tmp/exported-files" \
+    "$tmp/exported-files/bin/taskmanager" "$tmp/exported-files/bin/missioncenter-magpie"

@@ -115,6 +115,14 @@ esac
 
 # The verifier's distro gettext compiles a fresh source reference; never
 # use another package's catalogs as the oracle. All LINGUAS are required.
+# Query the actual installed package, not the rest of the system inventory.
+case $distro in
+    fedora45|opensuse-tumbleweed) inventory=$(rpm -ql taskmanager) ;;
+    debian13|ubuntu26.04) inventory=$(dpkg-query -L taskmanager) ;;
+    arch) inventory=$(pacman -Qlq taskmanager) ;;
+esac
+printf '%s\n' "$inventory" | python3 "$root_dir/support/ci/verify-no-swap-helper.py" \
+    --inventory - /usr/bin/taskmanager /usr/bin/missioncenter-magpie
 python3 "$root_dir/support/ci/verify-locales.py" /usr/share/locale
 bash "$root_dir/support/ci/verify-winit-notices.sh" /usr/share/licenses/taskmanager
 
