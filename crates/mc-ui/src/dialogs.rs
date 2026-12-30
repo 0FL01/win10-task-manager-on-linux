@@ -458,25 +458,35 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
                     ),
                     (i18n("GPU"), usage.gpu.usage.text()),
                     (i18n("GPU engine"), usage.gpu.usage.engine_text()),
-                    (
-                        i18n("GPU Memory"),
-                        usage.gpu.memory.map_or_else(
-                            || "—".into(),
-                            |value| h(value as f32, DataType::MemoryBytes),
-                        ),
-                    ),
-                    (
-                        i18n("Dedicated GPU memory"),
-                        usage.gpu.dedicated.map_or_else(
-                            || "—".into(),
-                            |value| h(value as f32, DataType::MemoryBytes),
-                        ),
-                    ),
                 ] {
                     ui.label(label);
                     ui.label(
                         RichText::new(value).color(palette::resolve(ui.ctx(), palette::LABEL)),
                     );
+                    ui.end_row();
+                }
+                for (label, value, state, tooltip) in [
+                    (
+                        i18n("GPU Memory"),
+                        usage.gpu.memory,
+                        usage.gpu.memory_state,
+                        usage.gpu.memory_tooltip(usage.gpu.memory_state),
+                    ),
+                    (
+                        i18n("Dedicated GPU memory"),
+                        usage.gpu.dedicated,
+                        usage.gpu.dedicated_state,
+                        mc_core::gpu::state_reason(usage.gpu.dedicated_state),
+                    ),
+                ] {
+                    ui.label(label);
+                    let value = mc_core::gpu::format_memory_value(value, state, |value| {
+                        h(value as f32, DataType::MemoryBytes)
+                    });
+                    ui.label(
+                        RichText::new(value).color(palette::resolve(ui.ctx(), palette::LABEL)),
+                    )
+                    .on_hover_text(tooltip);
                     ui.end_row();
                 }
             });

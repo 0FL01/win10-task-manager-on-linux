@@ -400,18 +400,17 @@ impl TableView {
                     use mc_magpie::profile::{Phase, Span};
                     let mut stage = Span::new(Phase::TableFormat);
                     stage.items(1);
-                    let bytes = |value: Option<u64>| {
-                        value.map_or_else(
-                            || "—".into(),
-                            |value| to_human_readable_nice(value as f32, &DataType::MemoryBytes),
-                        )
+                    let bytes = |value, state| {
+                        mc_core::gpu::format_memory_value(value, state, |value| {
+                            to_human_readable_nice(value as f32, &DataType::MemoryBytes)
+                        })
                     };
                     Box::new([
                         gpu.usage.text(),
                         gpu.usage.engine_text(),
-                        bytes(gpu.memory),
-                        bytes(gpu.dedicated),
-                        bytes(gpu.shared),
+                        bytes(gpu.memory, gpu.memory_state),
+                        bytes(gpu.dedicated, gpu.dedicated_state),
+                        bytes(gpu.shared, gpu.shared_state),
                     ])
                 });
                 cells[index].clone()
@@ -595,6 +594,52 @@ pub fn row_icon(ui: &mut Ui, cx: &mut Cx, icon: &RowIcon, size: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gpu_memory_cells_mark_partial_and_never_materialize_unknown_zero() {
+        use mc_magpie::magpie_types::gpus::TelemetryState;
+        let readings = mc_magpie::synthetic_readings(0, 10);
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        let mut gpu = mc_core::gpu::GpuSnapshot::default();
+        for (value, state) in [
+            (Some(0), TelemetryState::Available),
+            (Some(1024), TelemetryState::Partial),
+            (Some(0), TelemetryState::Unknown),
+            (None, TelemetryState::Partial),
+        ] {
+            gpu.processes.insert(
+                100,
+                mc_core::gpu::GpuStats {
+                    memory: value,
+                    dedicated: value,
+                    shared: value,
+                    memory_state: state,
+                    dedicated_state: state,
+                    shared_state: state,
+                    ..Default::default()
+                },
+            );
+            table.update(&readings, &gpu);
+            let row = table.tree.find_by_key("processes/hlocal/p1/p100").unwrap();
+            let expected = match (value, state) {
+                (Some(value), TelemetryState::Available) => {
+                    to_human_readable_nice(value as f32, &DataType::MemoryBytes)
+                }
+                (Some(value), TelemetryState::Partial) => format!(
+                    "~{}",
+                    to_human_readable_nice(value as f32, &DataType::MemoryBytes)
+                ),
+                _ => "—".into(),
+            };
+            for column in [
+                Column::GpuMemory,
+                Column::GpuDedicatedMemory,
+                Column::GpuSharedMemory,
+            ] {
+                assert_eq!(table.cell_text(column, row, true), expected, "{column:?}");
+            }
+        }
+    }
 
     #[test]
     fn processes_are_sorted_by_memory_until_another_sort_is_picked() {

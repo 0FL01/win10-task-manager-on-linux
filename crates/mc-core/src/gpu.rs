@@ -61,6 +61,20 @@ fn usable(state: TelemetryState) -> bool {
     matches!(state, TelemetryState::Available | TelemetryState::Partial)
 }
 
+/// Format a measured GPU-memory counter in the caller's units. Partial coverage
+/// is visible in the cell itself; an absent or unusable sample is never zero.
+pub fn format_memory_value(
+    value: Option<u64>,
+    state: TelemetryState,
+    format: impl FnOnce(u64) -> String,
+) -> String {
+    match (value, state) {
+        (Some(value), TelemetryState::Available) => format(value),
+        (Some(value), TelemetryState::Partial) => format!("~{}", format(value)),
+        _ => "—".into(),
+    }
+}
+
 fn percent(value: Option<f32>, state: TelemetryState) -> Option<f32> {
     value.filter(|value| usable(state) && value.is_finite() && (0. ..=100.).contains(value))
 }
@@ -151,7 +165,7 @@ impl GpuStats {
 
     pub fn memory_tooltip(&self, state: TelemetryState) -> String {
         let mut text = state_reason(state);
-        if self.memory.is_some() && !self.memory_is_resident {
+        if self.memory.is_some() && usable(state) && !self.memory_is_resident {
             text.push('\n');
             text.push_str(&i18n(
                 "Driver-reported allocation; not a resident-memory total",
@@ -731,6 +745,43 @@ mod tests {
         EngineKind, GpuTelemetry, ProcessIdentity, ProcessObservation,
     };
     use mc_magpie::{Gpu, Process};
+
+    #[test]
+    fn memory_text_distinguishes_complete_partial_and_unavailable_samples() {
+        for value in [0, 1024, u64::MAX] {
+            assert_eq!(
+                format_memory_value(Some(value), TelemetryState::Available, |v| v.to_string()),
+                value.to_string()
+            );
+            assert_eq!(
+                format_memory_value(Some(value), TelemetryState::Partial, |v| v.to_string()),
+                format!("~{value}")
+            );
+            for state in [
+                TelemetryState::Unknown,
+                TelemetryState::Unsupported,
+                TelemetryState::PermissionDenied,
+                TelemetryState::Stale,
+                TelemetryState::Warmup,
+                TelemetryState::DriverUnavailable,
+            ] {
+                assert_eq!(
+                    format_memory_value(Some(value), state, |_| panic!(
+                        "unusable value must not be formatted"
+                    )),
+                    "—"
+                );
+            }
+        }
+        for state in [TelemetryState::Available, TelemetryState::Partial] {
+            assert_eq!(
+                format_memory_value(None, state, |_| panic!(
+                    "absent value must not be formatted"
+                )),
+                "—"
+            );
+        }
+    }
 
     fn readings() -> Readings {
         let mut r = Readings::new();
