@@ -27,6 +27,7 @@ use mc_core::sidebar::DeviceType;
 use mc_graph::Graph;
 
 use super::fan_spin::FanAnimator;
+use super::glyphs::{self, Glyph};
 use super::paint::{self, Font};
 use super::{listview, menu, metrics as m, palette as pal};
 use crate::cx::{Command, Cx};
@@ -572,16 +573,17 @@ impl PerformanceView {
                     (graph.center().x - m::BATTERY_SIDEBAR_SIZE[0] / 2.).round(),
                     (graph.center().y - m::BATTERY_SIDEBAR_SIZE[1] / 2.).round(),
                 );
-                battery_glyph(&painter, origin, m::BATTERY_SIDEBAR_OUTLINE);
+                let glyph = Glyph::Battery(BatteryGlyph::Sidebar);
+                glyphs::paint_mask(&painter, glyph, origin, pal::LABEL);
             } else if kind == DeviceType::Cooling {
                 let scale = m::COOLING_SIDEBAR_SCALE;
-                let size = (m::FAN_GLYPH_SIZE - 1.) * scale + 1.;
+                let size = fan_glyph_size(scale);
                 let origin = pos2(
                     (graph.center().x - size / 2.).round(),
                     (graph.center().y - size / 2.).round(),
                 );
                 let angle = self.fans.angle(SIDEBAR_FAN, fastest_rpm);
-                fan_glyph(&painter, origin, scale, angle);
+                paint_fan(&painter, origin, scale, angle);
             } else {
                 summary.graph.paint(&child, graph);
             }
@@ -647,42 +649,103 @@ fn glyph_origin(painter: &egui::Painter, origin: Pos2) -> Pos2 {
 }
 
 /// One glyph stroke in screen coordinates: rules as pixel meshes, diagonals anti-aliased.
-fn glyph_stroke(painter: &egui::Painter, (x0, y0): (f32, f32), (x1, y1): (f32, f32)) {
+fn glyph_stroke(painter: &egui::Painter, (x0, y0): (f32, f32), (x1, y1): (f32, f32), ink: Color32) {
     if y0 == y1 {
-        paint::hline(painter, x0.min(x1), x0.max(x1), y0, pal::LABEL);
+        paint::hline(painter, x0.min(x1), x0.max(x1), y0, ink);
     } else if x0 == x1 {
-        paint::vline(painter, x0, y0.min(y1), y0.max(y1), pal::LABEL);
+        paint::vline(painter, x0, y0.min(y1), y0.max(y1), ink);
     } else {
-        paint::line(painter, (x0, y0), (x1, y1), pal::LABEL);
+        paint::line(painter, (x0, y0), (x1, y1), ink);
     }
 }
 
-/// Original battery glyph family. Straight edges use the same pixel meshes as other Win10 ink.
-fn battery_glyph(painter: &egui::Painter, origin: Pos2, segments: &[([f32; 2], [f32; 2])]) {
-    let origin = glyph_origin(painter, origin);
-    for &([x0, y0], [x1, y1]) in segments {
+/// Original battery glyph family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum BatteryGlyph {
+    Sidebar,
+    Battery,
+    Mouse,
+    Headphones,
+    Generic,
+}
+
+impl BatteryGlyph {
+    pub(super) const ALL: [Self; 5] = [
+        Self::Sidebar,
+        Self::Battery,
+        Self::Mouse,
+        Self::Headphones,
+        Self::Generic,
+    ];
+
+    pub(super) fn size(self) -> egui::Vec2 {
+        match self {
+            Self::Sidebar => m::BATTERY_SIDEBAR_SIZE.into(),
+            _ => egui::Vec2::splat(m::BATTERY_GLYPH_SIZE),
+        }
+    }
+
+    fn segments(self) -> &'static [([f32; 2], [f32; 2])] {
+        match self {
+            Self::Sidebar => m::BATTERY_SIDEBAR_OUTLINE,
+            Self::Battery => m::BATTERY_GLYPH,
+            Self::Mouse => m::BATTERY_MOUSE_GLYPH,
+            Self::Headphones => m::BATTERY_HEADPHONES_GLYPH,
+            Self::Generic => m::BATTERY_GENERIC_GLYPH,
+        }
+    }
+}
+
+/// Straight edges use the same pixel meshes as other Win10 ink.
+pub(super) fn battery_glyph(
+    painter: &egui::Painter,
+    origin: Pos2,
+    glyph: BatteryGlyph,
+    ink: Color32,
+) {
+    for &([x0, y0], [x1, y1]) in glyph.segments() {
         glyph_stroke(
             painter,
             (origin.x + x0, origin.y + y0),
             (origin.x + x1, origin.y + y1),
+            ink,
         );
     }
 }
 
-/// The fan glyph at `scale`: a static pixel-exact frame and the rotor turned by `angle`.
-/// At rest (`angle == 0`) the rotor uses the same pixel rules as every static glyph.
-fn fan_glyph(painter: &egui::Painter, origin: Pos2, scale: f32, angle: f32) {
-    let origin = glyph_origin(painter, origin);
+/// Side of the fan glyph at `scale`.
+pub(super) fn fan_glyph_size(scale: f32) -> f32 {
+    (m::FAN_GLYPH_SIZE - 1.) * scale + 1.
+}
+
+/// The fan glyph at rest: a static frame and, with `rotor`, the rotor in it.
+pub(super) fn fan_glyph(
+    painter: &egui::Painter,
+    origin: Pos2,
+    scale: f32,
+    rotor: bool,
+    ink: Color32,
+) {
     let at = |[x, y]: [f32; 2]| (origin.x + x * scale, origin.y + y * scale);
-    for &(from, to) in m::FAN_GLYPH_FRAME {
-        glyph_stroke(painter, at(from), at(to));
+    let rotor = if rotor { m::FAN_GLYPH_ROTOR } else { &[] };
+    for &(from, to) in m::FAN_GLYPH_FRAME.iter().chain(rotor) {
+        glyph_stroke(painter, at(from), at(to), ink);
     }
+}
+
+/// Paints the fan glyph with its rotor turned by `angle`. A turned rotor differs in every frame,
+/// so only the frame around it comes from the atlas then.
+fn paint_fan(painter: &egui::Painter, origin: Pos2, scale: f32, angle: f32) {
+    let glyph = Glyph::Fan {
+        scale: scale as u8,
+        rotor: angle == 0.,
+    };
+    glyphs::paint_mask(painter, glyph, origin, pal::LABEL);
     if angle == 0. {
-        for &(from, to) in m::FAN_GLYPH_ROTOR {
-            glyph_stroke(painter, at(from), at(to));
-        }
         return;
     }
+    let origin = glyph_origin(painter, origin);
+    let at = |[x, y]: [f32; 2]| (origin.x + x * scale, origin.y + y * scale);
     let (sin, cos) = angle.sin_cos();
     let [cx, cy] = m::FAN_GLYPH_CENTER;
     let turn = |[x, y]: [f32; 2]| {
@@ -692,6 +755,29 @@ fn fan_glyph(painter: &egui::Painter, origin: Pos2, scale: f32, angle: f32) {
     let ink = pal::resolve(painter.ctx(), pal::LABEL);
     for &(from, to) in m::FAN_GLYPH_ROTOR {
         paint::line_ink(painter, turn(from), turn(to), ink);
+    }
+}
+
+pub(super) fn gpu_dropdown_glyph(painter: &egui::Painter, min: Pos2, ink: Color32) {
+    for row in 0..m::GPU_DROPDOWN_H {
+        let row = row as f32;
+        let right = min.x + m::GPU_DROPDOWN_W - 1. - row;
+        paint::fill(painter, min.x + row, min.y + row, right, min.y + row, ink);
+    }
+}
+
+/// Side of the chevron of a collapsible section
+pub(super) const SECTION_CHEVRON_SIZE: f32 = 9.;
+
+pub(super) fn section_glyph(painter: &egui::Painter, min: Pos2, expanded: bool, ink: Color32) {
+    let half = (SECTION_CHEVRON_SIZE - 1.) / 2.;
+    let (cx, cy) = (min.x + half, min.y + half);
+    if expanded {
+        paint::line(painter, (cx - 4., cy - 2.), (cx, cy + 2.), ink);
+        paint::line(painter, (cx, cy + 2.), (cx + 4., cy - 2.), ink);
+    } else {
+        paint::line(painter, (cx - 2., cy - 4.), (cx + 2., cy), ink);
+        paint::line(painter, (cx + 2., cy), (cx - 2., cy + 4.), ink);
     }
 }
 
@@ -792,16 +878,17 @@ fn battery_card_ui(ui: &mut Ui, rect: Rect, card: &BatteryCard, selected: bool) 
     );
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
-        let segments = match card.kind {
-            BatteryType::Bat | BatteryType::Ups => m::BATTERY_GLYPH,
-            BatteryType::Mouse => m::BATTERY_MOUSE_GLYPH,
-            BatteryType::Headset | BatteryType::Headphones => m::BATTERY_HEADPHONES_GLYPH,
-            _ => m::BATTERY_GENERIC_GLYPH,
+        let glyph = match card.kind {
+            BatteryType::Bat | BatteryType::Ups => BatteryGlyph::Battery,
+            BatteryType::Mouse => BatteryGlyph::Mouse,
+            BatteryType::Headset | BatteryType::Headphones => BatteryGlyph::Headphones,
+            _ => BatteryGlyph::Generic,
         };
-        battery_glyph(
+        glyphs::paint_mask(
             painter,
+            Glyph::Battery(glyph),
             rect.min + vec2(m::BATTERY_CARD_PAD, m::BATTERY_CARD_PAD),
-            segments,
+            pal::LABEL,
         );
         let name_x =
             rect.left() + m::BATTERY_CARD_PAD + m::BATTERY_GLYPH_SIZE + m::BATTERY_CARD_NAME_GAP;
@@ -1309,7 +1396,7 @@ fn fan_card_ui(
         let ink_color = if card.stopped { pal::LABEL } else { pal::TEXT };
         let pad = m::BATTERY_CARD_PAD;
         let angle = fans.angle(&card.key, card.rpm);
-        fan_glyph(painter, rect.min + vec2(pad, pad), 1., angle);
+        paint_fan(painter, rect.min + vec2(pad, pad), 1., angle);
         let left = rect.left() + pad;
         let right = rect.right() - pad;
         let dark = usize::from(ui.ctx().theme() == egui::Theme::Dark);
@@ -1494,13 +1581,13 @@ fn stopped_row_ui(
         }
         let cx = (rect.left() + m::COOLING_CHEVRON_W / 2.).round();
         let cy = (rect.center().y).round();
-        if expanded {
-            paint::line(painter, (cx - 4., cy - 2.), (cx, cy + 2.), pal::LABEL);
-            paint::line(painter, (cx, cy + 2.), (cx + 4., cy - 2.), pal::LABEL);
-        } else {
-            paint::line(painter, (cx - 2., cy - 4.), (cx + 2., cy), pal::LABEL);
-            paint::line(painter, (cx + 2., cy), (cx - 2., cy + 4.), pal::LABEL);
-        }
+        let half = (SECTION_CHEVRON_SIZE - 1.) / 2.;
+        glyphs::paint_mask(
+            painter,
+            Glyph::Section { expanded },
+            pos2(cx - half, cy - half),
+            pal::LABEL,
+        );
         let x = rect.left() + m::COOLING_CHEVRON_W + 4.;
         let cap = rect.top() + m::COOLING_STOPPED_CAP;
         paint::text(painter, x, cap, label, Font::Body, pal::TEXT, Align::Min);
@@ -2209,18 +2296,12 @@ fn graph_panels_ui(
                 );
                 let arrow_x =
                     x0 + paint::text_width(&painter, &caption, Font::Caption) + m::GPU_DROPDOWN_GAP;
-                for row in 0..m::GPU_DROPDOWN_H {
-                    let row = row as f32;
-                    let y = band_top + m::GPU_DROPDOWN_DY + row;
-                    paint::fill(
-                        &painter,
-                        arrow_x + row,
-                        y,
-                        arrow_x + m::GPU_DROPDOWN_W - 1. - row,
-                        y,
-                        pal::LABEL,
-                    );
-                }
+                glyphs::paint_mask(
+                    &painter,
+                    Glyph::GpuDropdown,
+                    pos2(arrow_x, band_top + m::GPU_DROPDOWN_DY),
+                    pal::LABEL,
+                );
                 paint::text(
                     &painter,
                     x1 + 1.,

@@ -31,6 +31,7 @@ use mc_core::table::{
 };
 use mc_magpie::Request;
 
+use super::glyphs::{self, Glyph, RowGlyph};
 use super::listview::{self, ColumnHeader, HeaderKind, ListState};
 use super::paint::{self, Font};
 use super::{menu, metrics as m, palette as pal};
@@ -901,20 +902,28 @@ pub fn heat(percent: f32) -> Color32 {
 
 /// Group expander: `>` 5×9 when collapsed, `v` 9×5 when expanded (`#a6a6a6`).
 fn expander(painter: &egui::Painter, x: f32, top: f32, expanded: bool) {
+    let min = if expanded {
+        pos2(x - 2., top + 11.)
+    } else {
+        pos2(x + 1., top + 9.)
+    };
+    glyphs::paint_mask(painter, Glyph::Expander { expanded }, min, pal::EXPANDER);
+}
+
+pub(super) fn expander_glyph(painter: &egui::Painter, min: Pos2, expanded: bool, ink: Color32) {
     for r in 0..9 {
-        let d = (r.min(8 - r)) as f32;
-        if expanded {
-            let (px, py) = (x - 2. + r as f32, top + 11. + d);
-            paint::fill(painter, px, py, px, py, pal::EXPANDER);
+        let (along, deep) = (r as f32, r.min(8 - r) as f32);
+        let (px, py) = if expanded {
+            (min.x + along, min.y + deep)
         } else {
-            let (px, py) = (x + 1. + d, top + 9. + r as f32);
-            paint::fill(painter, px, py, px, py, pal::EXPANDER);
-        }
+            (min.x + deep, min.y + along)
+        };
+        paint::fill(painter, px, py, px, py, ink);
     }
 }
 
-/// Paints a row icon: app icons come from the icon theme; other processes get our own
-/// generic window glyph.
+/// Paints a row icon: app icons come from the icon theme, all other rows get our own
+/// glyphs.
 pub fn row_icon(
     painter: &egui::Painter,
     ctx: &egui::Context,
@@ -936,11 +945,16 @@ pub fn row_icon(
             );
         }
         (None, RowIcon::None) => {}
-        (None, RowIcon::Service(_)) => super::flatlist::service_glyph(painter, rect),
-        (None, RowIcon::Kernel) => kernel_glyph(painter, rect, pal::KERNEL_BORDER),
-        (None, RowIcon::Computer) => computer_glyph(painter, rect),
-        (None, RowIcon::ServiceProcess) => service_process_glyph(painter, rect),
-        (None, _) => process_glyph(painter, rect),
+        (None, icon) => {
+            let glyph = match icon {
+                RowIcon::Service(_) => RowGlyph::Service,
+                RowIcon::Kernel => RowGlyph::Kernel,
+                RowIcon::Computer => RowGlyph::Computer,
+                RowIcon::ServiceProcess => RowGlyph::ServiceProcess,
+                _ => RowGlyph::Process,
+            };
+            glyphs::paint(painter, Glyph::Row(glyph, rect.width() as u16), rect.min);
+        }
     }
 }
 
@@ -1009,7 +1023,7 @@ pub fn kernel_glyph(painter: &egui::Painter, rect: Rect, die_color: egui::Color3
 }
 
 /// Own glyph of the whole machine: a monitor on its stand, in whole physical pixels.
-pub fn computer_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn computer_glyph(painter: &egui::Painter, rect: Rect) {
     let scale = painter.pixels_per_point();
     let k = (rect.width() / 16.).floor().max(1.);
     let (x, y) = ((rect.left() * scale).round(), (rect.top() * scale).round());
@@ -1050,7 +1064,7 @@ fn computer_glyph_rects(unit: f32) -> [(f32, f32, f32, f32); 4] {
 }
 
 /// Own generic process glyph: a small window.
-pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn process_glyph(painter: &egui::Painter, rect: Rect) {
     let (x, y) = (rect.left(), rect.top());
     let frame = Color32::from_rgb(0x4a, 0x7c, 0xb5);
     paint::fill(painter, x + 1., y + 2., x + 14., y + 4., frame);
@@ -1059,7 +1073,7 @@ pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
 }
 
 /// Own glyph of a process linked to a service: the existing window with a gear in its body.
-pub fn service_process_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn service_process_glyph(painter: &egui::Painter, rect: Rect) {
     process_glyph(painter, rect);
     let center = rect.min + egui::vec2(8., 9.);
     super::flatlist::small_gear(painter, center, 1.);
