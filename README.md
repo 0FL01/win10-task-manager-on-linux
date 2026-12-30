@@ -286,8 +286,9 @@ DRM fdinfo counters are collected inside the host-side magpie backend; NVIDIA us
 driver's NVML library, not `nvidia-smi`. No GPU monitoring utility or extra monitoring-library
 package is required on the runtime host. Open libraries and notices are staged privately by
 `cargo xtask install`; the OS runtime and matching graphics driver are still required.
-Missing permissions, unsupported counters, warmup and stale samples show `—` with a reason;
-partial values are marked `~`. NVIDIA does not expose a complete per-process 3D/Compute/Copy
+Missing permissions, unsupported counters, warmup and stale samples show `—` with a reason.
+Partial GPU-memory values in process views are marked `~`; tooltips describe coverage and
+combined-memory allocation provenance. NVIDIA does not expose a complete per-process 3D/Compute/Copy
 breakdown or portable shared-memory counter, so these are not fabricated.
 
 Native builders must provide the actual libdrm/libdrm_amdgpu/libudev dependency closure and
