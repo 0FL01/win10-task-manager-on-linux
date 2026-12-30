@@ -604,8 +604,18 @@ fn performance_harness(
     reading: mc_magpie::Readings,
     pixels_per_point: f32,
 ) -> Harness<'static, Option<App>> {
+    page_harness("performance-page", config, reading, pixels_per_point)
+}
+
+/// A fixed repeating fixture for offscreen interaction tests in any tab.
+fn page_harness(
+    page: &str,
+    config: Config,
+    reading: mc_magpie::Readings,
+    pixels_per_point: f32,
+) -> Harness<'static, Option<App>> {
     let config = Config {
-        window_selected_page: "performance-page".into(),
+        window_selected_page: page.into(),
         ..config
     };
     let mut harness = Harness::builder()
@@ -644,7 +654,7 @@ fn performance_harness(
     wait_ready(&mut harness);
     assert!(
         harness.state().as_ref().unwrap().have_readings(),
-        "fixed performance fixture did not arrive within the bounded wait"
+        "fixed {page} fixture did not arrive within the bounded wait"
     );
     harness
 }
