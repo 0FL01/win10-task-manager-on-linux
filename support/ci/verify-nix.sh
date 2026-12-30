@@ -145,10 +145,13 @@ if ! isolated ipc timeout --signal=TERM --kill-after=5s 65s \
     printf 'Live IPC capture exited unsuccessfully\n' >&2
     exit 1
 fi
-python3 - "$tmp/readings" "$$" "$fixture_id" "$fixture_pid" <<'PY'
+python3 - "$tmp/readings" "$$" "$fixture_id" "$fixture_pid" "$root_dir/support/ci" <<'PY'
 import json
 import pathlib
 import sys
+
+sys.path.insert(0, sys.argv[5])
+from outside_memory_contract import verify_outside_memory
 
 directory = pathlib.Path(sys.argv[1])
 pid = sys.argv[2]
@@ -164,14 +167,9 @@ for file in files:
         raise SystemExit("Missing per-core CPU data in IPC snapshot")
     if not reading.get("mem_info", {}).get("mem_total", 0) > 0:
         raise SystemExit("Missing live memory total in IPC snapshot")
-    memory = reading["mem_info"]
-    expected = {"gpu": memory["gpu_active"], "gpu_pool": memory["gpu_reclaim"],
-                "zram": memory["zram_mem_used_verified"]}
-    if reading["outside_memory"] != expected:
-        raise SystemExit("Native outside-memory counters differ from the host IPC reply")
-    if any(value is not None and (type(value) is not int or value < 0)
-           for value in expected.values()):
-        raise SystemExit("Invalid native optional outside-memory counter")
+    # dump-readings has no UI/reduced-activity request, and the native test
+    # already requires a nonzero memory total in every captured snapshot.
+    verify_outside_memory(reading, settled=True)
     processes = reading.get("running_processes")
     if not isinstance(processes, dict):
         raise SystemExit("Missing process map in IPC snapshot")
