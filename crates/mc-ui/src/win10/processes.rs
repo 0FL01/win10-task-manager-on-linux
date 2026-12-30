@@ -31,6 +31,7 @@ use mc_core::table::{
 };
 use mc_magpie::Request;
 
+use super::glyphs::{self, Glyph, RowGlyph};
 use super::listview::{self, ColumnHeader, HeaderKind, ListState};
 use super::paint::{self, Font};
 use super::{menu, metrics as m, palette as pal};
@@ -629,7 +630,7 @@ impl ProcessesPage {
                     row_icon(&cell, ui.ctx(), cx, &node.icon, icon_rect);
                     let name_x = x0 + 52. + indent;
                     let shield = node.privileged;
-                    let room = if shield { SHIELD_W + 6. } else { 0. };
+                    let room = if shield { SHIELD_SIZE.x + 6. } else { 0. };
                     let name =
                         paint::elide(&painter, &node.name, Font::Body, sep - 6. - name_x - room);
                     let text = paint::text(
@@ -646,11 +647,9 @@ impl ProcessesPage {
                         Align::Min,
                     );
                     if shield {
-                        let rect = Rect::from_min_size(
-                            pos2(text.right() + 6., top + 8.),
-                            egui::vec2(SHIELD_W, SHIELD_W * 7. / 6.),
-                        );
-                        shield_glyph(&cell, rect);
+                        let rect =
+                            Rect::from_min_size(pos2(text.right() + 6., top + 8.), SHIELD_SIZE);
+                        glyphs::paint(&cell, Glyph::Shield, rect.min);
                         if ui.rect_contains_pointer(rect.expand(3.)) {
                             ui.interact(
                                 rect.expand(3.),
@@ -927,24 +926,32 @@ pub fn row_icon(
             );
         }
         (None, RowIcon::None) => {}
-        (None, RowIcon::Cgroup) => cgroup_glyph(painter, rect),
-        (None, RowIcon::Service(_)) => super::flatlist::service_glyph(painter, rect),
-        (None, RowIcon::Kernel) => kernel_glyph(painter, rect, pal::KERNEL_BORDER),
-        (None, RowIcon::ReturnableKernelMemory) => {
-            kernel_glyph(painter, rect, pal::KERNEL_RETURNABLE)
-        }
-        (None, RowIcon::Computer) => computer_glyph(painter, rect),
-        (None, RowIcon::Memory) => memory_glyph(painter, rect),
-        (None, RowIcon::ServiceProcess) => service_process_glyph(painter, rect),
-        (None, _) => process_glyph(painter, rect),
+        (None, icon) => glyphs::paint(
+            painter,
+            Glyph::Row(row_glyph(icon), rect.width() as u16),
+            rect.min,
+        ),
     }
 }
 
-/// Own: width of the mark of values that need root access.
-const SHIELD_W: f32 = 12.;
+fn row_glyph(icon: &RowIcon) -> RowGlyph {
+    match icon {
+        RowIcon::Cgroup => RowGlyph::Cgroup,
+        RowIcon::Service(_) => RowGlyph::Service,
+        RowIcon::Kernel => RowGlyph::Kernel,
+        RowIcon::ReturnableKernelMemory => RowGlyph::ReturnableKernelMemory,
+        RowIcon::Computer => RowGlyph::Computer,
+        RowIcon::Memory => RowGlyph::Memory,
+        RowIcon::ServiceProcess => RowGlyph::ServiceProcess,
+        _ => RowGlyph::Process,
+    }
+}
+
+/// Own: size of the mark of values that need root access.
+pub(super) const SHIELD_SIZE: egui::Vec2 = egui::vec2(12., 14.);
 
 /// Own shield, single coloured: light fill with a border.
-fn shield_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn shield_glyph(painter: &egui::Painter, rect: Rect) {
     let outline = |inset: f32| {
         let r = rect.shrink(inset);
         let c = r.center().x;
@@ -1032,7 +1039,7 @@ pub fn kernel_glyph(painter: &egui::Painter, rect: Rect, die_color: egui::Color3
 }
 
 /// A memory module: board with chips and contacts, in whole physical pixels.
-fn memory_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn memory_glyph(painter: &egui::Painter, rect: Rect) {
     let ppp = painter.ctx().pixels_per_point();
     let unit = rect.width() * ppp / 16.;
     let line = unit.round().max(1.);
@@ -1094,7 +1101,7 @@ fn process_glyph_rects(unit: f32) -> [(f32, f32, f32, f32); 2] {
 }
 
 /// Own glyph of the whole machine: a monitor on its stand, in whole physical pixels.
-pub fn computer_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn computer_glyph(painter: &egui::Painter, rect: Rect) {
     let scale = painter.pixels_per_point();
     let k = (rect.width() / 16.).floor().max(1.);
     let (x, y) = ((rect.left() * scale).round(), (rect.top() * scale).round());
@@ -1135,7 +1142,7 @@ fn computer_glyph_rects(unit: f32) -> [(f32, f32, f32, f32); 4] {
 }
 
 /// Own generic process glyph: a small window.
-pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn process_glyph(painter: &egui::Painter, rect: Rect) {
     let scale = painter.pixels_per_point();
     let k = (rect.width() / 16.).floor().max(1.);
     let (x, y) = ((rect.left() * scale).round(), (rect.top() * scale).round());
@@ -1147,7 +1154,7 @@ pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
 }
 
 /// Own glyph of a process that belongs to a service: the window with a gear in it.
-pub fn service_process_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn service_process_glyph(painter: &egui::Painter, rect: Rect) {
     process_glyph(painter, rect);
     let scale = painter.pixels_per_point();
     let k = (rect.width() / 16.).floor().max(1.);
@@ -1204,7 +1211,7 @@ impl CgroupGlyph {
 
 /// Own control group glyph: a block with two blocks below it, joined by lines. Light blocks
 /// with a thin border, slightly rounded, over a soft shadow.
-pub fn cgroup_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn cgroup_glyph(painter: &egui::Painter, rect: Rect) {
     let scale = painter.pixels_per_point();
     let k = (rect.width() / 16.).floor().max(1.);
     let glyph = CgroupGlyph::new(k * scale);

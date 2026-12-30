@@ -24,6 +24,7 @@
 use egui::{Align, Color32, FontFamily, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke, pos2};
 
 use super::fonts;
+use super::glyphs::{self, Glyph};
 
 /// Fills the inclusive pixel rectangle `x0..=x1` × `y0..=y1`. Painted as a plain mesh: egui's
 /// rect tessellation feathers thin rectangles into line segments, which loses single pixels.
@@ -115,7 +116,7 @@ pub fn outline(painter: &Painter, x0: f32, y0: f32, x1: f32, y1: f32, color: Col
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Direction {
     Up,
     Down,
@@ -163,6 +164,26 @@ pub fn triangle(
     arrow_head(painter, at, length, 1., true, direction, color);
 }
 
+/// A chevron or a solid triangle; `length` and `stroke` in logical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) struct Arrow {
+    pub length: u8,
+    pub stroke: u8,
+    pub solid: bool,
+    pub direction: Direction,
+}
+
+impl Arrow {
+    fn columns(self, ppp: f32) -> Vec<(f32, f32)> {
+        chevron_columns(self.length.into(), self.stroke.into(), ppp)
+    }
+}
+
+/// Height of an arrow with these columns, from its open side to the tip.
+fn columns_height(columns: &[(f32, f32)]) -> f32 {
+    columns.iter().fold(0., |h: f32, c| h.max(c.1))
+}
+
 fn arrow_head(
     painter: &Painter,
     (x, y): (f32, f32),
@@ -172,10 +193,15 @@ fn arrow_head(
     direction: Direction,
     color: Color32,
 ) {
-    let color = super::palette::resolve(painter.ctx(), color);
+    let arrow = Arrow {
+        length: length as u8,
+        stroke: stroke as u8,
+        solid,
+        direction,
+    };
     let ppp = painter.ctx().pixels_per_point();
-    let columns = chevron_columns(length, stroke, ppp);
-    let height = columns.iter().fold(0., |h: f32, c| h.max(c.1));
+    let columns = arrow.columns(ppp);
+    let height = columns_height(&columns);
     // Centred on the logical box
     let logical_height = (length / 2.).ceil() - 1. + stroke;
     let along = |start: f32| (start * ppp + (length * ppp - columns.len() as f32) / 2.).round();
@@ -184,16 +210,25 @@ fn arrow_head(
         Direction::Up | Direction::Down => (along(x), across(y)),
         Direction::Left | Direction::Right => (across(x), along(y)),
     };
+    glyphs::paint_mask(painter, Glyph::Arrow(arrow), pos2(x / ppp, y / ppp), color);
+}
+
+/// Draws an arrow for the atlas, its first pixel at `min`.
+pub(super) fn arrow_glyph(painter: &Painter, min: Pos2, arrow: Arrow, ink: Color32) {
+    let ppp = painter.ctx().pixels_per_point();
+    let columns = arrow.columns(ppp);
+    let height = columns_height(&columns);
+    let (x, y) = ((min.x * ppp).round(), (min.y * ppp).round());
     for (i, &(near, far)) in columns.iter().enumerate() {
         let i = i as f32;
-        let near = if solid { 0. } else { near };
-        let (left, top, right, bottom) = match direction {
+        let near = if arrow.solid { 0. } else { near };
+        let (left, top, right, bottom) = match arrow.direction {
             Direction::Down => (i, near, i + 1., far),
             Direction::Up => (i, height - far, i + 1., height - near),
             Direction::Right => (near, i, far, i + 1.),
             Direction::Left => (height - far, i, height - near, i + 1.),
         };
-        mesh_rect(painter, x + left, y + top, x + right, y + bottom, color);
+        mesh_rect(painter, x + left, y + top, x + right, y + bottom, ink);
     }
 }
 

@@ -352,10 +352,7 @@ impl FlatList {
                     && let Some(icon) = &row.icon
                 {
                     let rect = Rect::from_min_size(pos2(x0 + 5., top + 2.), vec2(16., 16.));
-                    match icon {
-                        RowIcon::Service(_) => service_glyph(&cell, rect),
-                        _ => processes::row_icon(&cell, ui.ctx(), cx, icon, rect),
-                    }
+                    processes::row_icon(&cell, ui.ctx(), cx, icon, rect);
                     x = x0 + 23.;
                 }
                 match column.align {
@@ -499,7 +496,7 @@ impl Gear {
 }
 
 /// Own service glyph: a large gear and a small one in mesh.
-pub fn service_glyph(painter: &egui::Painter, rect: Rect) {
+pub(super) fn service_glyph(painter: &egui::Painter, rect: Rect) {
     let ppp = painter.pixels_per_point();
     let unit = rect.width() / 16.;
     let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);

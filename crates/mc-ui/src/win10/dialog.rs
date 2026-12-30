@@ -26,6 +26,7 @@ use egui::{
     pos2,
 };
 
+use super::glyphs::{self, Glyph};
 use super::{metrics as m, palette as pal};
 
 /// Where the user has dragged a dialog, as shifts from the centre.
@@ -213,7 +214,7 @@ pub fn progress(ui: &mut Ui, share: f32) {
 
 /// Win32 check box without a label; returns a response marked changed on toggle.
 pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
-    let (rect, mut response) = ui.allocate_exact_size(Vec2::splat(13.), Sense::click());
+    let (rect, mut response) = ui.allocate_exact_size(Vec2::splat(CHECK_BOX_SIZE), Sense::click());
     if response.clicked() {
         *on = !*on;
         response.mark_changed();
@@ -242,16 +243,24 @@ pub fn switch(ui: &mut Ui, on: &mut bool) -> Response {
         border,
     );
     if *on {
-        painter.line(
-            vec![
-                pos2(r.left() + 3., r.center().y),
-                pos2(r.left() + 5.5, r.bottom() - 3.5),
-                pos2(r.right() - 3., r.top() + 3.5),
-            ],
-            Stroke::new(1.5, pal::resolve(ui.ctx(), pal::TEXT)),
-        );
+        glyphs::paint_mask(painter, Glyph::Tick, r.min, pal::TEXT);
     }
     response
+}
+
+/// Side of a check box
+pub(super) const CHECK_BOX_SIZE: f32 = 13.;
+
+/// Mark of a check box `r`.
+pub(super) fn tick_glyph(painter: &egui::Painter, r: egui::Rect, ink: egui::Color32) {
+    painter.line(
+        vec![
+            pos2(r.left() + 3., r.center().y),
+            pos2(r.left() + 5.5, r.bottom() - 3.5),
+            pos2(r.right() - 3., r.top() + 3.5),
+        ],
+        Stroke::new(1.5, ink),
+    );
 }
 
 /// Check box border (own design)
