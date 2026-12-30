@@ -760,11 +760,14 @@ mod tests {
 
     #[test]
     fn gpu_text_is_lazy_and_expires_with_the_snapshot() {
+        use mc_magpie::magpie_types::gpus::TelemetryState;
         let readings = mc_magpie::synthetic_readings(3, 10);
         let mut gpu = mc_core::gpu::GpuSnapshot::default();
         let stats = gpu.processes.entry(100).or_default();
         stats.usage.percent = Some(0.);
+        stats.usage.state = TelemetryState::Available;
         stats.dedicated = Some(1024);
+        stats.dedicated_state = TelemetryState::Available;
         let mut table = TableView::new(TableKind::Apps, &mut Config::default());
         table.update(&readings, &gpu);
         let row = table.tree.find_by_key("processes/hlocal/p1/p100").unwrap();
@@ -793,6 +796,14 @@ mod tests {
                 .count(),
             1
         );
+
+        // A retained counter from an unusable observation cannot reuse the
+        // earlier measured formatting even if the bytes themselves match.
+        gpu.processes.get_mut(&100).unwrap().dedicated_state = TelemetryState::Stale;
+        table.update(&readings, &gpu);
+        assert!(table.gpu_cells[row][0].get().is_none());
+        assert_eq!(table.cell_text(Column::GpuDedicatedMemory, row, false), "—");
+        assert!(table.gpu_cells[row][0].get().is_some());
 
         gpu.processes.insert(100, Default::default());
         table.update(&readings, &gpu);
