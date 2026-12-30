@@ -97,6 +97,12 @@ message Memory {
   optional float uclk_mhz = 68;
   // Current per-pin data rate estimate in MT/s; absent for unavailable samples.
   optional uint64 estimated_rate_mts = 69;
+  // Host /proc/meminfo: independent GPU object and shrinkable pool RAM, bytes.
+  optional uint64 gpu_active = 70;
+  optional uint64 gpu_reclaim = 71;
+  // Host sysfs: all zram devices observed successfully (zero if there are none).
+  // Legacy zram_mem_used may be partial; never relabel it as verified.
+  optional uint64 zram_mem_used_verified = 72;
 }
 
 message ZramStats {

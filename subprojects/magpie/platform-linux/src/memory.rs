@@ -18,6 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
@@ -36,34 +37,52 @@ fn parse_mm_stat(mm_stat: &str) -> Option<ZramStats> {
     })
 }
 
-fn read_mm_stat(device: &str) -> Option<ZramStats> {
-    parse_mm_stat(&std::fs::read_to_string(format!("/sys/block/{device}/mm_stat")).ok()?)
-}
-
-/// Read zram compression statistics from /sys/block/zram*/mm_stat
-/// Aggregates stats across all zram devices
-fn read_zram_stats(memory: &mut Memory) {
-    // Reset zram values (default to 0 if no zram devices found)
+/// Sample each zram block device once. Keep the existing partial legacy
+/// totals but only publish the verified value if every device was readable.
+fn read_zram_stats(memory: &mut Memory, sys_block: &std::path::Path) -> HashMap<String, ZramStats> {
     memory.zram_orig_size = 0;
     memory.zram_compr_size = 0;
     memory.zram_mem_used = 0;
-
-    let Ok(paths) = glob("/sys/block/zram*/mm_stat") else {
-        return;
+    memory.zram_mem_used_verified = None;
+    let mut devices = HashMap::new();
+    let Ok(entries) = std::fs::read_dir(sys_block) else {
+        return devices;
     };
-
-    for path in paths.filter_map(Result::ok) {
-        let Some(stats) = std::fs::read_to_string(&path)
+    let mut complete = true;
+    for entry in entries {
+        let Ok(disk) = entry else {
+            complete = false;
+            continue;
+        };
+        let name = disk.file_name();
+        let Some(name) = name.to_str().filter(|name| is_zram_name(name)) else {
+            continue;
+        };
+        let Some(stats) = std::fs::read_to_string(disk.path().join("mm_stat"))
             .ok()
             .as_deref()
             .and_then(parse_mm_stat)
         else {
+            complete = false;
             continue;
         };
-        memory.zram_orig_size += stats.orig_data_size;
-        memory.zram_compr_size += stats.compr_data_size;
-        memory.zram_mem_used += stats.mem_used_total;
+        devices.insert(name.to_owned(), stats);
+        let Some((orig, compr, used)) = memory
+            .zram_orig_size
+            .checked_add(stats.orig_data_size)
+            .zip(memory.zram_compr_size.checked_add(stats.compr_data_size))
+            .zip(memory.zram_mem_used.checked_add(stats.mem_used_total))
+            .map(|((orig, compr), used)| (orig, compr, used))
+        else {
+            complete = false;
+            continue;
+        };
+        memory.zram_orig_size = orig;
+        memory.zram_compr_size = compr;
+        memory.zram_mem_used = used;
     }
+    memory.zram_mem_used_verified = complete.then_some(memory.zram_mem_used);
+    devices
 }
 
 /// Decodes the octal escapes (`\040` for a space) the kernel uses in /proc/swaps names.
@@ -116,13 +135,17 @@ fn parse_proc_swaps(swaps: &str) -> Vec<SwapDevice> {
 }
 
 /// `zram0` for `/dev/zram0`; `None` for anything that is not a zram block device.
-fn zram_device_name(swap_name: &str) -> Option<&str> {
-    let device = swap_name.strip_prefix("/dev/")?;
-    let index = device.strip_prefix("zram")?;
-    (!index.is_empty() && index.bytes().all(|b| b.is_ascii_digit())).then_some(device)
+fn is_zram_name(name: &str) -> bool {
+    name.strip_prefix("zram")
+        .is_some_and(|index| !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit()))
 }
 
-fn read_swap_devices(memory: &mut Memory) {
+fn zram_device_name(swap_name: &str) -> Option<&str> {
+    let device = swap_name.strip_prefix("/dev/")?;
+    is_zram_name(device).then_some(device)
+}
+
+fn read_swap_devices(memory: &mut Memory, zram: &HashMap<String, ZramStats>) {
     memory.swap_devices = match std::fs::read_to_string("/proc/swaps") {
         Ok(swaps) => parse_proc_swaps(&swaps),
         Err(e) => {
@@ -131,7 +154,7 @@ fn read_swap_devices(memory: &mut Memory) {
         }
     };
     for device in &mut memory.swap_devices {
-        device.zram = zram_device_name(&device.name).and_then(read_mm_stat);
+        device.zram = zram_device_name(&device.name).and_then(|name| zram.get(name).cloned());
     }
 }
 
@@ -254,6 +277,10 @@ fn refresh_memory(memory: &mut Memory) {
         std::path::Path::new("/sys/class/hwmon"),
         &["DRAM", "VDIMM", "VDDRAM", "DDR", "DRAM Voltage"],
     );
+    memory.gpu_active = None;
+    memory.gpu_reclaim = None;
+    memory.zram_mem_used_verified = None;
+    memory.sec_page_tables = 0;
     let meminfo = match std::fs::read_to_string("/proc/meminfo") {
         Ok(meminfo) => meminfo,
         Err(e) => {
@@ -262,15 +289,35 @@ fn refresh_memory(memory: &mut Memory) {
         }
     };
 
+    update_meminfo(memory, &meminfo);
+    let zram = read_zram_stats(memory, std::path::Path::new("/sys/block"));
+    read_swap_devices(memory, &zram);
+    read_zswap_enabled(memory);
+    update_zfs_arc_usage(memory);
+}
+
+fn update_meminfo(memory: &mut Memory, meminfo: &str) {
+    memory.gpu_active = None;
+    memory.gpu_reclaim = None;
+    memory.sec_page_tables = 0;
     for line in meminfo.trim().lines() {
         let mut split = line.split_whitespace();
         let key = split.next().map_or("", |s| s);
-        let value = split
+        let bytes = split
             .next()
-            .map_or("", |s| s)
-            .parse::<u64>()
-            .map_or(0, |v| v)
-            * 1024;
+            .and_then(|value| value.parse::<u64>().ok())
+            .and_then(|value| value.checked_mul(1024));
+        // New optional counters remain unknown on invalid units or overflow.
+        if key == "GPUActive:" || key == "GPUReclaim:" {
+            let value = bytes.filter(|_| split.next() == Some("kB") && split.next().is_none());
+            if key == "GPUActive:" {
+                memory.gpu_active = value;
+            } else {
+                memory.gpu_reclaim = value;
+            }
+            continue;
+        }
+        let value = bytes.unwrap_or(0);
 
         match key {
             "MemTotal:" => memory.mem_total = value,
@@ -303,7 +350,7 @@ fn refresh_memory(memory: &mut Memory) {
             "SUnreclaim:" => memory.s_unreclaim = value,
             "KernelStack:" => memory.kernel_stack = value,
             "PageTables:" => memory.page_tables = value,
-            "SecMemTables:" => memory.sec_page_tables = value,
+            "SecPageTables:" => memory.sec_page_tables = value,
             "NFS_Unstable:" => memory.nfs_unstable = value,
             "Bounce:" => memory.bounce = value,
             "WritebackTmp:" => memory.writeback_tmp = value,
@@ -333,11 +380,6 @@ fn refresh_memory(memory: &mut Memory) {
             _ => (),
         }
     }
-
-    read_zram_stats(memory);
-    read_swap_devices(memory);
-    read_zswap_enabled(memory);
-    update_zfs_arc_usage(memory);
 }
 
 pub fn read_memory_device_info(devices: &mut Vec<MemoryDevice>) -> u64 {
@@ -693,6 +735,63 @@ mod tests {
         assert_eq!(zram_device_name("/swap/zram0"), None);
         assert_eq!(zram_device_name("/dev/zram0p1"), None);
         assert_eq!(zram_device_name("/swapfile"), None);
+    }
+
+    #[test]
+    fn gpu_meminfo_and_secondary_page_tables_use_kernel_abi() {
+        let mut memory = Memory::default();
+        update_meminfo(
+            &mut memory,
+            "MemTotal: 1048576 kB\nSecPageTables: 1337 kB\nGPUActive: 1024 kB\nGPUReclaim: 0 kB\n",
+        );
+        assert_eq!(memory.sec_page_tables, 1337 * 1024);
+        assert_eq!(memory.gpu_active, Some(1024 * 1024));
+        assert_eq!(memory.gpu_reclaim, Some(0));
+        update_meminfo(
+            &mut memory,
+            "SecMemTables: 100 kB\nGPUActive: 18446744073709551615 kB\nGPUReclaim: 1 MB\n",
+        );
+        assert_eq!(memory.sec_page_tables, 0);
+        assert_eq!(memory.gpu_active, None);
+        assert_eq!(memory.gpu_reclaim, None);
+        update_meminfo(&mut memory, "MemTotal: 1048576 kB\n");
+        assert_eq!(memory.gpu_active, None);
+        assert_eq!(memory.gpu_reclaim, None);
+    }
+
+    #[test]
+    fn zram_verified_total_is_atomic_not_partial() {
+        let root = std::env::temp_dir().join(format!("magpie-zram-total-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let mut memory = Memory::default();
+        assert!(read_zram_stats(&mut memory, &root).is_empty());
+        assert_eq!(memory.zram_mem_used_verified, Some(0));
+        std::fs::create_dir(root.join("zram0")).unwrap();
+        std::fs::write(root.join("zram0/mm_stat"), "1 2 300 4").unwrap();
+        std::fs::create_dir(root.join("zram1")).unwrap();
+        let devices = read_zram_stats(&mut memory, &root);
+        assert_eq!(devices["zram0"].mem_used_total, 300);
+        assert_eq!(memory.zram_mem_used, 300);
+        assert_eq!(memory.zram_mem_used_verified, None);
+        std::fs::write(root.join("zram1/mm_stat"), "1 2 600 4").unwrap();
+        std::fs::create_dir(root.join("zram-malformed")).unwrap();
+        let devices = read_zram_stats(&mut memory, &root);
+        assert_eq!(devices.len(), 2);
+        assert_eq!(devices["zram1"].mem_used_total, 600);
+        assert_eq!(memory.zram_mem_used_verified, Some(900));
+        std::fs::write(root.join("zram1/mm_stat"), "1 2 18446744073709551615").unwrap();
+        read_zram_stats(&mut memory, &root);
+        assert_eq!(memory.zram_mem_used_verified, None);
+        std::fs::write(root.join("zram1/mm_stat"), "malformed").unwrap();
+        read_zram_stats(&mut memory, &root);
+        assert_eq!(memory.zram_mem_used_verified, None);
     }
 
     #[test]
