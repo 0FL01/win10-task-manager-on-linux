@@ -34,6 +34,8 @@ Choose your theme in **View → Theme → Light / Dark / System**.
   NVTOP project
 * See a breakdown of resource usage by app, process tree and control group (native cgroup v2),
   with collapsed rows showing branch totals.
+* Inspect independently reported memory counters in Processes → System (non-additive), and navigate
+  between verified service control groups and Services.
 * Familiar interface in the style of the Windows 10 Task Manager (Processes, Performance, Details and Services tabs),
   re-created clean-room from measurements; compact "Fewer details" view for simple monitoring
 * Optional search in Processes and Services: press Ctrl+F or choose View → Search, then Esc to
@@ -269,8 +271,14 @@ limitations or guarantee that a particular Flatpak build is functional.
 
 ### GPU monitoring
 
-Processes includes GPU and GPU engine by default; the header menu also exposes total,
-dedicated and shared GPU memory. Details offers the four GPU columns through its header menu.
+Processes includes GPU, dedicated GPU memory and GPU engine by default. The header menu also
+exposes total and shared GPU memory; Details offers the four GPU columns through its header menu.
+Process Memory retains the existing estimated resident-memory metric. The read-only System section
+shows the machine's used-memory estimate and separately reported process-memory sum, kernel allocations,
+zram allocator memory and GPU RAM counters where the host kernel reports them. These rows are
+non-additive: shared mappings, reclaimable file pages and GPU counters may overlap. Missing optional
+counters are not treated as zero. Collection uses the host daemon's memory sample, including Flatpak;
+it does not request additional privileges or evict caches.
 Performance shows each adapter with selectable engine graphs, separate memory graphs,
 available sensors/driver metadata, copy and graph summary (Ctrl+M or double-click).
 

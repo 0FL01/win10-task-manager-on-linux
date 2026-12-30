@@ -1,5 +1,7 @@
 # Memory that no process accounts for (2026-12-30)
 
+> Historical proposal by [imakiri](https://github.com/imakiri), submitted in [PR #21](https://github.com/0FL01/win10-task-manager-on-linux/pull/21). The text below records the original observations and proposed design, not the behavior of the standalone port. See the qualification amendment at the end.
+
 **Problem.** The sum of the processes was about 10 GiB below the used memory of the machine. Most of
 the gap was RAM that the GPU driver uses for buffers (`GPUActive` in `/proc/meminfo`, 10.7 GiB): the
 kernel counts it in no process's RSS. The rest is kernel memory and zram.
@@ -44,3 +46,34 @@ kernel counts it in no process's RSS. The rest is kernel memory and zram.
 - The Details tab shows the memory of the process alone.
 - Restarting a service has no check of what depends on it: `plasma-kwin_wayland.service` is bound to
   the target of the whole session.
+
+## Independent qualification amendment
+
+The original observations above describe the submitted PR, not the standalone implementation.
+The existing process metric estimates residence using anonymous and shmem RSS plus an approximate
+share of file-backed RSS, with a plain RSS fallback. Even exact PSS includes reclaimable file
+pages. MemAvailable is an estimate, and DRM residency may overlap mapped RAM or other clients.
+The original additive partition, inferred Other and per-process GPU RAM addition do not follow
+from these counters. Preserve the observed host counters independently, with a visible
+non-additive heading, including when ordinary type grouping is disabled.
+
+The proposed global cache action does not release only GPU pages: the Linux kernel documents
+`drop_caches=2` as a system-wide reclaim of reclaimable kernel slab. Privileged GPU owner
+inventory likewise cannot establish exclusive physical ownership. Both are excluded. The owner
+chose the **standalone** PR21 port: PR20's swap return helper/action, dialog changes, new default
+Swap column and expanded group display changes are not included.
+
+Optional GPUActive, GPUReclaim and zram allocator counters are sampled by the host daemon,
+preserving absent/zero distinction and Flatpak scope; the wire additions are optional. Zram
+allocator bytes include allocator overhead and need not belong to swap. Keep the existing process
+memory metric unchanged in every tab. Reject inconsistent amdgpu residence instead of capping it
+to a guessed regional allocation; legitimate eviction between preferred and current placements
+must not be treated as overcount by itself.
+
+Service/cgroup links use the observed main PID and manager context. Navigation follows a stable
+row key through sort/filter/snapshot changes. The dense Services list retains the lightweight
+existing glyph rather than adopting the slower dual-gear mesh.
+
+See the [standalone port qualification contract](../goals/2026-12-30-pr21-standalone.md).
+The independently tested stacked candidate is historical evidence only, not a qualification of
+this different code tree.
