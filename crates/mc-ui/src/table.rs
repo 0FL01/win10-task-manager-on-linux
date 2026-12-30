@@ -29,8 +29,8 @@ use egui::{Key, Sense, Ui, Vec2};
 use mc_core::config::{Config, SortOrder};
 use mc_core::format::{DataType, to_human_readable_nice};
 use mc_core::table::{
-    Column, ColumnTotals, Node, RowIcon, RowKind, Tree, Usage, ViewOptions, VisibleRow,
-    toggle_expanded,
+    Column, ColumnTotals, Node, RowIcon, RowKind, SYSTEM_SECTION_KEY, Tree, Usage, ViewOptions,
+    VisibleRow, outside_memory_name, toggle_expanded,
 };
 use mc_magpie::{Readings, Request};
 
@@ -56,6 +56,9 @@ pub struct TableView {
     pub(crate) hide_swap: bool,
     pub(crate) totals: ColumnTotals,
     pub(crate) scroll_to: Option<usize>,
+    /// A navigation target survives a new snapshot/sort before the next paint.
+    pub(crate) reveal_key: Option<String>,
+    host: mc_magpie::host::Host,
     /// Capacities used for heat levels (bytes)
     pub(crate) mem_total: u64,
     pub(crate) swap_total: u64,
@@ -71,6 +74,10 @@ pub struct TableView {
 
 fn sort_from_config(config: &Config, kind: TableKind) -> (Option<Column>, SortOrder) {
     let (name, order) = match kind {
+        // Until the user picks a sort: the largest users of memory first
+        TableKind::Apps if config.apps_page_sorting_column_name.is_empty() => {
+            return (Some(Column::Memory), SortOrder::Descending);
+        }
         TableKind::Apps => (
             &config.apps_page_sorting_column_name,
             config.apps_page_sorting_order,
@@ -120,6 +127,8 @@ impl TableView {
             hide_swap: false,
             totals: ColumnTotals::default(),
             scroll_to: None,
+            reveal_key: None,
+            host: Default::default(),
             mem_total: 0,
             swap_total: 0,
             gpu_mem_total: None,
@@ -138,19 +147,27 @@ impl TableView {
             .selected_node()
             .filter(|node| node.kind == RowKind::Process)
             .map(|node| (node.pid, node.process_start_time_ticks));
+        self.host = readings.host.clone();
         self.tree = match self.kind {
-            TableKind::Apps => Tree::apps(readings),
+            TableKind::Apps => {
+                let mut tree = Tree::apps(readings);
+                tree.add_system(readings, gpu);
+                tree
+            }
             TableKind::Services => Tree::services(readings),
         };
         // A reused PID is not the process the user selected on the previous snapshot.
-        if selected_process.is_some_and(|identity| {
-            self.selected_node().is_none_or(|node| {
-                node.kind != RowKind::Process
-                    || (node.pid, node.process_start_time_ticks) != identity
+        if (self.selected.is_some() && self.selected_node().is_none())
+            || selected_process.is_some_and(|identity| {
+                self.selected_node().is_none_or(|node| {
+                    node.kind != RowKind::Process
+                        || (node.pid, node.process_start_time_ticks) != identity
+                })
             })
-        }) {
+        {
             self.selected = None;
             self.scroll_to = None;
+            self.reveal_key = None;
         }
         drop(stage);
         let stage = Span::new(Phase::TableGpu);
@@ -192,6 +209,7 @@ impl TableView {
                     "apps" => i18n("Apps"),
                     "cgroups" => i18n("Control groups"),
                     "processes" => i18n("Processes"),
+                    SYSTEM_SECTION_KEY => i18n("System (non-additive)"),
                     "user" => i18n("User Services"),
                     "system" => i18n("System Services"),
                     _ => continue,
@@ -205,6 +223,8 @@ impl TableView {
             {
                 // Synthetic bucket: a real cgroup's literal name is never localized.
                 node.name = i18n("Unknown");
+            } else if node.kind == RowKind::OutsideMemory && node.pid == 0 {
+                node.name = outside_memory_name(&node.key, &self.host.name);
             }
         }
         for cells in self.gpu_cells.iter_mut().flatten() {
@@ -219,6 +239,81 @@ impl TableView {
 
     pub fn node(&self, key: &str) -> Option<&Node> {
         self.tree.find_by_key(key).map(|i| &self.tree.nodes[i])
+    }
+
+    fn service_group_rows(&self) -> impl Iterator<Item = (&Node, &String)> {
+        self.tree
+            .nodes
+            .iter()
+            .filter(|node| matches!(node.icon, RowIcon::Service(_)))
+            .filter_map(|node| Some((node, node.linked_service.as_ref()?)))
+    }
+
+    /// Services that have a control group here.
+    pub(crate) fn service_groups(&self) -> HashSet<String> {
+        self.service_group_rows()
+            .map(|(_, service)| service.clone())
+            .collect()
+    }
+
+    /// Expands the control group of a service with everything above it, selects it and brings it
+    /// into view.
+    pub(crate) fn open_service_group(&mut self, service: &str) {
+        let Some(key) = self
+            .service_group_rows()
+            .find(|(_, linked)| *linked == service)
+            .map(|(node, _)| node.key.clone())
+        else {
+            return;
+        };
+        // The keys of the groups above are prefixes of the key
+        self.expanded.remove("!cgroups");
+        let above: Vec<String> = self
+            .tree
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.kind == RowKind::Cgroup
+                    && key
+                        .strip_prefix(&node.key)
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+            })
+            .map(|node| node.key.clone())
+            .collect();
+        self.reveal(above, key);
+    }
+
+    /// Expands the branch of a row down to the process that uses the most of a resource itself,
+    /// selects it and brings it into view. Returns `false` if there is none.
+    pub(crate) fn open_largest_user(&mut self, key: &str, column: Column) -> bool {
+        let way = self
+            .tree
+            .find_by_key(key)
+            .filter(|&index| self.tree.nodes[index].kind != RowKind::OutsideMemory)
+            .and_then(|index| self.tree.way_to_largest_user(index, column));
+        let Some(way) = way else {
+            return false;
+        };
+        // The user too, if it has children: then its row shows its own usage, not the branch
+        let keys: Vec<String> = way
+            .iter()
+            .map(|&index| &self.tree.nodes[index])
+            .filter(|node| !node.children.is_empty())
+            .map(|node| node.key.clone())
+            .collect();
+        let target = self.tree.nodes[way[way.len() - 1]].key.clone();
+        self.reveal(keys, target);
+        true
+    }
+
+    /// Expands rows, then selects one and brings it into view.
+    fn reveal(&mut self, expand: Vec<String>, key: String) {
+        self.expanded.extend(expand);
+        self.expanded_version += 1;
+        self.rows_dirty = true;
+        self.scroll_to = None;
+        self.reveal_key = Some(key.clone());
+        self.selected = Some(key);
     }
 
     pub fn selected_node(&self) -> Option<&Node> {
@@ -492,9 +587,7 @@ impl TableView {
 pub fn row_icon(ui: &mut Ui, cx: &mut Cx, icon: &RowIcon, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
     match icon {
-        RowIcon::Service(_) => {
-            crate::win10::flatlist::gear(ui.painter(), rect, crate::win10::palette::SERVICES_ICON)
-        }
+        RowIcon::Service(_) => crate::win10::flatlist::service_glyph(ui.painter(), rect),
         _ => crate::win10::processes::row_icon(ui.painter(), ui.ctx(), cx, icon, rect),
     }
 }
@@ -502,6 +595,50 @@ pub fn row_icon(ui: &mut Ui, cx: &mut Cx, icon: &RowIcon, size: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn processes_are_sorted_by_memory_until_another_sort_is_picked() {
+        let sort = |config: &mut Config| {
+            let options = TableView::new(TableKind::Apps, config).options;
+            (options.sort_column, options.sort_order)
+        };
+        let mut config = Config::default();
+        assert_eq!(
+            sort(&mut config),
+            (Some(Column::Memory), SortOrder::Descending)
+        );
+        config.apps_page_sorting_column_name = "name".into();
+        config.apps_page_sorting_order = SortOrder::Ascending;
+        assert_eq!(
+            sort(&mut config),
+            (Some(Column::Name), SortOrder::Ascending)
+        );
+    }
+
+    #[test]
+    fn disappeared_system_selection_and_pending_reveal_do_not_return() {
+        let mut r = mc_magpie::synthetic_readings(0, 10);
+        r.outside_memory = Some(Default::default());
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&r, &Default::default());
+        let key = table
+            .tree
+            .nodes
+            .iter()
+            .find(|row| row.kind == RowKind::OutsideMemory)
+            .expect("system row")
+            .key
+            .clone();
+        table.reveal(vec![], key.clone());
+        assert_eq!(table.selected.as_deref(), Some(key.as_str()));
+        r.outside_memory = None;
+        table.update(&r, &Default::default());
+        assert_eq!(table.selected, None);
+        assert_eq!(table.reveal_key, None);
+        r.outside_memory = Some(Default::default());
+        table.update(&r, &Default::default());
+        assert_eq!(table.selected, None);
+    }
 
     #[test]
     fn process_selection_does_not_follow_a_reused_pid() {

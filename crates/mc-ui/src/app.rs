@@ -489,6 +489,20 @@ impl App {
         }
     }
 
+    /// Selected row of the Processes tab while it is open, and whether the row is expanded (tests).
+    pub fn selected_process_row_for_test(&self) -> Option<(String, bool)> {
+        let key = self.apps.selected.clone()?;
+        let expanded = self.apps.expanded.contains(&key);
+        (self.page == MainPage::Processes).then_some((key, expanded))
+    }
+
+    /// Selected row of the Services tab while it is open (tests).
+    pub fn selected_service_for_test(&self) -> Option<String> {
+        (self.page == MainPage::Services)
+            .then(|| self.services_view.selected_key())
+            .flatten()
+    }
+
     /// Adjusts the in-memory settings (tests and benchmarks).
     pub fn configure_for_test(&mut self, f: impl FnOnce(&mut Config)) {
         f(&mut self.config);
@@ -586,6 +600,7 @@ impl App {
             self.details.update(&readings, &gpu);
             drop(stage);
             let _stage = Span::new(Phase::ServicesViewUpdate);
+            self.services_view.set_groups(self.apps.service_groups());
             self.services_view.update(&self.services);
         }
         self.grid_offset = self.grid_offset.wrapping_add(1);
@@ -945,8 +960,27 @@ impl App {
             }
             Command::CopyText(text) => ctx.copy_text(text),
             Command::OpenUrl(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
-            Command::OpenDialog(dialog) => self.dialogs.open(dialog, &self.magpie),
+            Command::OpenDialog(dialog) => {
+                if !matches!(&dialog, Dialog::ProcessDetails(key) if self.apps.node(key).is_some_and(|node| {
+                    node.kind == mc_core::table::RowKind::OutsideMemory
+                        || node.key == mc_core::table::SYSTEM_SECTION_KEY
+                })) {
+                    self.dialogs.open(dialog, &self.magpie);
+                }
+            }
             Command::SetPage(page) => self.set_page(page),
+            Command::GoToService(key) => {
+                self.set_page(MainPage::Services);
+                self.services_view.go_to(key);
+            }
+            Command::GoToServiceGroup(service) => {
+                self.set_page(MainPage::Processes);
+                self.processes.clear_filter_for_navigation(
+                    &mut self.apps,
+                    self.config.apps_page_group_by_type,
+                );
+                self.apps.open_service_group(&service);
+            }
             Command::SetAlwaysOnTop(enabled) => match self.always_on_top.mode {
                 AlwaysOnTopMode::Viewport => {
                     ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(if enabled {
@@ -1283,6 +1317,8 @@ impl App {
                 }
                 if pressed(ctrl(Key::I))
                     && let Some(node) = table.selected_node()
+                    && node.kind != mc_core::table::RowKind::OutsideMemory
+                    && node.key != mc_core::table::SYSTEM_SECTION_KEY
                 {
                     let dialog = if node.service.is_some()
                         && node.kind == mc_core::table::RowKind::Service
@@ -3280,6 +3316,67 @@ mod tests {
             repeat: false,
             modifiers,
         }
+    }
+
+    #[test]
+    fn read_only_system_rows_cannot_open_process_properties_or_actions() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        let mut readings = mc_magpie::synthetic_readings(0, 20);
+        readings.outside_memory = Some(Default::default());
+        app.apply_readings(readings);
+        let keys = app
+            .apps
+            .tree
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.kind == mc_core::table::RowKind::OutsideMemory
+                    || node.key == mc_core::table::SYSTEM_SECTION_KEY
+            })
+            .map(|node| node.key.clone())
+            .collect::<Vec<_>>();
+        assert!(keys.len() >= 2);
+        for key in keys {
+            app.apps.selected = Some(key.clone());
+            assert!(app.apps.selected_pids().is_empty());
+            assert!(
+                app.apps
+                    .process_action(Request::TerminateProcesses)
+                    .is_none()
+            );
+            app.execute(&ctx, Command::OpenDialog(Dialog::ProcessDetails(key)));
+            assert!(!app.dialogs.any_open());
+        }
+    }
+
+    #[test]
+    fn service_group_navigation_survives_a_previous_process_search() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        let mut r = mc_magpie::synthetic_readings(0, 20);
+        for path in r.process_cgroups.values_mut() {
+            *path = "/system.slice/sshd.service".into();
+        }
+        let key = "cgroups/hlocal/csystem.slice/csshd.service";
+        app.apply_readings(r);
+        pass(&ctx, &mut app, vec![]);
+        pass(
+            &ctx,
+            &mut app,
+            vec![
+                filter_key(Key::F, Modifiers::COMMAND),
+                Event::Text("sshd".into()),
+            ],
+        );
+        assert_eq!(app.table_filter_query(), Some("sshd"));
+        app.execute(&ctx, Command::GoToService("system/s1".into()));
+        pass(&ctx, &mut app, vec![]);
+        app.execute(&ctx, Command::GoToServiceGroup("system/s1".into()));
+        pass(&ctx, &mut app, vec![]);
+        assert!(app.table_filter.is_none());
+        assert_eq!(app.apps.selected.as_deref(), Some(key));
+        assert!(app.apps.expanded.contains(key));
     }
 
     #[test]

@@ -371,7 +371,9 @@ pub fn fatal_dialog(ctx: &Context, message: &str, commands: &mut Vec<Command>) {
 }
 
 fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Node>) -> bool {
-    let Some(node) = node else {
+    let Some(node) = node.filter(|node| {
+        node.kind != RowKind::OutsideMemory && node.key != mc_core::table::SYSTEM_SECTION_KEY
+    }) else {
         return false;
     };
     let h = |v: f32, t: DataType| to_human_readable_nice(v, &t);
@@ -392,6 +394,7 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
             RowKind::App => i18n("App"),
             RowKind::Cgroup => i18n("Control group"),
             RowKind::Process => i18n("Process"),
+            RowKind::OutsideMemory => i18n("Memory"),
         };
         let id_label = match node.kind {
             RowKind::App => i18n("App ID"),
@@ -458,6 +461,13 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
                     (
                         i18n("GPU Memory"),
                         usage.gpu.memory.map_or_else(
+                            || "—".into(),
+                            |value| h(value as f32, DataType::MemoryBytes),
+                        ),
+                    ),
+                    (
+                        i18n("Dedicated GPU memory"),
+                        usage.gpu.dedicated.map_or_else(
                             || "—".into(),
                             |value| h(value as f32, DataType::MemoryBytes),
                         ),
