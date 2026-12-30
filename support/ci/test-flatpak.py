@@ -10,6 +10,8 @@ import subprocess as sp
 import sys
 import time
 
+from outside_memory_contract import verify_outside_memory
+
 app='io.github.taskmanager.TaskManager//stable'
 env=os.environ.copy()
 env['NO_AT_BRIDGE']='1'
@@ -114,12 +116,9 @@ with sp.Popen(['sleep','80'],env=env) as sentinel:
             assert not last['process_cgroups'], 'sandbox procfs must not be joined to host PIDs'
             for sample in samples:
                 reading=json.loads(sample.read_text())
-                memory=reading['mem_info']
-                # Preserve the three optional scalars from the same host IPC reply.
-                expected={'gpu':memory['gpu_active'], 'gpu_pool':memory['gpu_reclaim'],
-                          'zram':memory['zram_mem_used_verified']}
-                assert reading['outside_memory']==expected, 'outside memory must come from host IPC'
-                assert all(x is None or (type(x) is int and x>=0) for x in expected.values())
+                # Startup samples may be reduced/incomplete. The final settled
+                # sample must contain the same optional fields as host IPC.
+                verify_outside_memory(reading, settled=sample==samples[-1])
             if opts.hwmon_fixture:
                 temps={r['temp_index']:r['input_millicelsius'] for r in last['temperatures']}
                 fans={r['fan_index']:r['rpm'] for r in last['fans']}
