@@ -19,6 +19,10 @@ test -x "$daemon"
 # the real installed daemon name. A renamed wrapper would silently skip them.
 test "$(basename "$(realpath "$daemon")")" = missioncenter-magpie
 readelf -h "$daemon" >/dev/null
+# The profile may contain symlinks to several packages. Inspect the actual
+# Task Manager store output, not unrelated profile dependencies.
+package_root=$(dirname "$(dirname "$(realpath "$app")")")
+python3 "$root_dir/support/ci/verify-no-swap-helper.py" --root "$package_root" "$app" "$daemon"
 for soname in libdrm.so.2 libdrm_amdgpu.so.1 libudev.so.1; do
     library="$prefix/lib/taskmanager/gpu/$soname"
     test -s "$library"
@@ -160,6 +164,14 @@ for file in files:
         raise SystemExit("Missing per-core CPU data in IPC snapshot")
     if not reading.get("mem_info", {}).get("mem_total", 0) > 0:
         raise SystemExit("Missing live memory total in IPC snapshot")
+    memory = reading["mem_info"]
+    expected = {"gpu": memory["gpu_active"], "gpu_pool": memory["gpu_reclaim"],
+                "zram": memory["zram_mem_used_verified"]}
+    if reading["outside_memory"] != expected:
+        raise SystemExit("Native outside-memory counters differ from the host IPC reply")
+    if any(value is not None and (type(value) is not int or value < 0)
+           for value in expected.values()):
+        raise SystemExit("Invalid native optional outside-memory counter")
     processes = reading.get("running_processes")
     if not isinstance(processes, dict):
         raise SystemExit("Missing process map in IPC snapshot")

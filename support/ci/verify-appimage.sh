@@ -65,6 +65,8 @@ grep -Fq 'Icon=io.github.taskmanager.TaskManager' "${desktops[0]}"
 
 test -x "$extracted/shared/bin/taskmanager"
 test -x "$extracted/shared/bin/missioncenter-magpie"
+python3 "$root_dir/support/ci/verify-no-swap-helper.py" --root "$extracted" \
+    "$extracted/shared/bin/taskmanager" "$extracted/shared/bin/missioncenter-magpie"
 # Check the actual dlopen SONAME in sharun's library path, not an arbitrary
 # matching filename elsewhere in the tree or a symlink to a host library.
 bundled_library() {
