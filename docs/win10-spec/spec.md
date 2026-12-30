@@ -241,9 +241,26 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
     ≥ 50 % `#ffb63e`, ≥ 80 % `#ff9a3c`. Capacity: CPU % as is; memory/swap/GPU memory of their
     totals; disk relative to 100 MB/s; network relative to 100 Mbit/s.
   - Separators `#ead5a0` also left of the first heat column (x 235) and after the last (x 527).
-- Columns: Name + visible numeric columns (default CPU, Memory, Disk, Network; header context
-  menu adds PID, Swap, GPU, GPU Memory); widths 234 / 72, resizable by dragging separators.
+- Columns: Name + visible numeric columns (measured CPU, Memory, Disk, Network; the default also
+  shows GPU, dedicated GPU memory and GPU engine, own design; header context menu adds PID, Swap,
+  total and shared GPU memory). Measured Name width 234 / numeric width 72, with own-design wider
+  GPU columns. Resizable by dragging separators; preserve explicit saved widths and column choices.
   Clicking a header sorts (numeric columns start descending, Name ascending).
+  Until the user picks a sort, the Processes list sorts by Memory descending (own design).
+- Section "System (non-additive)" (own design), after Apps: the host row uses Performance memory
+  and CPU totals and remains readable when expanded. Children are independent observations: sum of
+  estimated process memory, unreclaimable slab, page tables, kernel stacks, per-CPU allocations,
+  and optional host GPUActive, GPUReclaim and zram allocator counters. These rows are not a physical
+  RAM partition. No inferred Other, per-process GPU RAM addition, privileged owner scan or global
+  cache eviction; memory-only rows show dashes for unrelated columns.
+  Missing optional counters omit the row; a measured zero is distinct from absence. The System
+  warning remains visible with Group by type disabled. The host network rate uses the separate
+  measured physical-interface rate, not per-PID TCP visibility. System rows do not target processes
+  or expose process actions. Elided System names have a full-name tooltip.
+- Double click on a numeric resource cell of a branch (own design): identifies the largest individual
+  measured process, rather than the largest subtree. Reveals by stable key across updates; ordinary
+  Name double click retains expansion behavior. Service/cgroup links require a verified main PID
+  in the observed group's membership and the matching manager context, not a unit name alone.
 - Name cell indent: + 22 px per tree level (expander, icon and text move together).
 - Sections (own design except Apps): "Apps", each app with its associated process trees;
   "Control groups", the cgroup v2 tree from the root group, which is named after the machine,
@@ -282,12 +299,14 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   to 12 px. Per-process values remain rates from the gatherer's TCP socket counters
   (`mc-magpie::sockets`, no privileges: netlink sock_diag counters + `/proc/<pid>/fd`; loopback
   counted for the client side only; UDP and other users' processes not visible); the tooltip
-  says so. If sock_diag is unavailable cells show "—" and the tooltip explains why.
+  says so. If sock_diag is unavailable per-process cells show "—" and the tooltip explains why;
+  the System host row can still show independently observed finite, nonnegative physical-interface rates.
 - Header summary background (own design): none at normal load; the summary text turns `#c42b1c`
   when the column total ≥ 90 %.
 - Selection (own design, Win32 list): fill `#cce8ff`, hover `#e5f3ff`.
-- Group headers ("Apps (n)", "Background processes (n)"), own design: 12 px `#1e3287` at x 9, row
-  height 28 px, no heat fill. View → Group by type off hides them (top-level rows flatten).
+- Group headers ("Apps (n)", "Control groups (n)", "Processes (n)"), own design: 12 px `#1e3287` at
+  x 9, row height 28 px, no heat fill. View → Group by type off hides the ordinary headers
+  (top-level rows flatten), but retains the unnumbered System (non-additive) scope warning.
 - "Fewer details" (own design): window 400×380, no menu bar and tabs, list of apps from y 31
   (rows 24 px, icon at x 9, text at x 33), footer "More details" + End task.
 
@@ -593,8 +612,11 @@ typefaces, grid and one-pixel paint helpers; the following geometry is our own a
 - Rows 19 px from y 114; own gear icon 16×16 at x 9, row top + 2; name text x 27; Description
   at column left + 6, Status left + 7, Group left + 6; cap top row top + 5.
 - Footer: "Fewer details" only (own decision: no external service manager link).
-- Status: Running / Failed / Stopped / Disabled; Group: the unit's Group= value.
-- Context menu: Start, Stop, Restart, Details.
+- Status: Running / Failed / Stopped / Disabled; Group: the unit's Group= value. Until the user
+  chooses a sort, order by status (Running, Stopped, Disabled, Failed); reverse for failed first.
+- Context menu: Start, Stop, Restart, Details; Go to processes when a corresponding control group
+  is verified (own design). The inverse Go to service action is available on linked process/group
+  rows; selection and reveal use the service identity and current rows, not a saved position.
 
 ## Palette
 | role | hex |
