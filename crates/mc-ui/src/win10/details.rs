@@ -98,8 +98,12 @@ impl FlatListItem for Entry {
                     kib(self.memory),
                     self.gpu.usage.text(),
                     self.gpu.usage.engine_text(),
-                    self.gpu.dedicated.map_or_else(|| "—".into(), kib),
-                    self.gpu.shared.map_or_else(|| "—".into(), kib),
+                    mc_core::gpu::format_memory_value(
+                        self.gpu.dedicated,
+                        self.gpu.dedicated_state,
+                        kib,
+                    ),
+                    mc_core::gpu::format_memory_value(self.gpu.shared, self.gpu.shared_state, kib),
                 ],
                 tooltips: vec![
                     None,
@@ -368,6 +372,40 @@ mod tests {
         let last = page.entries.last().unwrap();
         assert!(last.row.get().is_none());
         assert_eq!(last.row().cells[0], "replacement");
+    }
+
+    #[test]
+    fn details_gpu_memory_marks_partial_in_kib_and_keeps_unknown_as_dash() {
+        use mc_magpie::magpie_types::gpus::TelemetryState;
+        let readings = mc_magpie::synthetic_readings(0, 6);
+        let mut gpu = mc_core::gpu::GpuSnapshot::default();
+        let mut page = super::DetailsPage::default();
+        for (value, state, expected) in [
+            (Some(1024), TelemetryState::Available, "1 K"),
+            (Some(1024), TelemetryState::Partial, "~1 K"),
+            (Some(0), TelemetryState::Unknown, "—"),
+            (None, TelemetryState::Partial, "—"),
+        ] {
+            gpu.processes.insert(
+                100,
+                mc_core::gpu::GpuStats {
+                    dedicated: value,
+                    shared: value,
+                    dedicated_state: state,
+                    shared_state: state,
+                    ..Default::default()
+                },
+            );
+            page.update(&readings, &gpu);
+            let row = page
+                .entries
+                .iter()
+                .find(|e| e.matches_key("100"))
+                .unwrap()
+                .row();
+            assert_eq!(row.cells[8], expected);
+            assert_eq!(row.cells[9], expected);
+        }
     }
 
     #[test]
