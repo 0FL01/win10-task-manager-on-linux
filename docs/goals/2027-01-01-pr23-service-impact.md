@@ -96,6 +96,23 @@ validation and mismatched manager/cache initialization and requires an
 exact rerun. Identity validation is not a guarantee of transaction success
 (for example, systemd may refuse the Restart of an active masked unit).
 
+## OpenRC manager-selection negative control
+
+On isolated Debian/OpenRC 0.56 with an ordinary system D-Bus and no systemd
+manager owner, v1.2.118 returned success for four legacy Stop/Restart
+requests without acting: the service cache correctly chose OpenRC, but
+the action manager accepted a lazy systemd proxy and its operations reached
+ServiceUnknown. Starting the daemon before the private D-Bus then bringing
+up polkit produced four successful real legacy actions, isolating the
+manager-selection error. Candidate `31e575d8bc5f1fc70e38916fef6e12e8c2370c01`
+rejected the incompatible pair instead of falsely acknowledging it, but
+valid ordinary OpenRC actions still could not run. Both constructors now
+perform the same real, bounded systemd Version probe before choosing
+the backend; missing manager/error falls back through the existing OpenRC
+path. The kind/scope gate remains necessary for other selection differences.
+Qualification must verify valid ordinary OpenRC with D-Bus and actual
+stale/unknown rejection, not just the unusual no-bus startup control.
+
 ## Acceptance
 
 - Demonstrate stop/restart impact on disposable system/user systemd units,

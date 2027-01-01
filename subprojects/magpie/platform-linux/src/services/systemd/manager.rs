@@ -135,7 +135,9 @@ impl ServiceManager {
         };
 
         let rt = async_runtime();
-        let systemd1 = sync!(rt, SystemDManagerProxy::new(bus))?;
+        // A system D-Bus also exists on ordinary OpenRC hosts. Do not select
+        // a lazy proxy for a manager with no real owner/Version property.
+        let (systemd1, _) = sync!(rt, super::probe_manager(bus))?;
 
         let fn_sd_journal_open =
             unsafe { handle.get::<ffi::FnSdJournalOpen>(b"sd_journal_open\0")? };

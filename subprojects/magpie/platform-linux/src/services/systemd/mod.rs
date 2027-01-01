@@ -49,6 +49,8 @@ mod systemd_manager;
 pub enum SystemDError {
     #[error("Failed to connect to DBus system bus")]
     DBusConnectionError,
+    #[error("Timed out probing the systemd manager")]
+    ManagerProbeTimeout,
     #[error("Failed to open `libsystemd.so.0`")]
     LibSystemDNotFound,
     #[error("DBus error: {0}")]
@@ -69,6 +71,22 @@ pub enum SystemDError {
     JournalAddConjunctionError(String),
     #[error("Failed to iterate journal entries: {0}")]
     JournalIterateError(String),
+}
+
+/// Constructing a zbus proxy alone does not establish that the systemd
+/// manager actually exists. Both cache and action manager use this bounded
+/// real property read before selecting the systemd backend.
+async fn probe_manager(
+    bus: &Connection,
+) -> Result<(SystemDManagerProxy<'static>, String), SystemDError> {
+    tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        let proxy = SystemDManagerProxy::new(bus).await?;
+        let version = proxy.version().await?;
+        zbus::Result::Ok((proxy, version))
+    })
+    .await
+    .map_err(|_| SystemDError::ManagerProbeTimeout)?
+    .map_err(SystemDError::from)
 }
 
 async fn stream_has_contents(stream: &mut UnitFilesChangedStream) -> Option<bool> {
@@ -180,15 +198,8 @@ impl SystemD {
 
     fn new(bus: &'static Connection, bus_id: &'static str) -> Result<Self, SystemDError> {
         let rt = async_runtime();
-        let systemd1 = sync!(rt, async {
-            let proxy = SystemDManagerProxy::new(bus).await?;
-
-            // Test the connection by fetching the version
-            let version = proxy.version().await?;
-            log::debug!("Connected to SystemD {} version: {}", bus_id, version);
-
-            zbus::Result::Ok(proxy)
-        })?;
+        let (systemd1, version) = sync!(rt, probe_manager(bus))?;
+        log::debug!("Connected to SystemD {} version: {}", bus_id, version);
 
         let full_refresh_required = Arc::new(AtomicBool::new(true));
 
