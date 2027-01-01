@@ -175,9 +175,9 @@ pub fn button(ui: &mut Ui, label: &str, enabled: bool, default: bool) -> Respons
     ui.add_enabled(enabled, button)
 }
 
-/// Single-line text field over the available width, with a blue border while it has focus.
-pub fn text_field(ui: &mut Ui, text: &mut String) -> Response {
-    let response = ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY));
+/// Draws a single-line text field over the available width, with a blue border while it has focus.
+pub fn text_field(ui: &mut Ui, field: egui::TextEdit<'_>) -> Response {
+    let response = ui.add(field.desired_width(f32::INFINITY));
     let rect = response.rect.round_ui();
     let border = if response.has_focus() {
         pal::BUTTON_HOVER_BORDER

@@ -521,6 +521,11 @@ impl App {
         }
     }
 
+    /// Opens Options → Language (tests).
+    pub fn open_language_dialog_for_test(&mut self) {
+        self.language_search = Some(String::new());
+    }
+
     /// Shows the compact "Fewer details" view without resizing the window (tests).
     pub fn set_fewer_details_for_test(&mut self, on: bool) {
         self.config.window_fewer_details = on;
@@ -1654,7 +1659,7 @@ impl App {
                     ui.label(i18n("Open:"));
                     // The field starts below the text, a longer label moves it
                     ui.add_space((text_left - ui.cursor().left()).max(0.));
-                    let edit = dialog::text_field(ui, text);
+                    let edit = dialog::text_field(ui, egui::TextEdit::singleline(text));
                     if !edit.has_focus() && !edit.lost_focus() {
                         edit.request_focus();
                     }
@@ -1707,15 +1712,13 @@ impl App {
             installing_fonts,
             &notices,
         );
-        let chosen = dialog.inner.chosen;
-        let close = dialog.inner.close;
-        if let Some(choice) = chosen
+        if let Some(choice) = dialog.chosen
             && (choice != selected || self.language_unavailable)
         {
             self.request_language(choice);
             ctx.request_repaint_after(Duration::from_millis(1));
         }
-        if close || dialog.should_close() {
+        if dialog.close {
             self.language_search = None;
         }
     }
