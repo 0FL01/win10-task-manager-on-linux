@@ -22,12 +22,11 @@
 //! in App; this module owns only the sizing, searchable rows and modal controls.
 
 use egui::{
-    Align, Button, Context, Frame, Id, Layout, Modal, ModalResponse, RichText, ScrollArea, Stroke,
-    TextStyle, Ui, Vec2,
+    Align, Button, Context, Frame, Id, Layout, RichText, ScrollArea, Stroke, TextStyle, Ui, Vec2,
 };
 use mc_core::i18n::{LANGUAGES, LocaleChoice, i18n};
 
-use super::{fonts::Fonts, metrics as m, palette as pal};
+use super::{dialog, fonts::Fonts, metrics as m, palette as pal};
 
 pub(crate) struct PickerResult {
     pub chosen: Option<LocaleChoice>,
@@ -46,7 +45,7 @@ struct PickerGeometry {
     close: egui::Rect,
 }
 
-/// Reserve the footer and at least one row before allowing a long warning to consume
+/// Reserve at least one row before allowing a long warning to consume
 /// the remaining height. With no warning, show whole standard-height rows at rest.
 fn list_and_notice_height(room: f32, notice: f32) -> (f32, f32) {
     // The list has a one-point border, inside the content width/height.
@@ -106,35 +105,28 @@ pub(crate) fn show(
     selected: LocaleChoice,
     installing_fonts: bool,
     notices: &[String],
-) -> ModalResponse<PickerResult> {
-    let frame = Frame::window(&ctx.style_of(ctx.theme())).inner_margin(m::LANGUAGE_DIALOG_PAD);
-    let space = ctx.content_rect().size()
-        - frame.total_margin().sum()
-        - Vec2::splat(2. * m::LANGUAGE_DIALOG_GUTTER);
-    let width = m::LANGUAGE_DIALOG_W.min(space.x.max(1.));
-    Modal::new(Id::new("taskmanager-language"))
-        .frame(frame)
-        .show(ctx, |ui| {
-            ui.set_width(width);
+) -> PickerResult {
+    let mut chosen = None;
+    let mut close_button = None;
+    #[cfg(test)]
+    let mut drawn = None;
+    let open = dialog::modal(
+        ctx,
+        Id::new("taskmanager-language"),
+        &i18n("Language"),
+        |ui| {
+            let width = ui.available_width();
             ui.spacing_mut().item_spacing.y = m::LANGUAGE_DIALOG_GAP;
             let top = ui.cursor().top();
-            ui.heading(i18n("Language"));
-            let edit = ui.add(
+            let edit = dialog::text_field(
+                ui,
                 egui::TextEdit::singleline(search)
                     .id(Id::new("language-search"))
-                    .hint_text(i18n("Search languages"))
-                    .desired_width(f32::INFINITY),
+                    .hint_text(i18n("Search languages")),
             );
             let query = search.trim().to_lowercase();
-            // Count the actual header/search, then reserve the separator and button.
-            // A capped, scrollable notice cannot push these controls off the viewport.
-            let close_height = m::LANGUAGE_CLOSE_H.max(ui.spacing().interact_size.y);
-            let room = (space.y
-                - (ui.cursor().top() - top)
-                - close_height
-                - 1.
-                - 2. * m::LANGUAGE_DIALOG_GAP)
-                .max(0.);
+            // A capped, scrollable notice cannot push the button off the viewport.
+            let room = (dialog::content_room(ctx) - (ui.cursor().top() - top)).max(0.);
             let notice_height = if notices.is_empty() {
                 0.
             } else {
@@ -153,7 +145,6 @@ pub(crate) fn show(
                     + m::LANGUAGE_DIALOG_GAP * (notices.len() - 1) as f32
             };
             let (list_height, notice_height) = list_and_notice_height(room, notice_height);
-            let mut chosen = None;
             #[cfg(test)]
             let mut rows = Vec::new();
             let list = Frame::new()
@@ -246,33 +237,30 @@ pub(crate) fn show(
             }
             #[cfg(not(test))]
             let _ = list;
-            ui.add(egui::Separator::default().spacing(1.));
-            let close = ui
-                .allocate_ui_with_layout(
-                    egui::vec2(width, close_height),
-                    Layout::right_to_left(Align::Center),
-                    |ui| {
-                        ui.add(
-                            Button::new(i18n("Close"))
-                                .min_size(egui::vec2(m::LANGUAGE_CLOSE_W, close_height)),
-                        )
-                    },
-                )
-                .inner;
-            PickerResult {
-                chosen,
-                close: close.clicked(),
-                #[cfg(test)]
-                geometry: PickerGeometry {
-                    search: edit.rect,
-                    list: list.response.rect,
-                    scroll: list.inner.inner_rect,
-                    rows,
-                    notice: notice_rect,
-                    close: close.rect,
-                },
+            #[cfg(test)]
+            {
+                drawn = Some((edit.rect, list, rows, notice_rect));
             }
-        })
+        },
+        |ui| close_button = Some(dialog::button(ui, &i18n("Close"), true, false)),
+    );
+    let close_button = close_button.expect("the dialog is drawn");
+    PickerResult {
+        chosen,
+        close: !open || close_button.clicked(),
+        #[cfg(test)]
+        geometry: {
+            let (search, list, rows, notice) = drawn.expect("the dialog is drawn");
+            PickerGeometry {
+                search,
+                list: list.response.rect,
+                scroll: list.inner.inner_rect,
+                rows,
+                notice,
+                close: close_button.rect,
+            }
+        },
+    }
 }
 
 #[cfg(test)]
@@ -297,7 +285,7 @@ mod tests {
         disabled: bool,
         notices: &[String],
         events: Vec<Event>,
-    ) -> (PickerResult, bool) {
+    ) -> PickerResult {
         let mut result = None;
         let mut output = ctx.run_ui(
             RawInput {
@@ -306,16 +294,14 @@ mod tests {
                 ..Default::default()
             },
             |ui| {
-                let response = show(
+                result = Some(show(
                     ui.ctx(),
                     query,
                     fonts,
                     LocaleChoice::English,
                     disabled,
                     notices,
-                );
-                let should_close = response.should_close();
-                result = Some((response.inner, should_close));
+                ));
             },
         );
         output.textures_delta.clear();
@@ -332,9 +318,7 @@ mod tests {
         for _ in 0..3 {
             pass(ctx, fonts, size, query, false, notices, vec![]);
         }
-        pass(ctx, fonts, size, query, false, notices, vec![])
-            .0
-            .geometry
+        pass(ctx, fonts, size, query, false, notices, vec![]).geometry
     }
 
     fn aligned(a: f32, b: f32) {
@@ -359,7 +343,8 @@ mod tests {
             );
             aligned(full.search.left(), full.list.left());
             aligned(full.search.right(), full.list.right());
-            aligned(full.close.right(), full.list.right());
+            let inset = m::DIALOG_BUTTONS_RIGHT - f32::from(m::DIALOG_PAD_X);
+            aligned(full.close.right(), full.list.right() - inset);
             aligned(
                 full.list.height(),
                 m::LANGUAGE_ROW_H * m::LANGUAGE_LIST_ROWS + 2.,
@@ -484,7 +469,6 @@ mod tests {
                             false,
                             &[],
                         )
-                        .inner
                         .geometry,
                     );
                 },
@@ -597,8 +581,7 @@ mod tests {
             false,
             &[],
             pointer(pos, false),
-        )
-        .0;
+        );
         assert_eq!(clicked.chosen, Some(expected));
 
         pass(
@@ -618,8 +601,7 @@ mod tests {
             true,
             &[],
             pointer(pos, false),
-        )
-        .0;
+        );
         assert_eq!(clicked.chosen, None);
 
         let geometry = settle(&ctx, &fonts, size, &mut query, &[]);
@@ -639,10 +621,9 @@ mod tests {
             false,
             &[],
             vec![key(Key::Enter)],
-        )
-        .0;
+        );
         assert_eq!(clicked.chosen, Some(expected));
-        let (_, close) = pass(
+        let escaped = pass(
             &ctx,
             &fonts,
             size,
@@ -651,6 +632,6 @@ mod tests {
             &[],
             vec![key(Key::Escape)],
         );
-        assert!(close);
+        assert!(escaped.close);
     }
 }

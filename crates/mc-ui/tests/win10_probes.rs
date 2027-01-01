@@ -1548,6 +1548,18 @@ fn dialog_buttons_are_on_the_body_background() {
     check("-dialog-dark", dark, 0x20);
 }
 
+/// Options → Language in both themes, for looking at; its geometry is tested with the picker.
+#[test]
+fn language_dialog_renders() {
+    let light = |app: &mut App| app.open_language_dialog_for_test();
+    let dark = |app: &mut App| {
+        app.configure_for_test(|config| config.theme = mc_core::config::Theme::Dark);
+        app.open_language_dialog_for_test();
+    };
+    render_with("apps-page", "-language-light", (1030., 705.), 0, light);
+    render_with("apps-page", "-language-dark", (1030., 705.), 0, dark);
+}
+
 /// A resized window keeps its size after a restart (the size is read from the content area,
 /// which is known on Wayland too).
 #[test]
