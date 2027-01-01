@@ -223,8 +223,11 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   window: opening another row's properties replaces the content.
 - "About Task Manager" (modal): application icon 32×32, name and version, then the license, Mission
   Center and the other projects in groups under 1 px lines, left-aligned.
-- Other dialogs (SMART data, system information, shortcuts, hardware monitoring, service
-  confirmation) are still `egui::Modal` without a title bar; move them here when they are changed.
+- Extended hardware monitoring (modal): the status with a spinner while an operation runs, then
+  the access and the permanent grant as grey labels with values and the buttons that change them,
+  then the explanation in grey. "Install service…" is beside "Close", which Enter presses.
+- Other dialogs (SMART data, system information, shortcuts, service confirmation) are still
+  `egui::Modal` without a title bar; move them here when they are changed.
 
 ### Optional table search (own design, not measured)
 - Full Processes and Services only. Hidden by default; Ctrl+F or View → Search opens it,

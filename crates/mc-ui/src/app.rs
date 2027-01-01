@@ -521,6 +521,13 @@ impl App {
         }
     }
 
+    /// Opens the state of the hardware monitoring after a failure, with a permanent grant (tests).
+    pub fn open_hardware_dialog_for_test(&mut self) {
+        self.hardware_notice = true;
+        self.hardware_state.grant = mc_magpie::HardwareGrant::Present;
+        self.hardware_status = StatusText::Raw("Authorization was denied.".into());
+    }
+
     /// Opens Options → Language (tests).
     pub fn open_language_dialog_for_test(&mut self) {
         self.language_search = Some(String::new());
@@ -1723,6 +1730,107 @@ impl App {
         }
     }
 
+    /// State of the extended hardware monitoring and what can be done about it.
+    fn hardware_dialog(&mut self, ctx: &Context, commands: &mut Vec<Command>) {
+        if !self.hardware_notice {
+            return;
+        }
+        let pending = self.hardware_pending.is_some();
+        let state = &self.hardware_state;
+        let status = self.hardware_status.text();
+        let mode = match state.mode {
+            mc_magpie::HardwareMode::Off => i18n("Off"),
+            mc_magpie::HardwareMode::Temporary => i18n("Temporary"),
+            mc_magpie::HardwareMode::Persistent => i18n("Persistent"),
+        };
+        let grant = match state.grant {
+            mc_magpie::HardwareGrant::Absent => i18n("Revoked"),
+            mc_magpie::HardwareGrant::Present => i18n("Granted"),
+            mc_magpie::HardwareGrant::Unconfirmed => i18n("Unconfirmed"),
+        };
+        let rows = [(i18n("Access"), mode), (i18n("Permanent grant"), grant)];
+        let can_retry = !pending && !state.sampling;
+        let can_revoke = !pending && state.grant != mc_magpie::HardwareGrant::Absent;
+        let sampling = i18n(if state.sampling {
+            "Sampling active"
+        } else {
+            "Sampling unavailable or locally stopped"
+        });
+        let mut access = None;
+        let mut close = false;
+        let mut install = false;
+        let content = |ui: &mut Ui| {
+            if pending || !status.is_empty() {
+                ui.horizontal_top(|ui| {
+                    if pending {
+                        ui.spinner();
+                    }
+                    ui.add(egui::Label::new(status).wrap());
+                });
+                dialog::separator(ui);
+            }
+            let label_width = rows
+                .iter()
+                .map(|(label, _)| dialog::label_width(ui, label))
+                .fold(0., f32::max);
+            for (label, value) in &rows {
+                dialog::property(ui, label_width, label, value, None);
+            }
+            ui.label(sampling);
+            if pending || can_retry || can_revoke {
+                ui.add_space(4.);
+                ui.horizontal_wrapped(|ui| {
+                    dialog::light_buttons(ui);
+                    if can_retry
+                        && dialog::button(ui, &i18n("Retry hardware access…"), true, false)
+                            .clicked()
+                    {
+                        access = Some(Command::SetHardwareAccess(true));
+                    }
+                    if can_revoke
+                        && dialog::button(ui, &i18n("Revoke permanent access"), true, false)
+                            .clicked()
+                    {
+                        access = Some(Command::SetHardwareAccess(false));
+                    }
+                    if pending
+                        && dialog::button(ui, &i18n("Cancel operation"), true, false).clicked()
+                    {
+                        access = Some(Command::CancelHardware);
+                    }
+                });
+            }
+            dialog::separator(ui);
+            dialog::caption(
+                ui,
+                i18n(
+                    "Without an installed service, the helper runs only until Task Manager closes. Install the service for persistent access across restarts.",
+                ),
+            );
+            dialog::caption(
+                ui,
+                i18n(
+                    "Without an installed helper, authorization runs administrator code embedded in this build. Installed-helper authorization does not fall back after denial.",
+                ),
+            );
+        };
+        let open = dialog::modal(
+            ctx,
+            egui::Id::new("hardware-monitoring-status"),
+            &i18n("Extended hardware monitoring"),
+            |ui| dialog::scroll(ui, content),
+            |ui| {
+                close = dialog::button(ui, &i18n("Close"), true, true).clicked();
+                install = dialog::button(ui, &i18n("Install service…"), !pending, false).clicked();
+            },
+        );
+        commands.extend(access);
+        if install {
+            commands.push(Command::InstallHardwareService);
+        }
+        self.hardware_notice = open && !close && !dialog::default_pressed(ctx);
+    }
+
     /// Draws the whole window.
     pub fn ui(&mut self, ui: &mut Ui) {
         self.awaiting_ui = false;
@@ -1900,42 +2008,7 @@ impl App {
         }
         self.run_task_dialog(&ctx, &mut commands);
         self.language_dialog(&ctx);
-        if self.hardware_notice {
-            let response = egui::Modal::new(egui::Id::new("hardware-monitoring-status")).show(&ctx, |ui| {
-                ui.set_width(430.);
-                ui.heading(i18n("Extended hardware monitoring"));
-                if self.hardware_pending.is_some() { ui.spinner(); }
-                ui.label(self.hardware_status.text());
-                ui.label(i18n("Without an installed service, the helper runs only until Task Manager closes. Install the service for persistent access across restarts."));
-                let mode = match self.hardware_state.mode {
-                    mc_magpie::HardwareMode::Off => i18n("Off"),
-                    mc_magpie::HardwareMode::Temporary => i18n("Temporary"),
-                    mc_magpie::HardwareMode::Persistent => i18n("Persistent"),
-                };
-                let grant = match self.hardware_state.grant {
-                    mc_magpie::HardwareGrant::Absent => i18n("Revoked"),
-                    mc_magpie::HardwareGrant::Present => i18n("Granted"),
-                    mc_magpie::HardwareGrant::Unconfirmed => i18n("Unconfirmed"),
-                };
-                ui.label(format!("{}: {mode} · {}: {grant}", i18n("Access"), i18n("Permanent grant")));
-                ui.label(i18n(if self.hardware_state.sampling { "Sampling active" } else { "Sampling unavailable or locally stopped" }));
-                ui.label(i18n("Without an installed helper, authorization runs administrator code embedded in this build. Installed-helper authorization does not fall back after denial."));
-                if self.hardware_pending.is_none() && !self.hardware_state.sampling && ui.button(i18n("Retry hardware access…")).clicked() {
-                    commands.push(Command::SetHardwareAccess(true));
-                }
-                if self.hardware_pending.is_none() && self.hardware_state.grant != mc_magpie::HardwareGrant::Absent && ui.button(i18n("Revoke permanent access")).clicked() {
-                    commands.push(Command::SetHardwareAccess(false));
-                }
-                if self.hardware_pending.is_some() && ui.button(i18n("Cancel operation")).clicked() { commands.push(Command::CancelHardware); }
-                if ui.add_enabled(self.hardware_pending.is_none(), egui::Button::new(i18n("Install service…"))).clicked() {
-                    commands.push(Command::InstallHardwareService);
-                }
-                if ui.button(i18n("Close")).clicked() { self.hardware_notice = false; }
-            });
-            if response.should_close() {
-                self.hardware_notice = false;
-            }
-        }
+        self.hardware_dialog(&ctx, &mut commands);
 
         if let Some(message) = self.fatal.clone() {
             crate::dialogs::fatal_dialog(&ctx, &message, &mut commands);
