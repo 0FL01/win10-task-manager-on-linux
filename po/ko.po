@@ -1913,17 +1913,9 @@ msgstr "폼팩터:"
 msgid "Getting additional memory information failed"
 msgstr "추가 메모리 정보 획득에 실패"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr "설치됨:"
-
-#: crates/mc-ui/src/perf/memory.rs:594
-msgid "Outside OS-managed RAM:"
-msgstr "OS 관리 외 RAM:"
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
-msgstr "OS 관리 RAM:"
+#: crates/mc-ui/src/perf/memory.rs:623
+msgid "Hardware reserved:"
+msgstr "하드웨어 예약:"
 
 #: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
@@ -2759,3 +2751,12 @@ msgstr ""
 
 #~ msgid "Background processes"
 #~ msgstr "백그라운드 프로세스"
+
+#~ msgid "Installed:"
+#~ msgstr "설치됨:"
+
+#~ msgid "Outside OS-managed RAM:"
+#~ msgstr "OS 관리 외 RAM:"
+
+#~ msgid "OS-managed RAM:"
+#~ msgstr "OS 관리 RAM:"

@@ -1930,17 +1930,9 @@ msgstr "Hệ số hình thức:"
 msgid "Getting additional memory information failed"
 msgstr "Lấy thêm thông tin bộ nhớ không thành công"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr "Đã lắp:"
-
-#: crates/mc-ui/src/perf/memory.rs:594
-msgid "Outside OS-managed RAM:"
-msgstr "RAM nằm ngoài quản lý của hệ điều hành:"
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
-msgstr "RAM do hệ điều hành quản lý:"
+#: crates/mc-ui/src/perf/memory.rs:623
+msgid "Hardware reserved:"
+msgstr "Dành riêng cho phần cứng:"
 
 #: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
@@ -2780,3 +2772,12 @@ msgstr ""
 
 #~ msgid "Background processes"
 #~ msgstr "Tiến trình nền"
+
+#~ msgid "Installed:"
+#~ msgstr "Đã lắp:"
+
+#~ msgid "Outside OS-managed RAM:"
+#~ msgstr "RAM nằm ngoài quản lý của hệ điều hành:"
+
+#~ msgid "OS-managed RAM:"
+#~ msgstr "RAM do hệ điều hành quản lý:"

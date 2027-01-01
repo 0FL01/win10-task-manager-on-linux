@@ -1950,17 +1950,9 @@ msgstr "Forme :"
 msgid "Getting additional memory information failed"
 msgstr "L'obtention d'information supplémentaires sur la mémoire a échoué"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr "Installée :"
-
-#: crates/mc-ui/src/perf/memory.rs:594
-msgid "Outside OS-managed RAM:"
-msgstr "Hors RAM gérée par le système :"
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
-msgstr "RAM gérée par le système :"
+#: crates/mc-ui/src/perf/memory.rs:623
+msgid "Hardware reserved:"
+msgstr "Réservée au matériel :"
 
 #: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
@@ -2808,3 +2800,12 @@ msgstr ""
 
 #~ msgid "Background processes"
 #~ msgstr "Processus en arrière-plan"
+
+#~ msgid "Installed:"
+#~ msgstr "Installée :"
+
+#~ msgid "Outside OS-managed RAM:"
+#~ msgstr "Hors RAM gérée par le système :"
+
+#~ msgid "OS-managed RAM:"
+#~ msgstr "RAM gérée par le système :"

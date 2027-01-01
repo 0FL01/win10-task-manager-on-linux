@@ -176,6 +176,8 @@ pub struct PerformanceView {
     gpu_scroll: listview::ListState,
     scroll_device: String,
     memory_scroll: listview::ListState,
+    /// Height that the page needs beyond its facts when the module slots stand under them
+    memory_slots_below: f32,
     memory_active: bool,
     memory_size: egui::Vec2,
     battery_scroll: listview::ListState,
@@ -322,7 +324,7 @@ impl PerformanceView {
                             + stats_height(view.stats.len())
                             + PANEL_GAP,
                     );
-                    let total_h = base_h;
+                    let total_h = base_h + self.memory_slots_below;
                     if ui.rect_contains_pointer(page) {
                         self.memory_scroll.offset -= wheel_delta(ui);
                     }
@@ -359,6 +361,11 @@ impl PerformanceView {
                     if let Some(slots) =
                         page_ui(&mut child, virtual_page, view, colors, kind, &perf.selected)
                     {
+                        let below = (slots.bottom() - virtual_page.bottom()).max(0.).round();
+                        if below != self.memory_slots_below {
+                            self.memory_slots_below = below;
+                            ui.ctx().request_repaint();
+                        }
                         perf.devices[index].extra_ui(&mut child, slots, module_height, cx);
                     }
                 } else {
@@ -2357,11 +2364,12 @@ fn page_ui(
     let bottom_limit = content.bottom() - 12.;
     let mut i = 0;
     let mut slots_rect = None;
-    // Keep measured columns; overflow is accessible in the metadata popup below.
+    // Keep measured columns; overflow is accessible in the metadata popup below. Memory has one
+    // column with all of its rows, the module slots take the rest, so it never needs the popup.
     while i < view.info.len() && label_x + 160. <= gx1 {
         let fit = (((bottom_limit - (stats_top + 5.)) / INFO_PITCH).floor() as usize).max(1);
         let column = &view.info[i..(i + if kind == DeviceType::Memory {
-            4.min(fit)
+            view.info.len()
         } else {
             fit
         })
@@ -2377,7 +2385,13 @@ fn page_ui(
         // Reference gap of 109 px when it fits, otherwise right after the longest label
         let tight = (label_x + label_w + 12.).round();
         let wide = label_x + INFO_VALUE_DX.max((label_w + 12.).round());
-        let value_x = if wide + value_w_max <= gx1 + 1. {
+        // Memory needs room for two module slots to the right of the values.
+        let reserve = if kind == DeviceType::Memory {
+            24. + 2. * m::MEMORY_SLOT_W + m::MEMORY_SLOT_GAP
+        } else {
+            0.
+        };
+        let value_x = if wide + value_w_max + reserve <= gx1 + 1. {
             wide
         } else {
             tight
@@ -2425,18 +2439,19 @@ fn page_ui(
         i += column.len();
         label_x = (value_x + value_w + 24.).round();
         if kind == DeviceType::Memory {
-            let right_start = label_x;
             let slot_top = stats_top + 5. - m::MEMORY_SLOT_HEADER_H;
-            let slot_bottom = content.bottom();
-            slots_rect = Some(if gx1 - right_start >= m::MEMORY_SLOT_W {
-                Rect::from_min_max(pos2(right_start, slot_top), pos2(gx1, slot_bottom))
+            let two_slots = 2. * (m::MEMORY_SLOT_DRAW_W + 4.) + m::MEMORY_SLOT_GAP;
+            let beside = label_x.min((gx1 - two_slots).floor());
+            slots_rect = Some(if beside >= value_x + value_w + m::MEMORY_SLOT_INFO_GAP {
+                Rect::from_min_max(pos2(beside, slot_top), pos2(gx1, content.bottom()))
             } else {
+                // One row of slots under the facts; the page scrolls to it
+                let top = slot_top + column.len() as f32 * INFO_PITCH + m::MEMORY_SLOT_INFO_GAP;
+                let module_height = stats_h - 5. - m::MEMORY_SLOT_FOOTER_RESERVE;
+                let height = m::MEMORY_SLOT_HEADER_H + module_height + m::MEMORY_SLOT_LABEL_H;
                 Rect::from_min_max(
-                    pos2(
-                        (left + INFO_X).max(stats_right + 24.),
-                        slot_top + 4. * INFO_PITCH + m::MEMORY_SLOT_INFO_GAP,
-                    ),
-                    pos2(gx1, slot_bottom),
+                    pos2((left + INFO_X).max(stats_right + 24.), top),
+                    pos2(gx1, top + height),
                 )
             });
             break;
