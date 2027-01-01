@@ -113,6 +113,24 @@ path. The kind/scope gate remains necessary for other selection differences.
 Qualification must verify valid ordinary OpenRC with D-Bus and actual
 stale/unknown rejection, not just the unusual no-bus startup control.
 
+## Installed-package shortcut regression
+
+On exact candidate `51fcec8` native x86-64 Debian, both Glow and WGPU
+showed a selected sshd.service row but Ctrl+R did not open the warning.
+The separate flat list owns selection; App::shortcuts still read
+TableView::selected. Synthetic input tests reproduced both the missing
+confirmation after a real row click and an action from an unrelated legacy
+selection while no service was visible (0/2). The correction uses the
+flat list selected key, its filtered projection and current source row,
+requiring an unambiguous ID before emitting one command. E/X and R match
+the running-row context menu, S starts an inactive row, I opens the
+selected service details. Search, compact view and other open dialogs
+suppress these global service commands. Closing even a blank search
+clears the flat-list selection. Process/Details shortcuts and the normal
+inactive Restart in service properties retain their existing contract.
+The same input gates pass after correction (2/2); exact installed-package
+retest remains required.
+
 ## Acceptance
 
 - Demonstrate stop/restart impact on disposable system/user systemd units,

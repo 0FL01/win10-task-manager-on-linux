@@ -151,6 +151,21 @@ impl ServicesView {
         self.list.selected.clone()
     }
 
+    /// Actions use the same selection and visible projection as the flat list.
+    pub(crate) fn selected_service(&self) -> Option<(&str, u64, bool)> {
+        let key = self.list.selected.as_deref()?;
+        if !self.rows.iter().any(|row| row.key == key) {
+            return None;
+        }
+        let entry = self.entries.iter().find(|entry| entry.key == key)?;
+        Some((key, entry.id, entry.running))
+    }
+
+    pub(crate) fn clear_selection(&mut self) {
+        self.list.selected = None;
+        self.clear_popup();
+    }
+
     /// Selects a service and brings it into view.
     pub(crate) fn go_to(&mut self, key: String) {
         self.set_filter(None);
