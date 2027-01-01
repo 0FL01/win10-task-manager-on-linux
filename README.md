@@ -384,7 +384,9 @@ system-memory and GPU-accounting work and service navigation
 ([#21](https://github.com/0FL01/win10-task-manager-on-linux/pull/21)), and the
 service-impact confirmation proposal
 ([#23](https://github.com/0FL01/win10-task-manager-on-linux/pull/23)), and the
-glyph-atlas proposal ([#25](https://github.com/0FL01/win10-task-manager-on-linux/pull/25)).
+glyph-atlas proposal ([#25](https://github.com/0FL01/win10-task-manager-on-linux/pull/25)),
+and shared dialog frame and UI refinements
+([#26](https://github.com/0FL01/win10-task-manager-on-linux/pull/26)).
 The memory and service-impact proposals were adapted and qualified as standalone ports;
 the atlas is restricted to the expensive service-group gear.
 See [provenance](docs/PROVENANCE.md#task-manager-contributions) for the original

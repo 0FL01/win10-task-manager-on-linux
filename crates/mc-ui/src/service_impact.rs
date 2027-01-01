@@ -4,9 +4,11 @@
 //! Universal confirmation for service Stop/Restart; optional evidence is never permission.
 use std::time::{Duration, Instant};
 
-use egui::{Context, Id, Key};
+use egui::{Context, Id, Key, Ui};
 use mc_core::i18n::i18n;
 use mc_magpie::{Request, ServiceAction, ServiceImpact, ServiceTarget};
+
+use crate::win10::dialog::{self, ModalOptions};
 
 #[derive(Debug)]
 struct Question {
@@ -150,12 +152,17 @@ impl ServiceImpactDialog {
         current: impl FnOnce(u64) -> Option<ServiceTarget>,
     ) -> Option<Request> {
         if self.rejected {
-            let response = egui::Modal::new(Id::new("service-impact-rejected")).show(ctx, |ui| {
-                ui.set_width((ctx.content_rect().width() - 40.).clamp(160., 380.));
-                ui.label(i18n("The service action was not acknowledged. Refresh the service state before trying again."));
-                ui.button(i18n("Close")).clicked()
-            });
-            if response.inner || response.should_close() {
+            let mut close = false;
+            let open = dialog::modal(
+                ctx,
+                Id::new("service-impact-rejected"),
+                &i18n("Service"),
+                |ui| {
+                    ui.label(i18n("The service action was not acknowledged. Refresh the service state before trying again."));
+                },
+                |ui| close = dialog::button(ui, &i18n("Close"), true, true).clicked(),
+            );
+            if !open || close || dialog::default_pressed(ctx, Id::new("service-impact-rejected")) {
                 self.cancel();
             }
             return None;
@@ -174,11 +181,21 @@ impl ServiceImpactDialog {
                 }
                 ctx.request_repaint_after(remaining);
             }
-            egui::Modal::new(Id::new("service-impact-pending")).show(ctx, |ui| {
-                ui.set_width((ctx.content_rect().width() - 40.).clamp(160., 380.));
-                ui.heading(i18n("Waiting"));
-                ui.label(&target.name);
-            });
+            // The request is on its way, there is nothing to cancel
+            let options = ModalOptions {
+                closable: false,
+                ..Default::default()
+            };
+            dialog::modal_with(
+                ctx,
+                Id::new("service-impact-pending"),
+                &i18n("Waiting"),
+                options,
+                |ui| {
+                    ui.label(&target.name);
+                },
+                |_| {},
+            );
             return None;
         }
         let question = self.question.as_mut()?;
@@ -205,18 +222,24 @@ impl ServiceImpactDialog {
         } else {
             i18n("Stop anyway")
         };
-        let response = egui::Modal::new(Id::new("service-impact")).show(ctx, |ui| {
-            ui.set_width((ctx.content_rect().width() - 40.).clamp(160., 430.));
-            ui.heading(title);
-            egui::ScrollArea::vertical()
-                .max_height((ctx.content_rect().height() - 115.).max(60.))
-                .show(ui, |ui| {
-            ui.label(format!(
-                "{}: {}",
-                if question.target.user { i18n("User Services") } else { i18n("System Services") },
-                question.target.name
-            ));
+        let content = |ui: &mut Ui| {
+            let scope = if question.target.user {
+                i18n("User Services")
+            } else {
+                i18n("System Services")
+            };
+            dialog::properties(ui, &[(scope, question.target.name.clone())]);
+            dialog::separator(ui);
             ui.label(i18n("Other services or applications may stop, and your desktop session may end. Unsaved work may be lost."));
+            ui.label(i18n(
+                "If this service manages your desktop session, log out normally instead.",
+            ));
+            if restart && !question.target.running {
+                ui.label(i18n(
+                    "Restarting a stopped service may start it and stop conflicting services.",
+                ));
+            }
+            dialog::separator(ui);
             match &question.evidence {
                 None => {
                     ui.label(i18n("Checking service dependencies…"));
@@ -225,40 +248,47 @@ impl ServiceImpactDialog {
                     if !impact.units.is_empty() {
                         ui.label(i18n("Potentially affected systemd units:"));
                         for name in &impact.units {
-                            ui.label(name);
+                            dialog::caption(ui, name);
                         }
                     }
                     if impact.incomplete {
-                        ui.label(i18n("Service dependency information is unavailable or incomplete."));
+                        ui.label(i18n(
+                            "Service dependency information is unavailable or incomplete.",
+                        ));
                     } else if impact.units.is_empty() {
                         ui.label(i18n("No active stop-propagation dependencies were found."));
                     }
                 }
             }
-            ui.label(i18n("This check cannot identify every affected application or predict whether a restart will succeed."));
-            ui.label(i18n("If this service manages your desktop session, log out normally instead."));
-            if restart && !question.target.running {
-                ui.label(i18n("Restarting a stopped service may start it and stop conflicting services."));
-            }
-            });
-            ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                let cancel = ui.button(i18n("Cancel")).clicked();
-                // Response::clicked also treats Space/Enter and accessibility activation
-                // as synthetic primary clicks. Only an explicit primary pointer click
-                // may dispatch this target-specific destructive action.
-                let confirm = ui.add_enabled(question.evidence.is_some(), egui::Button::new(answer)).clicked_by(egui::PointerButton::Primary);
-                (cancel, confirm)
-            }).inner
-        });
-        // Escape, Enter, backdrop or explicit Cancel win over any confirmation.
-        // Confirm only through a deliberate click, never Enter on a default button.
+            dialog::caption(
+                ui,
+                i18n(
+                    "This check cannot identify every affected application or predict whether a restart will succeed.",
+                ),
+            );
+        };
+        let mut cancel = false;
+        let mut confirm = false;
+        let open = dialog::modal(
+            ctx,
+            Id::new("service-impact"),
+            &title,
+            |ui| dialog::scroll(ui, content),
+            |ui| {
+                cancel = dialog::button(ui, &i18n("Cancel"), true, true).clicked();
+                confirm = dialog::button(ui, &answer, question.evidence.is_some(), false)
+                    .clicked_by(egui::PointerButton::Primary);
+            },
+        );
+        // Escape, Enter, the close button or explicit Cancel win over any confirmation.
+        // Confirm only through a deliberate click, never Enter, even on the focused button.
+        // Escape is checked here too: the dialog takes it only from its second frame on.
         let cancel_key = ctx.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter));
-        if response.inner.0 || response.should_close() || cancel_key {
+        if !open || cancel || cancel_key {
             self.cancel();
             return None;
         }
-        if response.inner.1 {
+        if confirm {
             return self.confirm(current);
         }
         None

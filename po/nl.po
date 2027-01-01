@@ -1945,17 +1945,9 @@ msgstr "Vormfactor:"
 msgid "Getting additional memory information failed"
 msgstr "Aanvullende geheugeninformatie ophalen is mislukt"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr "Geïnstalleerd:"
-
-#: crates/mc-ui/src/perf/memory.rs:594
+#: crates/mc-ui/src/perf/memory.rs:623
 msgid "Outside OS-managed RAM:"
 msgstr "Buiten door het besturingssysteem beheerd RAM:"
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
-msgstr "Door het besturingssysteem beheerd RAM:"
 
 #: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
@@ -2797,3 +2789,13 @@ msgstr ""
 
 #~ msgid "Background processes"
 #~ msgstr "Achtergrondprocessen"
+
+#~ msgid "Installed:"
+#~ msgstr "Geïnstalleerd:"
+
+
+#~ msgid "OS-managed RAM:"
+#~ msgstr "Door het besturingssysteem beheerd RAM:"
+
+#~ msgid "Hardware reserved:"
+#~ msgstr "Gereserveerd voor hardware:"

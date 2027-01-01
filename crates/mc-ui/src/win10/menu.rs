@@ -266,6 +266,10 @@ pub fn submenu(ui: &mut Ui, label: &str, content: impl FnOnce(&mut Ui)) {
 
 /// Context menu at `pos`; `open` turns false when it closes.
 pub fn context(ui: &Ui, id: Id, pos: Pos2, open: &mut bool, content: impl FnOnce(&mut Ui)) {
+    if !ui.is_enabled() {
+        *open = false;
+        return;
+    }
     Popup::new(
         id,
         ui.ctx().clone(),
@@ -372,5 +376,34 @@ mod tests {
             submenu.right() <= parent.left() + 1.,
             "{parent:?} {submenu:?}"
         );
+    }
+    #[test]
+    fn pr26_disabled_context_menu_never_calls_content() {
+        let ctx = Context::default();
+        for _ in 0..3 {
+            let mut output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1030., 705.))),
+                    ..Default::default()
+                },
+                |ui| {
+                    ui.disable();
+                    let mut open = true;
+                    let mut called = false;
+                    context(
+                        ui,
+                        Id::new("pr26-disabled-context"),
+                        pos2(20., 20.),
+                        &mut open,
+                        |_| {
+                            called = true;
+                        },
+                    );
+                    assert!(!called, "disabled popup invoked background content");
+                    assert!(!open);
+                },
+            );
+            output.textures_delta.clear();
+        }
     }
 }

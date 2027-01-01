@@ -559,7 +559,10 @@ impl TableView {
     }
 
     pub(crate) fn handle_keys(&mut self, ui: &Ui) {
-        if ui.ctx().egui_wants_keyboard_input() || ui.ctx().memory(|m| m.focused().is_some()) {
+        if !ui.is_enabled()
+            || ui.ctx().egui_wants_keyboard_input()
+            || ui.ctx().memory(|m| m.focused().is_some())
+        {
             return;
         }
         let (up, down, left, right) = ui.input(|i| {

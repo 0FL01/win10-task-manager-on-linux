@@ -176,6 +176,8 @@ pub struct PerformanceView {
     gpu_scroll: listview::ListState,
     scroll_device: String,
     memory_scroll: listview::ListState,
+    /// Height that the page needs beyond its facts when the module slots stand under them
+    memory_slots_below: f32,
     memory_active: bool,
     memory_size: egui::Vec2,
     battery_scroll: listview::ListState,
@@ -319,11 +321,11 @@ impl PerformanceView {
                         GRAPH_TOP
                             + stack_h
                             + PANEL_GAP
-                            + stats_height(view.stats.len())
+                            + page_footer_height(&view, kind)
                             + PANEL_GAP,
                     );
-                    let total_h = base_h;
-                    if ui.rect_contains_pointer(page) {
+                    let total_h = base_h + self.memory_slots_below;
+                    if ui.is_enabled() && ui.rect_contains_pointer(page) {
                         self.memory_scroll.offset -= wheel_delta(ui);
                     }
                     self.memory_scroll.offset = self
@@ -359,7 +361,15 @@ impl PerformanceView {
                     if let Some(slots) =
                         page_ui(&mut child, virtual_page, view, colors, kind, &perf.selected)
                     {
+                        let below = (slots.bottom() - virtual_page.bottom()).max(0.).round();
+                        if below != self.memory_slots_below {
+                            self.memory_slots_below = below;
+                            ui.ctx().request_repaint();
+                        }
                         perf.devices[index].extra_ui(&mut child, slots, module_height, cx);
+                    } else if self.memory_slots_below != 0. {
+                        self.memory_slots_below = 0.;
+                        ui.ctx().request_repaint();
                     }
                 } else {
                     page_ui(ui, shifted, view, colors, kind, &perf.selected);
@@ -475,7 +485,7 @@ impl PerformanceView {
             })
             .collect();
         let total: f32 = heights.iter().sum::<f32>() + LIST_TOP;
-        if ui.rect_contains_pointer(list) {
+        if ui.is_enabled() && ui.rect_contains_pointer(list) {
             let delta: f32 = ui.input(|i| {
                 i.raw
                     .events
@@ -1069,7 +1079,7 @@ fn scrolled_page(
     scroll: &mut listview::ListState,
     total_h: f32,
 ) -> Ui {
-    if ui.rect_contains_pointer(page) {
+    if ui.is_enabled() && ui.rect_contains_pointer(page) {
         scroll.offset -= wheel_delta(ui);
     }
     scroll.offset = scroll
@@ -1838,7 +1848,7 @@ fn gpu_page_ui(
     let stats_y = GRAPH_TOP + graphs_h + m::GPU_PANEL_GAP;
     let info_y = stats_y + stat_rows.len() as f32 * STAT_PITCH + m::GPU_INFO_GAP;
     let total_h = info_y + view.info.len() as f32 * INFO_PITCH + m::GPU_INFO_GAP;
-    if ui.rect_contains_pointer(page) {
+    if ui.is_enabled() && ui.rect_contains_pointer(page) {
         scroll.offset -= wheel_delta(ui);
     }
     scroll.offset = scroll
@@ -1985,7 +1995,7 @@ fn wheel_delta(ui: &Ui) -> f32 {
 /// System has metadata only; reuse the measured title/typography and standard scrollbar.
 fn system_page_ui(ui: &mut Ui, page: Rect, view: PageView<'_>, scroll: &mut listview::ListState) {
     let total_h = GRAPH_TOP + view.info.len() as f32 * INFO_PITCH + PANEL_GAP;
-    if ui.rect_contains_pointer(page) {
+    if ui.is_enabled() && ui.rect_contains_pointer(page) {
         scroll.offset -= wheel_delta(ui);
     }
     scroll.offset = scroll
@@ -2209,18 +2219,13 @@ fn graph_panels_ui(
                 );
                 let arrow_x =
                     x0 + paint::text_width(&painter, &caption, Font::Caption) + m::GPU_DROPDOWN_GAP;
-                for row in 0..m::GPU_DROPDOWN_H {
-                    let row = row as f32;
-                    let y = band_top + m::GPU_DROPDOWN_DY + row;
-                    paint::fill(
-                        &painter,
-                        arrow_x + row,
-                        y,
-                        arrow_x + m::GPU_DROPDOWN_W - 1. - row,
-                        y,
-                        pal::LABEL,
-                    );
-                }
+                paint::triangle(
+                    &painter,
+                    (arrow_x, band_top + m::GPU_DROPDOWN_DY),
+                    m::GPU_DROPDOWN_W,
+                    paint::Direction::Down,
+                    pal::LABEL,
+                );
                 paint::text(
                     &painter,
                     x1 + 1.,
@@ -2293,7 +2298,7 @@ fn page_ui(
 
     // Statistics and key/value rows at the bottom
     let stats_h = stats_height(view.stats.len());
-    let stats_top = (content.bottom() - PANEL_GAP - stats_h).round();
+    let stats_top = (content.bottom() - PANEL_GAP - page_footer_height(&view, kind)).round();
     let mut stats_right = gx0;
     let legend = |r: usize, c: usize| {
         view.stat_legends
@@ -2357,11 +2362,12 @@ fn page_ui(
     let bottom_limit = content.bottom() - 12.;
     let mut i = 0;
     let mut slots_rect = None;
-    // Keep measured columns; overflow is accessible in the metadata popup below.
+    // Keep measured columns; overflow is accessible in the metadata popup below. Memory has one
+    // column with all of its rows, the module slots take the rest, so it never needs the popup.
     while i < view.info.len() && label_x + 160. <= gx1 {
         let fit = (((bottom_limit - (stats_top + 5.)) / INFO_PITCH).floor() as usize).max(1);
         let column = &view.info[i..(i + if kind == DeviceType::Memory {
-            4.min(fit)
+            view.info.len()
         } else {
             fit
         })
@@ -2377,23 +2383,54 @@ fn page_ui(
         // Reference gap of 109 px when it fits, otherwise right after the longest label
         let tight = (label_x + label_w + 12.).round();
         let wide = label_x + INFO_VALUE_DX.max((label_w + 12.).round());
-        let value_x = if wide + value_w_max <= gx1 + 1. {
+        // Memory needs room for two module slots to the right of the values.
+        let reserve = if kind == DeviceType::Memory {
+            24. + 2. * m::MEMORY_SLOT_W + m::MEMORY_SLOT_GAP
+        } else {
+            0.
+        };
+        let value_x = if wide + value_w_max + reserve <= gx1 + 1. {
             wide
         } else {
             tight
         };
+        // Long translations must not push memory values offscreen. Reserve room for
+        // the value, and make any abbreviated label discoverable with its full text.
+        let value_x = if kind == DeviceType::Memory {
+            let room = gx1 + 1. - label_x;
+            let reserved_value = value_w_max.min(room * 0.45);
+            // The old tight column rounds to the nearest point. If it rounds
+            // down, a fully fitting longest label would be elided by <1 point.
+            value_x
+                .max((label_x + label_w + 12.).ceil())
+                .min((gx1 + 1. - reserved_value).floor())
+        } else {
+            value_x
+        };
+        let label_room = value_x - label_x - 12.;
         let mut value_w: f32 = 0.;
         for (n, (label, value)) in column.iter().enumerate() {
             let cap = stats_top + 5. + INFO_PITCH * n as f32;
-            paint::text(
+            let fitted_label = (kind == DeviceType::Memory && value_x < label_x + label_w + 12.)
+                .then(|| paint::elide(&painter, label, Font::Body, label_room));
+            let shown_label = fitted_label.as_deref().unwrap_or(label);
+            let label_rect = paint::text(
                 &painter,
                 label_x,
                 cap,
-                label,
+                shown_label,
                 Font::Body,
                 pal::LABEL,
                 Align::Min,
             );
+            if shown_label != label && ui.is_rect_visible(label_rect) {
+                ui.interact(
+                    label_rect.intersect(ui.clip_rect()),
+                    ui.id().with(("memory-fact-label", device, n)),
+                    Sense::hover(),
+                )
+                .on_hover_text(label);
+            }
             let clip = painter.with_clip_rect(Rect::from_min_max(
                 pos2(value_x, top),
                 pos2(gx1 + 1., content.bottom()),
@@ -2425,18 +2462,19 @@ fn page_ui(
         i += column.len();
         label_x = (value_x + value_w + 24.).round();
         if kind == DeviceType::Memory {
-            let right_start = label_x;
             let slot_top = stats_top + 5. - m::MEMORY_SLOT_HEADER_H;
-            let slot_bottom = content.bottom();
-            slots_rect = Some(if gx1 - right_start >= m::MEMORY_SLOT_W {
-                Rect::from_min_max(pos2(right_start, slot_top), pos2(gx1, slot_bottom))
+            let two_slots = 2. * (m::MEMORY_SLOT_DRAW_W + 4.) + m::MEMORY_SLOT_GAP;
+            let beside = label_x.min((gx1 - two_slots).floor());
+            slots_rect = Some(if beside >= value_x + value_w + m::MEMORY_SLOT_INFO_GAP {
+                Rect::from_min_max(pos2(beside, slot_top), pos2(gx1, content.bottom()))
             } else {
+                // One row of slots under the facts; the page scrolls to it
+                let top = slot_top + column.len() as f32 * INFO_PITCH + m::MEMORY_SLOT_INFO_GAP;
+                let module_height = stats_h - 5. - m::MEMORY_SLOT_FOOTER_RESERVE;
+                let height = m::MEMORY_SLOT_HEADER_H + module_height + m::MEMORY_SLOT_LABEL_H;
                 Rect::from_min_max(
-                    pos2(
-                        (left + INFO_X).max(stats_right + 24.),
-                        slot_top + 4. * INFO_PITCH + m::MEMORY_SLOT_INFO_GAP,
-                    ),
-                    pos2(gx1, slot_bottom),
+                    pos2((left + INFO_X).max(stats_right + 24.), top),
+                    pos2(gx1, top + height),
                 )
             });
             break;
@@ -2616,6 +2654,18 @@ fn swap_block_height(view: &PageView<'_>) -> f32 {
 
 fn stats_height(rows: usize) -> f32 {
     5. + STAT_PITCH * (rows.max(1) - 1) as f32 + STAT_VALUE_DY + 14.
+}
+
+/// The memory facts column can contain seven rows when both transfer-rate
+/// readings, the memory clock and the complete capacity inventory are present.
+/// Reserve a full pitch after its last cap top, without stretching module icons.
+fn page_footer_height(view: &PageView<'_>, kind: DeviceType) -> f32 {
+    let stats = stats_height(view.stats.len());
+    if kind == DeviceType::Memory {
+        stats.max(5. + view.info.len() as f32 * INFO_PITCH - PANEL_GAP)
+    } else {
+        stats
+    }
 }
 
 #[cfg(test)]

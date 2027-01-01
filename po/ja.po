@@ -1928,17 +1928,9 @@ msgstr "フォームファクター:"
 msgid "Getting additional memory information failed"
 msgstr "追加のメモリ情報を取得できませんでした"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr "搭載容量:"
-
-#: crates/mc-ui/src/perf/memory.rs:594
+#: crates/mc-ui/src/perf/memory.rs:623
 msgid "Outside OS-managed RAM:"
 msgstr "OS 管理外の RAM:"
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
-msgstr "OS 管理下の RAM:"
 
 #: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
@@ -2780,3 +2772,13 @@ msgstr ""
 
 #~ msgid "Background processes"
 #~ msgstr "バックグラウンドプロセス"
+
+#~ msgid "Installed:"
+#~ msgstr "搭載容量:"
+
+
+#~ msgid "OS-managed RAM:"
+#~ msgstr "OS 管理下の RAM:"
+
+#~ msgid "Hardware reserved:"
+#~ msgstr "ハードウェア予約済み:"

@@ -46,9 +46,10 @@ this document, never the screenshots.
   and expanded apps, Always on top, Fewer details, Paused, device list width, selected tab and
   device. "Remember sorting" / "Remember column order" are on by default (settings migration v2).
 - Texts that do not fit are shortened with "…" (own); overflowing Performance key/value rows
-  remain available through a scrolling "More details…" popup.
+  remain available through a scrolling "More details…" popup (not on Memory, see below).
 - Scaling: all values are logical points; at other DPI multiply by `pixels_per_point` and snap
-  1 px lines to physical pixels.
+  1 px lines to physical pixels. Arrows (sorting, expanders, scroll bars, GPU engine selectors) go
+  through `paint::chevron` and `paint::triangle`: whole physical pixels, both arms equal (own).
 
 ## Themes and additional metadata (own design, not measured)
 
@@ -76,11 +77,11 @@ this document, never the screenshots.
   progress/result; errors remain visible. "Install hardware monitoring service…" invokes permanent
   installation through authorization; the status modal also offers "Install service…". It explains
   temporary versus persistent access, without terminal setup instructions.
-- Options → Language picker (own design): a centered 396-point content-width modal with
+- Options → Language picker (own design): the common modal dialog (see [Dialogs](#dialogs)) with
   full-width search, bordered listbox and an always-reserved 14-point scrollbar at the right;
   contiguous ≥24-point rows are full-width selection targets, wrapping labels when needed.
   Eleven standard rows at rest, fewer in a small viewport, with the same bounded list height
-  when filtered; a capped scrollable notice cannot cover the separated right-aligned Close button.
+  when filtered; a capped scrollable notice cannot cover the Close button. A choice applies at once.
   Use the existing light/dark palette and the script-specific picker font families.
 - Performance metadata (own design): where a CPU has no nominal speed, show the
   highest hardware policy maximum as Maximum frequency instead of labelling it Base Speed.
@@ -99,16 +100,22 @@ this document, never the screenshots.
   and CAMM packaging takes priority over LPDDR. A known SoC peak rate is labelled
   as Peak transfer rate if firmware has no module speed. When Apple DCS reports an estimate,
   show Current speed (≈, MT/s) before the static speed. Missing samples omit the
-  current row. The four-row limit remains; overflow is available in More details.
+  current row. Memory shows all its rows in one column, without More details: speed, slots, form
+  factor, type, MCLK and `Outside OS-managed RAM` (installed RAM minus OS-managed RAM, includes
+  firmware reservations and early kernel allocations; omitted if installed size is unknown). The footer grows
+  for all available facts, and long labels can be elided with a full-text hover. Other clocks,
+  voltage, gear, error counters and a failed module query are in the tooltip of the capacity heading.
+  The values stand right after the labels when two module slots would not fit beside them otherwise.
+  If two slots (74 px) do not fit at least 16 px right of the values, one row of slots stands under
+  the facts and the page scrolls to it.
   Labels use 12 px body text and occupy 38 px below each drawing,
   with name/volume cap tops at +7/+23 px. Drawings reserve 14 px of their previous height for the
   larger labels, preserving graph/statistics geometry and avoiding clipping. The area scrolls for large
   inventories. Short slot suffixes (A1, B2) are shown; hover retains full firmware names.
   Drawings resemble parallel physical slots but do not claim measured motherboard placement.
   Empty slots use label-colour outlines and neutral `#e1e1e1` fill; installed modules use Memory colours. Clicking an
-  occupied slot automatically reads SPD and opens the module metadata modal (500 px wide),
-  including unmatched EEPROM choices. There is no separate Read SPD button. Modal metadata
-  scrolls at a maximum height of 400 px.
+  occupied slot automatically reads SPD and opens the module metadata in the common dialog
+  frame, including unmatched EEPROM choices. There is no separate Read SPD button.
 
 ## Typography (Segoe UI metrics; we ship Open Sans, own choice, see below)
 Own design: the bundled Open Sans variable font at its original width 100 (wider than Segoe UI;
@@ -202,6 +209,43 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   - Links (Performance, Services): separator "|" after "Fewer details", 16 px icon, link text
     `#0066cc`; link text x ≈ 143.
 
+### Dialogs
+The layout follows public Windows 10 screenshots of "Create new task" and "Run"; parts marked own
+are ours. Windows 10 has a grey strip (`#f0f0f0`, 61 high) under the buttons; we leave it out on
+purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
+- Use `win10::dialog::window`: opens centred, dragged by the title bar inside the main window
+  (own; reopened, it is centred again), 377 wide (own), 1 px window outline, the title bar of the
+  main window (white, 12 px title at x 9, close button only, red on hover).
+- `win10::dialog::modal` is the same dialog, but the main window takes no input until it is closed;
+  it is not dimmed and a click beside the dialog does not close it, as in Windows. At least 8 px
+  stay free at the edges of a small main window; `dialog::scroll` lets long content scroll.
+  The active modal is the sole input owner, including opening/closing passes; lower dialogs stay
+  queued and hidden until it closes. Fatal errors and service confirmation take precedence over
+  hardware/language status, other dialogs, and memory-module properties.
+- Everything is `#ffffff` (own): body margin 11/14, button row 42 high without a separator.
+- `dialog::button`: 86×24, 8 apart, right-aligned 13 from the edge; white with a 1 px `#cccccc`
+  border (own), `#0078d7` for the default one (Enter); hover and press as in the footer. `dialog::text_field`: 23 px high, 1 px border, `#0078d7` with focus.
+  Caret of every text field (`paint::text_edit`, own, not measured): 1 px, text colour, 15 px high, equal gaps above and below.
+- "Create new task": application icon 32×32 left of the text, the field starts below the text.
+- Create new task and process Properties are nonmodal: the main window remains usable.
+  Keyboard shortcuts stay with the focused dialog, not the table behind it. Escape closes
+  the focused nonmodal window; Escape/Enter in the main window do not dismiss Properties.
+  The Properties Close button is accessible by keyboard. A new Escape press closes a
+  dismissible modal; new Enter defaults only in the active, unfocused modal.
+  Service Stop/Restart and eject Kill/Kill All require an explicit primary pointer click.
+- Properties of a process, app or control group (own): icon 32×32 (48×48 for a service gear,
+  the qualified atlas size) and name, then two groups under
+  1 px `#e5e5e5` lines: identity and "Resource Usage". Grey labels, black values in one shared
+  column, a click copies the value; a long command line wraps and scrolls above 120 px. One
+  window: opening another row's properties replaces the content.
+- "About Task Manager" (modal): application icon 32×32, name and version, then the license, Mission
+  Center and the other projects in groups under 1 px lines, left-aligned.
+- Extended hardware monitoring (modal): the status with a spinner while an operation runs, then
+  the access and the permanent grant as grey labels with values and the buttons that change them,
+  then the explanation in grey. "Install service…" is beside "Close", which Enter presses.
+- Wider dialogs are for tables and file paths only (`dialog::ModalOptions`); a dialog that cannot be dismissed has
+  no close button. Every dialog of the application uses this frame, not `egui::Modal` directly.
+
 ### Optional table search (own design, not measured)
 - Full Processes and Services only. Hidden by default; Ctrl+F or View → Search opens it,
   Escape or Close closes it, and changing tabs discards the query. Compact mode is unchanged.
@@ -270,7 +314,8 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   cycles and depth-limited branches cannot silently drop a process. The number in the title
   counts apps in the first section and processes in the others. The root control group and PID 1
   are expanded in the default configuration. A collapsed app or group shows the total of
-  everything inside, an expanded one zeros. Groups without processes are not listed. Without any
+  everything inside, an expanded one "—" in every usage column (its processes have rows of
+  their own; a zero would read as a measurement). Groups without processes are not listed. Without any
   valid cgroup v2 memberships (including Flatpak), the Control groups section is absent; when
   membership is available for only some processes, the others appear in an "Unknown" subgroup.
   End task and Kill are not offered for control groups or PID 1 in these trees.
@@ -284,7 +329,12 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   applies inside an app, not across distinct app identities.
   Siblings are sorted by the branch total in both states, so expanding a row does not move it.
   While searching, a process with no matching descendants shows its total, otherwise itself.
-- Processes without an app icon get our own generic window glyph (16×16).
+- Processes without an app icon get our own generic window glyph (16×16, 32×32 in Properties).
+- Control groups that are not services get our own glyph: a block joined by lines with two blocks
+  below it, fill `#ffe8a6`, 1 px border `#f0ae00` (`palette::CGROUP_FILL`, `CGROUP_BORDER`), the
+  same in the dark theme, corners rounded by 1 px, a soft shadow 1 px down. At fractional scales
+  equal parts get the same whole number of physical pixels. At tiny zoom below one physical
+  pixel per logical grid step, use the direct generic fallback to keep the glyph within its box.
 - Network column (own design, not a verified Windows multi-adapter algorithm): the summary is
   `100 × Σ(RX + TX) / Σ(link speed)` over connected or traffic-carrying physical interfaces
   (Wired, Wireless, WWAN, Bluetooth, InfiniBand). Idle disconnected interfaces and virtual
@@ -609,7 +659,8 @@ typefaces, grid and one-pixel paint helpers; the following geometry is our own a
   x 181, 231, 813, 913, 1013.
 - Columns: Name 1–181, PID 182–231, Description 232–813, Status 814–913, Group 914–1013.
 - Header labels at column left + 7 (Name: x 9).
-- Rows 19 px from y 114; own gear icon 16×16 at x 9, row top + 2; name text x 27; Description
+- Rows 19 px from y 114; own lightweight single gear 16×16 at x 9, row top + 2; the expensive
+  double-gear glyph remains in Processes and properties. Name text x 27; Description
   at column left + 6, Status left + 7, Group left + 6; cap top row top + 5.
 - Footer: "Fewer details" only (own decision: no external service manager link).
 - Status: Running / Failed / Stopped / Disabled; Group: the unit's Group= value. Until the user
@@ -617,7 +668,7 @@ typefaces, grid and one-pixel paint helpers; the following geometry is our own a
 - Context menu: Start, Stop, Restart, Details; Go to processes when a corresponding control group
   is verified (own design). The inverse Go to service action is available on linked process/group
   rows; selection and reveal use the service identity and current rows, not a saved position.
-- Stop/Restart confirmation (own design): all destructive service controls show the exact unit and scope, a non-exhaustive dependency warning, and Cancel or an explicit action. Empty/unavailable inspection is still a warning. Escape/Enter/backdrop cancel; no default destructive action.
+- Stop/Restart confirmation (own design): all destructive service controls show the exact unit and scope, a non-exhaustive dependency warning, and Cancel or an explicit action. Empty/unavailable inspection is still a warning. Escape, Enter and the close button cancel, a click beside the dialog does nothing; no default destructive action.
 
 ## Palette
 | role | hex |

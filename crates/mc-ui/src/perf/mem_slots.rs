@@ -5,7 +5,7 @@
 use crate::{
     cx::{Command, Cx},
     win10::{
-        metrics as m,
+        dialog, metrics as m,
         paint::{self, Font},
         palette as pal,
     },
@@ -397,71 +397,118 @@ impl MemorySlots {
                     ui.label(i18n("Additional slots have unknown locations."));
                 }
             });
-        self.module_dialog(ui, cx);
     }
-    fn module_dialog(&mut self, ui: &Ui, _cx: &mut Cx) {
+    pub(super) fn modal_open(&self) -> bool {
+        self.selected.is_some()
+    }
+    pub(super) fn module_dialog(&mut self, ctx: &egui::Context) {
         let Some(index) = self.selected else {
             return;
         };
-        let response = egui::Modal::new(ui.id().with("memory-module")).show(ui.ctx(), |ui| {
-            ui.set_width(m::MEMORY_MODULE_DIALOG_W);
-            let mut close = false;
-            egui::ScrollArea::vertical().max_height(m::SPD_SCROLL_MAX_H).show(ui, |ui| {
-                let Some(slot) = self.slots.get(index) else { return; };
-                ui.heading(if slot.locator.is_empty() {i18n("Memory module")} else {slot.locator.clone()});
-                if slot_is_empty(slot) { ui.label(pi18n("memory slot", "Empty")); return; }
-                metadata(ui, n_("Capacity"), &capacity_label(slot));
-                for (label,value) in [(n_("Form factor"),Some(&slot.form_factor)),(n_("Type"),Some(&slot.ram_type)),(n_("Manufacturer"),slot.manufacturer.as_ref()),(n_("Part number"),slot.part_number.as_ref()),(n_("Serial number"),slot.serial_number.as_ref())] {
-                    if let Some(value) = value.filter(|s| !s.is_empty()) {metadata(ui,label,value);}
+        let Some(slot) = self.slots.get(index) else {
+            self.selected = None;
+            return;
+        };
+        let title = if slot.locator.is_empty() {
+            i18n("Memory module")
+        } else {
+            slot.locator.clone()
+        };
+        let content = |ui: &mut Ui| {
+            if slot_is_empty(slot) {
+                ui.label(pi18n("memory slot", "Empty"));
+                return;
+            }
+            dialog::properties(ui, &slot_rows(slot));
+            dialog::separator(ui);
+            dialog::caption(
+                ui,
+                i18n(
+                    "JEDEC capabilities stored on the module; these are not the currently applied timings.",
+                ),
+            );
+            if self.pending {
+                ui.label(i18n("Reading SPD…"));
+                return;
+            }
+            ui.label(self.status.text());
+            if let Some(module) = match_slot(slot, &self.modules, &self.slots) {
+                dialog::properties(ui, &spd_rows(module));
+            } else {
+                if !self.modules.is_empty() {
+                    ui.label(i18n("No unique SPD serial match. Choose an EEPROM below; bus addresses do not identify physical slots."));
                 }
-                if slot.speed > 0 {
-                    metadata(ui,speed_label(slot),&format!("{} MT/s",slot.speed));
-                } else if let Some(rate) = slot.peak_rate_mts {
-                    metadata(ui,n_("Peak transfer rate:"),&format!("{rate} MT/s"));
+                for module in &self.modules {
+                    let part = module.part_number.as_deref().unwrap_or("");
+                    let title = format!("{} · {} · {part}", module.source, module.kind);
+                    egui::CollapsingHeader::new(title)
+                        .show(ui, |ui| dialog::properties(ui, &spd_rows(module)));
                 }
-                if let Some(v) = slot.configured_voltage_v {metadata(ui,n_("Configured voltage (SMBIOS)"),&format!("{v:.3} V"));}
-                if slot.rank > 0 {metadata(ui,n_("Ranks (SMBIOS)"),&slot.rank.to_string());}
-                ui.separator();
-                ui.label(i18n("JEDEC capabilities stored on the module; these are not the currently applied timings."));
-                if self.pending {ui.label(i18n("Reading SPD…"));} else {
-                    ui.label(self.status.text());
-                    if let Some(module) = match_slot(slot,&self.modules,&self.slots) {spd_ui(ui,module);} else {
-                        if !self.modules.is_empty() { ui.label(i18n("No unique SPD serial match. Choose an EEPROM below; bus addresses do not identify physical slots.")); }
-                        for module in &self.modules {
-                            egui::CollapsingHeader::new(format!("{} · {} · {}",module.source,module.kind,module.part_number.as_deref().unwrap_or(""))).show(ui,|ui|spd_ui(ui,module));
-                        }
-                    }
-                    for (source,error) in &self.rejected {ui.label(format!("{source}: {error}"));}
-                }
-            });
-            if ui.button(i18n("Close")).clicked() {close=true;}
-            close
-        });
-        if response.inner || response.should_close() {
+            }
+            for (source, error) in &self.rejected {
+                ui.label(format!("{source}: {error}"));
+            }
+        };
+        let mut close = false;
+        let open = dialog::modal(
+            ctx,
+            egui::Id::new("memory-module"),
+            &title,
+            |ui| dialog::scroll(ui, content),
+            |ui| close = dialog::button(ui, &i18n("Close"), true, true).clicked(),
+        );
+        if !open || close || dialog::default_pressed(ctx, egui::Id::new("memory-module")) {
             self.selected = None;
         }
     }
 }
-fn metadata(ui: &mut Ui, label: &str, value: &str) {
-    ui.horizontal(|ui| {
-        ui.label(i18n(label));
-        let response = ui.label(value);
-        paint::copy_value(ui, response.rect, value);
-    });
+
+/// What the firmware reports about the module in `slot`.
+fn slot_rows(slot: &MemoryDevice) -> Vec<(String, String)> {
+    let mut rows = vec![(i18n(n_("Capacity")), capacity_label(slot))];
+    for (label, value) in [
+        (n_("Form factor"), Some(&slot.form_factor)),
+        (n_("Type"), Some(&slot.ram_type)),
+        (n_("Manufacturer"), slot.manufacturer.as_ref()),
+        (n_("Part number"), slot.part_number.as_ref()),
+        (n_("Serial number"), slot.serial_number.as_ref()),
+    ] {
+        if let Some(value) = value.filter(|value| !value.is_empty()) {
+            rows.push((i18n(label), value.clone()));
+        }
+    }
+    if slot.speed > 0 {
+        rows.push((i18n(speed_label(slot)), format!("{} MT/s", slot.speed)));
+    } else if let Some(rate) = slot.peak_rate_mts {
+        rows.push((i18n(n_("Peak transfer rate:")), format!("{rate} MT/s")));
+    }
+    if let Some(voltage) = slot.configured_voltage_v {
+        let label = i18n(n_("Configured voltage (SMBIOS)"));
+        rows.push((label, format!("{voltage:.3} V")));
+    }
+    if slot.rank > 0 {
+        rows.push((i18n(n_("Ranks (SMBIOS)")), slot.rank.to_string()));
+    }
+    rows
 }
-fn spd_ui(ui: &mut Ui, module: &SpdModule) {
-    metadata(ui, n_("SPD source"), &module.source);
-    metadata(ui, n_("Form factor"), &module.form_factor);
+
+/// What the EEPROM of the module says.
+fn spd_rows(module: &SpdModule) -> Vec<(String, String)> {
+    let mut rows = vec![
+        (i18n(n_("SPD source")), module.source.clone()),
+        (i18n(n_("Form factor")), module.form_factor.clone()),
+    ];
     if let Some(part) = &module.part_number {
-        metadata(ui, n_("Part number"), part);
+        rows.push((i18n(n_("Part number")), part.clone()));
     }
     if let Some(serial) = &module.serial {
-        metadata(ui, n_("Serial number"), serial);
+        rows.push((i18n(n_("Serial number")), serial.clone()));
     }
-    for (label, value) in &module.rows {
-        metadata(ui, label, value);
-    }
+    let timings = module.rows.iter();
+    rows.extend(timings.map(|(label, value)| (i18n(label), value.to_string())));
+    rows
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -71,8 +71,13 @@ to a guessed regional allocation; legitimate eviction between preferred and curr
 must not be treated as overcount by itself.
 
 Service/cgroup links use the observed main PID and manager context. Navigation follows a stable
-row key through sort/filter/snapshot changes. The dense Services list retains the lightweight
-existing glyph rather than adopting the slower dual-gear mesh.
+row key through sort/filter/snapshot changes.
+
+Changed 2027-01-01: the Services list shows the same two gears as Processes and Service Details,
+so that a service looks the same everywhere. Before, it kept its own single gear because the
+dual-gear mesh was slower. Measured for 40 icons, drawing and tessellation, release build, best of
+2000 frames at scale 1: 26 µs for the single gear, 234 µs for the two gears. The list repaints
+only on events, and a glyph atlas (PR #25) would draw each icon as one rectangle.
 
 See the [standalone port qualification contract](../goals/2026-12-30-pr21-standalone.md).
 The independently tested stacked candidate is historical evidence only, not a qualification of

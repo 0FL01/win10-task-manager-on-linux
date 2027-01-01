@@ -607,6 +607,50 @@ fn performance_harness(
     page_harness("performance-page", config, reading, pixels_per_point)
 }
 
+/// The dialog that `event` of the backend opens in a window of `size`, saved for looking at.
+fn event_dialog(
+    event: mc_magpie::Event,
+    size: (i32, i32),
+    name: &str,
+) -> Harness<'static, Option<App>> {
+    let config = Config {
+        window_width: size.0,
+        window_height: size.1,
+        ..Default::default()
+    };
+    let mut harness = performance_harness(config, mc_magpie::synthetic_readings(1, 20), 1.);
+    let app = harness.state_mut().as_mut().unwrap();
+    app.handle_event_for_test(event);
+    harness.run_steps(8);
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let clash = harness.output().shapes.iter().any(|shape| {
+        matches!(&shape.shape, egui::Shape::Text(shown) if shown.galley.job.text.contains(" use of "))
+    });
+    assert!(!clash, "{name}: two widgets with one id");
+    let image = harness.render().unwrap();
+    image.save(out.join(format!("win10-{name}.png"))).unwrap();
+    harness
+}
+
+/// Whether `text` is drawn and not cut off.
+fn drawn(harness: &Harness<'_, Option<App>>, text: &str) -> bool {
+    harness.output().shapes.iter().any(|shape| {
+        matches!(&shape.shape, egui::Shape::Text(shown) if shown.galley.job.text == text
+            && shape.clip_rect.contains_rect(shown.visual_bounding_rect()))
+    })
+}
+
+#[test]
+fn successful_eject_opens_no_dialog() {
+    let event = mc_magpie::Event::EjectResult {
+        disk_id: "disk".into(),
+        result: Ok(()),
+    };
+    let harness = event_dialog(event, (1030, 705), "eject-done");
+    assert!(drawn(&harness, "Performance") && !drawn(&harness, "Failed To Eject"));
+}
+
 /// A fixed repeating fixture for offscreen interaction tests in any tab.
 fn page_harness(
     page: &str,
@@ -1528,6 +1572,575 @@ fn ui_state_survives_restart() {
     assert_ne!(hex(&image, 340, 110), "#ffffff");
     assert_eq!(hex(&image, 308, 110), "#ffffff");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Backend app properties are untrusted metadata. Even when the name and command
+/// wrap to many lines, the dialog must keep its title and Close control in the viewport.
+#[test]
+fn long_properties_metadata_keeps_footer_reachable() {
+    for ppp in [1., 1.25] {
+        let mut reading = mc_magpie::synthetic_readings(0, 20);
+        let app = reading.running_apps.get_mut("org.example.Editor").unwrap();
+        app.name = "Long translated application name ".repeat(40);
+        app.command = "/usr/bin/app --very-long-argument ".repeat(120);
+        let mut h = page_harness(
+            "apps-page",
+            Config {
+                window_width: 760,
+                window_height: 540,
+                ..Default::default()
+            },
+            reading,
+            ppp,
+        );
+        h.state_mut().as_mut().unwrap().open_dialog_for_test(Some(
+            mc_ui::cx::Dialog::ProcessDetails("apps/hlocal/aorg.example.Editor".into()),
+        ));
+        h.run_steps(10);
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(760., 540.));
+        assert!(drawn(&h, "Properties"), "title missing at {ppp}");
+        assert!(drawn(&h, "Close"), "footer clipped at {ppp}");
+        let close = h.get_by_label("Close").rect();
+        assert!(
+            viewport.contains_rect(close),
+            "footer outside viewport: {close:?}"
+        );
+        click(&mut h, close.center());
+        h.run_steps(5);
+        assert!(!drawn(&h, "Properties"), "Close did not dismiss properties");
+    }
+}
+
+/// Dialogs have one background, without a grey strip under the buttons.
+#[test]
+fn dialog_buttons_are_on_the_body_background() {
+    let light = |app: &mut App| app.open_dialog_for_test(None);
+    let dark = |app: &mut App| {
+        app.configure_for_test(|config| config.theme = mc_core::config::Theme::Dark);
+        app.open_dialog_for_test(None);
+    };
+    let check = |name, setup, background| {
+        let image = render_with("apps-page", name, (1030., 705.), 0, setup);
+        // Left of the buttons, over a coloured column of the table
+        let pixel = image.get_pixel(345, 416);
+        assert_eq!(&pixel.0[..3], &[background; 3], "{name}");
+    };
+    check("-dialog-light", light, 0xff);
+    check("-dialog-dark", dark, 0x20);
+}
+
+/// Options → Language in both themes, for looking at; its geometry is tested with the picker.
+#[test]
+fn language_dialog_renders() {
+    let light = |app: &mut App| app.open_language_dialog_for_test();
+    let dark = |app: &mut App| {
+        app.configure_for_test(|config| config.theme = mc_core::config::Theme::Dark);
+        app.open_language_dialog_for_test();
+    };
+    render_with("apps-page", "-language-light", (1030., 705.), 0, light);
+    render_with("apps-page", "-language-dark", (1030., 705.), 0, dark);
+}
+
+/// The drawn X is not text. Its custom interaction must expose a named
+/// accessible control, independently of the dialog's ordinary Close footer.
+#[test]
+fn language_dialog_caption_close_is_accessibly_named() {
+    let mut h = page_harness(
+        "apps-page",
+        Config::default(),
+        mc_magpie::synthetic_readings(0, 20),
+        1.25,
+    );
+    h.state_mut()
+        .as_mut()
+        .unwrap()
+        .open_language_dialog_for_test();
+    h.run_steps(8);
+    let at = h.get_by_label("Close Window").rect().center();
+    let footer = h.get_by_label("Close").rect().center();
+    assert!(at.y < footer.y, "caption and footer not distinct");
+    click(&mut h, at);
+    h.run_steps(5);
+    assert!(h.query_by_label("Close Window").is_none());
+    assert!(h.query_by_label("Close").is_none());
+}
+
+/// Properties of a service with a journal, for looking at.
+#[test]
+fn service_details_dialog_renders() {
+    render_with(
+        "services-page",
+        "-service-details",
+        (1030., 705.),
+        0,
+        |app| {
+            app.open_dialog_for_test(Some(mc_ui::cx::Dialog::ServiceDetails("system/s1".into())));
+            app.handle_event_for_test(mc_magpie::Event::ServiceLogs {
+                service_id: 1,
+                logs: "started\n".repeat(40),
+            });
+        },
+    );
+}
+
+/// Ctrl+A with what the backend reports.
+#[test]
+fn system_information_dialog_shows_the_known_values() {
+    let mut harness =
+        performance_harness(Default::default(), mc_magpie::synthetic_readings(1, 20), 1.);
+    wait_ready(&mut harness);
+    let app = harness.state_mut().as_mut().unwrap();
+    app.open_dialog_for_test(Some(mc_ui::cx::Dialog::AboutSystem));
+    // The answer of the fixture is empty
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    harness.run_steps(3);
+    let mut about = mc_magpie::About::default();
+    about.os_info.pretty_name = Some("Example Linux".into());
+    about.os_info.os_type = Some("Linux".into());
+    about.os_info.kernel_release = Some("7.0.0-example".into());
+    about.os_info.kernel_version = Some("#1 SMP PREEMPT_DYNAMIC ".repeat(4));
+    about.de_info.desktop_environment = Some("KDE".into());
+    about.de_info.windowing_system = Some("wayland".into());
+    let app = harness.state_mut().as_mut().unwrap();
+    app.handle_event_for_test(mc_magpie::Event::About(about));
+    harness.run_steps(5);
+    let shown = |text: &str| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .any(|shape| match &shape.shape {
+                egui::Shape::Text(shape) => shape.galley.job.text == text,
+                _ => false,
+            })
+    };
+    assert!(shown("Example Linux") && shown("wayland"));
+    assert!(!shown("Package Manager"), "a row without a value");
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let image = harness.render().unwrap();
+    image
+        .save(out.join("win10-system-information.png"))
+        .unwrap();
+}
+
+/// The caret of "Create new task" is black, one pixel thick and in the middle of the field.
+#[test]
+fn caret_is_thin_and_centred_in_the_field() {
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    for scale in [1., 1.25, 1.5, 2.] {
+        let readings = mc_magpie::synthetic_readings(1, 20);
+        let mut harness = page_harness("apps-page", Config::default(), readings, scale);
+        let app = harness.state_mut().as_mut().unwrap();
+        app.open_dialog_for_test(None);
+        harness.run_steps(5);
+        let image = harness.render().unwrap();
+        image
+            .save(out.join(format!("win10-caret-{}.png", scale * 100.)))
+            .unwrap();
+        let label = harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) if text.galley.job.text == "Open:" => {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .expect("field label");
+        // From the label to the right: the border of the field, the text "htop", the caret
+        let y = (label.center().y * scale) as u32;
+        let black = |x: u32, y: u32| image.get_pixel(x, y).0[..3].iter().all(|c| *c < 8);
+        let blue = |x: u32, y: u32| image.get_pixel(x, y).0[..3] == [0x00, 0x78, 0xd7];
+        let start = (label.right() * scale) as u32 + 2;
+        let border = (start..start + 200).find(|&x| blue(x, y)).expect("border");
+        // Higher than any letter
+        let high = |x: u32| {
+            let up = (0..y).rev().take_while(|&y| black(x, y)).count();
+            let down = (y..).take_while(|&y| black(x, y)).count();
+            (up + down) as f32 >= 14. * scale
+        };
+        let end = border + (60. * scale) as u32;
+        let caret = (border..end).find(|&x| high(x)).expect("caret");
+        let width = (caret..).take_while(|&x| high(x)).count();
+        assert_eq!(width, f32::round(scale) as usize, "{scale}");
+        let top = (0..y).rev().find(|&y| !black(caret, y)).unwrap() + 1;
+        let bottom = (y..).find(|&y| !black(caret, y)).unwrap() - 1;
+        let above = (0..top).rev().take_while(|&y| !blue(caret, y)).count();
+        let below = (bottom + 1..).take_while(|&y| !blue(caret, y)).count();
+        assert_eq!(above, below, "{scale}");
+        assert!(above as f32 >= 2. * scale, "{scale}: {above}");
+    }
+}
+
+/// At 125 % both arms of the expander arrows are equal, as at 100 %.
+#[test]
+fn expander_arrows_are_symmetric_at_a_fractional_scale() {
+    let readings = mc_magpie::synthetic_readings(1, 20);
+    let mut harness = page_harness("apps-page", Config::default(), readings, 1.25);
+    let image = harness.render().unwrap();
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    image.save(out.join("win10-arrows-125.png")).unwrap();
+    // The expanders are the only `#a6a6a6` in these columns
+    let ink = |y: u32| {
+        (8..24)
+            .filter(|&x| image.get_pixel(x, y).0[..3] == [0xa6, 0xa6, 0xa6])
+            .collect::<Vec<u32>>()
+    };
+    let mut arrows = 0;
+    let mut y = 180;
+    while y + 20 < image.height() {
+        let rows: Vec<_> = (y..y + 20)
+            .map(ink)
+            .take_while(|row| !row.is_empty())
+            .collect();
+        if !rows.is_empty() {
+            let collapsed = rows.iter().all(|row| row.len() == 1);
+            if collapsed {
+                let mirrored: Vec<_> = rows.iter().rev().cloned().collect();
+                assert_eq!(rows, mirrored, "arrow at y {y}");
+            } else {
+                let sides = rows[0][0] + rows[0][rows[0].len() - 1];
+                for (depth, row) in rows.iter().enumerate() {
+                    let left = rows[0][0] + depth as u32;
+                    assert_eq!(
+                        (row[0], row[row.len() - 1]),
+                        (left, sides - left),
+                        "{rows:?}"
+                    );
+                }
+            }
+            arrows += 1;
+        }
+        y += rows.len().max(1) as u32;
+    }
+    assert!(arrows >= 3, "{arrows}");
+}
+
+/// Keep the cheap direct single gear in the Services list at qualified and fallback scales:
+/// PR25's expensive dual-gear atlas is for process/group and properties glyphs only.
+#[test]
+fn services_list_uses_the_lightweight_single_gear() {
+    for ppp in [1., 1.25, 2.5] {
+        let readings = mc_magpie::synthetic_readings(1, 20);
+        let mut harness = page_harness("services-page", Config::default(), readings, ppp);
+        harness.run_steps(3);
+        // Verify the visible row actually paints the lightweight radial geometry, not an
+        // absent icon or a double gear bypassing the atlas at the unsupported 250% DPI.
+        let shapes = &harness.output().shapes;
+        let first = shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Circle(c)
+                if c.center.x < 40.
+                    && (114. ..145.).contains(&c.center.y)
+                    && (c.radius - 4.2).abs() < 0.1
+                    && (c.stroke.width - 2.).abs() < 0.1 =>
+            {
+                Some(c.center)
+            }
+            _ => None,
+        });
+        let center = first.expect("visible first service row single-gear circle");
+        let spokes = shapes
+            .iter()
+            .filter(|s| match &s.shape {
+                egui::Shape::LineSegment { points, stroke } => {
+                    (stroke.width - 2.2).abs() < 0.1
+                        && (points[0].distance(center) - 4.5).abs() < 0.1
+                        && (points[1].distance(center) - 7.).abs() < 0.1
+                }
+                _ => false,
+            })
+            .count();
+        assert_eq!(spokes, 8, "eight teeth at {ppp}x");
+        assert!(
+            harness
+                .ctx
+                .tex_manager()
+                .read()
+                .allocated()
+                .all(|(_, meta)| meta.name != "service-glyphs"),
+            "Services-only view must not allocate the atlas at {ppp}x"
+        );
+        // Keep the actual visible screen leg rather than checking test-only drawing.
+        if ppp == 1. {
+            let frame = harness.render().expect("offscreen WGPU available");
+            assert!(frame.width() > 0 && frame.height() > 0);
+        }
+    }
+}
+
+/// Ctrl+R on a selected service asks first; Enter cancels.
+#[test]
+fn service_confirmation_dialog_is_cancelled_by_enter() {
+    let readings = mc_magpie::synthetic_readings(1, 20);
+    let mut harness = page_harness("services-page", Config::default(), readings, 1.);
+    let find = |harness: &Harness<'_, Option<App>>, text: &str| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(shown) if shown.galley.job.text == text => {
+                    Some(shown.visual_bounding_rect().center())
+                }
+                _ => None,
+            })
+    };
+    let row = find(&harness, "sshd.service").unwrap();
+    click(&mut harness, row);
+    harness.run_steps(3);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::R);
+    harness.run_steps(8);
+    assert!(find(&harness, "Restart anyway").is_some());
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let image = harness.render().unwrap();
+    image
+        .save(out.join("win10-service-confirmation.png"))
+        .unwrap();
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    assert!(find(&harness, "Restart anyway").is_none());
+}
+
+#[test]
+fn smart_data_dialog_fits_the_window_and_closes_with_escape() {
+    use mc_magpie::magpie_types::disks::smart_data::{Ata, Data, Nvme, ata::Attribute};
+    let event = |data| mc_magpie::Event::SmartData {
+        disk_id: "disk".into(),
+        data: Some(mc_magpie::SmartData {
+            powered_on_seconds: 7_200_000,
+            data: Some(data),
+            ..Default::default()
+        }),
+    };
+    let attribute = |id| Attribute {
+        id,
+        name: "reallocated-sector-count".into(),
+        value: 100,
+        worst: 100,
+        threshold: 10,
+        pretty: 1234,
+        pretty_unit: 3,
+        ..Default::default()
+    };
+    let ata = || {
+        Data::Ata(Ata {
+            attributes: (1..40).map(attribute).collect(),
+        })
+    };
+    for (size, name) in [((1030, 705), "smart-ata"), ((640, 420), "smart-ata-small")] {
+        let mut harness = event_dialog(event(ata()), size, name);
+        assert!(
+            drawn(&harness, "Smart Data") && drawn(&harness, "Close"),
+            "{name}"
+        );
+        harness.key_press(egui::Key::Escape);
+        harness.run_steps(3);
+        assert!(!drawn(&harness, "Smart Data"), "{name}");
+    }
+    let nvme = Nvme {
+        percent_used: Some(12),
+        avail_spare: Some(100),
+        power_cycles: Some(345),
+        temp_sensors: vec![310, 320],
+        ..Default::default()
+    };
+    let harness = event_dialog(event(Data::Nvme(nvme)), (1030, 705), "smart-nvme");
+    assert!(drawn(&harness, "Close"));
+}
+
+/// A narrow usable viewport must not make ATA health columns or the footer
+/// unreachable. Exercise the actual backend-event → SMART dialog route.
+#[test]
+fn smart_ata_columns_remain_reachable_on_compact_viewport() {
+    use mc_magpie::magpie_types::disks::smart_data::{Ata, Data, ata::Attribute};
+    let event = mc_magpie::Event::SmartData {
+        disk_id: "disk".into(),
+        data: Some(mc_magpie::SmartData {
+            data: Some(Data::Ata(Ata {
+                attributes: vec![Attribute {
+                    id: 5,
+                    name: "reallocated-sector-count".into(),
+                    value: 100,
+                    worst: 100,
+                    threshold: 10,
+                    ..Default::default()
+                }],
+            })),
+            ..Default::default()
+        }),
+    };
+    let mut h = event_dialog(event, (300, 240), "smart-ata-compact");
+    assert!(drawn(&h, "Smart Data"), "title clipped");
+    assert!(drawn(&h, "Close"), "footer clipped");
+    // Expose the table beneath the summary, then scroll its header horizontally.
+    let center = h.get_by_label("Close").rect().center();
+    h.hover_at(egui::pos2(150., center.y - 60.));
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0., -2000.),
+        phase: egui::TouchPhase::Move,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(12);
+    let at = h
+        .output()
+        .shapes
+        .iter()
+        .find_map(|shape| match &shape.shape {
+            egui::Shape::Text(text)
+                if text.galley.job.text == "ID"
+                    && shape.clip_rect.contains_rect(text.visual_bounding_rect()) =>
+            {
+                Some(text.visual_bounding_rect().center())
+            }
+            _ => None,
+        })
+        .expect("ATA header must be reachable");
+    h.hover_at(at);
+    for _ in 0..3 {
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(-2000., 0.),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(12);
+    }
+    assert!(drawn(&h, "Assessment"), "last ATA column not reachable");
+    assert!(drawn(&h, "Ok"), "last ATA column value not reachable");
+    assert!(drawn(&h, "Close"), "footer clipped after scroll");
+    click(&mut h, center);
+    h.run_steps(5);
+    assert!(!drawn(&h, "Smart Data"));
+}
+
+#[test]
+fn smart_failure_dialog_closes_with_enter() {
+    let event = mc_magpie::Event::SmartData {
+        disk_id: "disk".into(),
+        data: None,
+    };
+    let mut harness = event_dialog(event, (1030, 705), "smart-failure");
+    assert!(drawn(&harness, "Failed To Get SMART Data"));
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    assert!(!drawn(&harness, "Failed To Get SMART Data"));
+}
+
+#[test]
+fn eject_failure_dialog_lists_the_blockers_and_enter_closes_it() {
+    use mc_magpie::magpie_types::disks::error_eject_failed::Blocker;
+    let blocker = |pid, files: &[&str]| Blocker {
+        pid,
+        files: files.iter().map(|file| file.to_string()).collect(),
+        dirs: vec![],
+    };
+    let event = mc_magpie::Event::EjectResult {
+        disk_id: "disk".into(),
+        result: Err(mc_magpie::ErrorEjectFailed {
+            blockers: vec![
+                blocker(4001, &["/mnt/disk/a.txt", "/mnt/disk/b.txt"]),
+                blocker(
+                    4002,
+                    &[
+                        "/mnt/disk/a long path/that wraps/because/it is/longer/than the dialog/movie.mkv",
+                    ],
+                ),
+            ],
+        }),
+    };
+    let mut harness = event_dialog(event, (1030, 705), "eject-failure");
+    assert!(drawn(&harness, "PID 4001") && drawn(&harness, "PID 4002"));
+    assert!(drawn(&harness, "/mnt/disk/a.txt\n/mnt/disk/b.txt") && drawn(&harness, "Kill All"));
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    assert!(!drawn(&harness, "Failed To Eject"));
+}
+
+/// Three eject actions exceed the compact footer width, especially in translated
+/// locales. All remain fully visible in the compact viewport, not beyond an edge.
+#[test]
+fn eject_actions_fit_compact_viewport_in_long_translations() {
+    use mc_core::i18n::{LoadedLanguage, LocaleChoice, i18n};
+    use mc_magpie::magpie_types::disks::error_eject_failed::Blocker;
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let locales = std::env::temp_dir().join(format!("tm-eject-{}", std::process::id()));
+    for language in ["en", "de", "ru"] {
+        let choice = if language == "en" {
+            LocaleChoice::English
+        } else {
+            let dir = locales.join(language).join("LC_MESSAGES");
+            std::fs::create_dir_all(&dir).unwrap();
+            assert!(
+                std::process::Command::new("msgfmt")
+                    .arg("-o")
+                    .arg(dir.join("taskmanager.mo"))
+                    .arg(root.join(format!("po/{language}.po")))
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+            LocaleChoice::from_id(language)
+        };
+        let catalog = LoadedLanguage::load(&locales, choice);
+        assert!(!catalog.unavailable());
+        catalog.activate();
+        let event = mc_magpie::Event::EjectResult {
+            disk_id: "disk".into(),
+            result: Err(mc_magpie::ErrorEjectFailed {
+                blockers: vec![Blocker {
+                    pid: 4001,
+                    files: vec!["/mnt/disk/test.txt".into()],
+                    dirs: vec![],
+                }],
+            }),
+        };
+        let mut h = event_dialog(event, (300, 240), &format!("eject-compact-{language}"));
+        let titles = ["Close", "Retry", "Kill All"].map(i18n);
+        if language != "en" {
+            assert_ne!(
+                titles[2], "Kill All",
+                "{language}: missing actual translation"
+            );
+        }
+        let visible = titles.each_ref().map(|label| drawn(&h, label));
+        if visible == [true; 3] {
+            let close = h.get_by_label(titles[0].as_str()).rect().center();
+            click(&mut h, close);
+            h.run_steps(5);
+            assert!(!drawn(&h, &i18n("Failed To Eject")));
+        }
+        LoadedLanguage::load(&locales, LocaleChoice::English).activate();
+        assert_eq!(visible, [true; 3], "{language} compact: {titles:?}");
+    }
+    let _ = std::fs::remove_dir_all(&locales);
+}
+
+#[test]
+fn fatal_error_dialog_cannot_be_dismissed() {
+    let event = mc_magpie::Event::Fatal("The daemon could not be started. ".repeat(6));
+    let mut harness = event_dialog(event, (1030, 705), "fatal-error");
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(3);
+    assert!(drawn(&harness, "A fatal error has occurred") && drawn(&harness, "Quit"));
+}
+
+/// The hardware monitoring dialog in both themes and in the smallest window, for looking at.
+#[test]
+fn hardware_dialog_renders() {
+    let light = |app: &mut App| app.open_hardware_dialog_for_test();
+    let dark = |app: &mut App| {
+        app.configure_for_test(|config| config.theme = mc_core::config::Theme::Dark);
+        app.open_hardware_dialog_for_test();
+    };
+    render_with("apps-page", "-hardware-light", (1030., 705.), 0, light);
+    render_with("apps-page", "-hardware-dark", (1030., 705.), 0, dark);
+    render_with("apps-page", "-hardware-small", (300., 240.), 0, light);
 }
 
 /// A resized window keeps its size after a restart (the size is read from the content area,
@@ -2657,6 +3270,11 @@ fn check_memory_slot_module(unknown_capacity: bool) {
         h.query_by_label("SPD is unavailable for recorded or synthetic data.")
             .is_some()
     );
+    if !unknown_capacity {
+        let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+        let image = h.render().unwrap();
+        image.save(out.join("win10-memory-module.png")).unwrap();
+    }
 }
 
 #[test]
@@ -2696,6 +3314,212 @@ fn memory_current_estimate_and_maximum_are_visible_together() {
         .unwrap()
         .save(out.join("win10-memory-dcs.png"))
         .unwrap();
+}
+
+// All seven memory facts can coexist; the bottom value must never be clipped.
+#[test]
+fn memory_seven_facts_never_clip_last_value_at_any_scroll() {
+    for (width, height) in [(1030, 705), (760, 540)] {
+        let mut reading = mc_magpie::synthetic_readings(0, 1);
+        reading.mem_info.mem_total = 32 * 1024 * 1024 * 1024 - 1536 * 1024 * 1024;
+        reading.mem_info.max_devices = 1;
+        reading.mem_info.estimated_rate_mts = Some(5466);
+        reading.mem_info.mclk_mhz = Some(1258.);
+        reading.mem_devices = vec![mc_magpie::MemoryDevice {
+            size: 32 * 1024 * 1024 * 1024,
+            ram_type: "LPDDR5".into(),
+            form_factor: "Row Of Chips".into(),
+            peak_rate_mts: Some(9600),
+            ..Default::default()
+        }];
+        let mut h = performance_harness(
+            Config {
+                window_width: width,
+                window_height: height,
+                performance_selected_page: "memory".into(),
+                ..Default::default()
+            },
+            reading,
+            1.,
+        );
+        h.hover_at(egui::pos2(300., 350.));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., -2000.),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(3);
+        for label in [
+            "Current speed:",
+            "≈5466 MT/s",
+            "Peak transfer rate:",
+            "9600 MT/s",
+            "MCLK:",
+            "1258 MHz",
+            "Outside OS-managed RAM:",
+            "1.50 GiB",
+        ] {
+            assert!(
+                drawn(&h, label),
+                "{width}x{height}: missing or clipped: {label}"
+            );
+        }
+    }
+}
+
+#[test]
+fn memory_facts_are_all_on_the_page_without_more_details() {
+    for (width, height, name) in [(1030, 705, "default"), (760, 540, "minimum")] {
+        let mut reading = mc_magpie::synthetic_readings(0, 1);
+        reading.mem_info.mem_total = 31 * 1024 * 1024 * 1024;
+        reading.mem_info.max_devices = reading.mem_devices.len() as u64;
+        reading.mem_info.mclk_mhz = Some(1258.);
+        let mut h = performance_harness(
+            Config {
+                window_width: width,
+                window_height: height,
+                performance_selected_page: "memory".into(),
+                ..Default::default()
+            },
+            reading,
+            1.,
+        );
+        h.hover_at(egui::pos2(300., 350.));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., -2000.),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(3);
+        h.render()
+            .unwrap()
+            .save(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+                "../../target/ui-snapshots/win10-memory-facts-{name}.png"
+            )))
+            .unwrap();
+        for label in [
+            "Slots used:",
+            "Form factor:",
+            "Type:",
+            "MCLK:",
+            "1258 MHz",
+            "Outside OS-managed RAM:",
+            "1.00 GiB",
+            "Memory slots",
+        ] {
+            assert!(
+                h.output().shapes.iter().any(|shape| {
+                    matches!(&shape.shape, egui::Shape::Text(text)
+                        if text.galley.job.text == label
+                            && shape.clip_rect.contains_rect(text.visual_bounding_rect()))
+                }),
+                "{name}: missing or clipped: {label}"
+            );
+        }
+        for label in ["More details…", "Installed:", "OS-managed RAM:"] {
+            assert!(
+                !h.output().shapes.iter().any(|shape| {
+                    matches!(&shape.shape, egui::Shape::Text(text) if text.galley.job.text == label)
+                }),
+                "{name}: {label} is not on the page"
+            );
+        }
+    }
+}
+
+/// Two modules are reachable in the smallest window: beside the facts, or under them when the
+/// labels are long.
+#[test]
+fn two_memory_slots_are_visible_in_the_smallest_window_in_any_language() {
+    use mc_core::i18n::{LoadedLanguage, LocaleChoice};
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let locales = std::env::temp_dir().join(format!("tm-slots-{}", std::process::id()));
+    for language in ["en", "de", "ru", "ja"] {
+        let choice = if language == "en" {
+            LocaleChoice::English
+        } else {
+            let dir = locales.join(language).join("LC_MESSAGES");
+            std::fs::create_dir_all(&dir).unwrap();
+            let compiled = std::process::Command::new("msgfmt")
+                .arg("-o")
+                .arg(dir.join("taskmanager.mo"))
+                .arg(root.join(format!("po/{language}.po")))
+                .status()
+                .expect("msgfmt of GNU gettext");
+            assert!(compiled.success(), "{language}");
+            LocaleChoice::from_id(language)
+        };
+        LoadedLanguage::load(&locales, choice).activate();
+        let mut reading = mc_magpie::synthetic_readings(0, 1);
+        reading.mem_info.mem_total = 31 * 1024 * 1024 * 1024;
+        reading.mem_info.max_devices = reading.mem_devices.len() as u64;
+        reading.mem_info.mclk_mhz = Some(1258.);
+        for (index, device) in reading.mem_devices.iter_mut().enumerate() {
+            device.locator = format!("DIMMA{}", index + 1);
+        }
+        let mut h = performance_harness(
+            Config {
+                window_width: 760,
+                window_height: 540,
+                performance_selected_page: "memory".into(),
+                ..Default::default()
+            },
+            reading,
+            1.,
+        );
+        h.hover_at(egui::pos2(300., 350.));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., -2000.),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(3);
+        let visible = ["A1", "A2", "1.00 GiB", "1258 MHz"].map(|text| drawn(&h, text));
+        assert_eq!(visible, [true, true, true, true], "{language}");
+        let full_label = mc_core::i18n::i18n("Outside OS-managed RAM:");
+        let label = h.output().shapes.iter().find_map(|shape| {
+            let egui::Shape::Text(text) = &shape.shape else {
+                return None;
+            };
+            let shown = text.galley.job.text.as_str();
+            let matches_label = shown == full_label
+                || shown
+                    .strip_suffix('…')
+                    .is_some_and(|prefix| !prefix.is_empty() && full_label.starts_with(prefix));
+            (matches_label && shape.clip_rect.contains_rect(text.visual_bounding_rect()))
+                .then(|| (shown.to_owned(), text.visual_bounding_rect().center()))
+        });
+        let (shown, hover) = label.expect("the reserved-memory label itself must be visible");
+        if language == "en" {
+            assert_eq!(shown, full_label, "the English label fits without elision");
+        }
+        if language == "de" {
+            assert_ne!(shown, full_label, "the long German label is abbreviated");
+        }
+        if shown != full_label {
+            // The very large synthetic wheel delta leaves egui in kinetic/
+            // smoothed scrolling. Tooltips are intentionally disabled then.
+            // Wait for input to settle before performing a genuine label hover.
+            h.remove_cursor();
+            h.run_steps(120);
+            assert!(
+                !h.ctx.input(|input| input.is_scrolling()),
+                "{language}: wheel smoothing did not finish"
+            );
+            assert!(!drawn(&h, &full_label), "{language}: tooltip before hover");
+            h.hover_at(hover);
+            h.run_steps(90);
+            assert!(
+                drawn(&h, &full_label),
+                "{language}: full elided label is visible on hover"
+            );
+        }
+        LoadedLanguage::load(&locales, LocaleChoice::English).activate();
+    }
+    let _ = std::fs::remove_dir_all(&locales);
 }
 
 #[test]
@@ -3107,6 +3931,45 @@ fn performance_cooling_fan_glyphs_animate_only_when_useful() {
         !h.state().as_ref().unwrap().fans_animating(),
         "stopped fans need no frames"
     );
+}
+
+/// Ctrl+- can reach 50% effective scale (egui defaults down to 20%). At that
+/// scale the whole-pixel cgroup blocks are taller than their 8px box; use the
+/// pre-PR generic icon rather than painting outside it.
+#[test]
+fn tiny_cgroup_glyph_matches_the_direct_fallback() {
+    for ppp in [0.2, 0.5, 0.75] {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(100., 40.))
+            .with_pixels_per_point(ppp)
+            .wgpu()
+            .build_ui(|ui| {
+                ui.painter()
+                    .rect_filled(ui.max_rect().expand(20.), 0., egui::Color32::WHITE);
+                let first = egui::Rect::from_min_size(egui::pos2(10., 10.), egui::Vec2::splat(16.));
+                let second = first.translate(egui::vec2(40., 0.));
+                mc_ui::win10::processes::cgroup_glyph(ui.painter(), first);
+                mc_ui::win10::processes::process_glyph(ui.painter(), second);
+            });
+        harness.run_steps(2);
+        let image = harness.render().expect("offscreen WGPU available");
+        let delta = (40. * ppp).round() as u32;
+        // The two glyphs are separated by an integer number of physical pixels at every
+        // sampled scale, so equal fallback paint is bitwise identical including clipping.
+        let mut ink = 0;
+        for y in 0..image.height() {
+            for x in 0..delta {
+                let first = image.get_pixel(x, y);
+                assert_eq!(
+                    first,
+                    image.get_pixel(x + delta, y),
+                    "{ppp}x: mismatch at {x},{y}"
+                );
+                ink += usize::from(first.0 != [255; 4]);
+            }
+        }
+        assert!(ink > 0, "fallback must be visible at {ppp}x");
+    }
 }
 
 /// The chip looks the same from every side in the rendered pixels, not only in its geometry.

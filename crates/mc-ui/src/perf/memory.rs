@@ -34,6 +34,8 @@ use super::{DevicePage, SummaryGraph, UpdateEnv};
 use crate::cx::Cx;
 const COLOR: egui::Color32 = crate::win10::palette::MEMORY.line;
 
+const MEMORY_CLOCK_LABEL: &str = n_("MCLK:");
+
 #[derive(Default)]
 struct Labels {
     in_use: String,
@@ -41,6 +43,8 @@ struct Labels {
     free: String,
     installed: Option<String>,
     reserved: Option<String>,
+    /// Capacity explanation without the hardware rows; see `refresh_capacity_tooltip`.
+    capacity_explanation: String,
     capacity_tooltip: String,
     capacity_heading: String,
     committed: String,
@@ -51,6 +55,31 @@ struct Labels {
     usage_tooltip: String,
     hardware: Vec<(String, String)>,
     unprivileged_hardware: Vec<(String, String)>,
+}
+
+impl Labels {
+    /// The memory clock, the only hardware row shown beside the module facts.
+    fn memory_clock(&self) -> Option<&(String, String)> {
+        let label = i18n(MEMORY_CLOCK_LABEL);
+        self.hardware.iter().find(|(name, _)| *name == label)
+    }
+
+    /// The page has no room for every hardware row: those not shown on it are listed in the
+    /// tooltip of the capacity heading.
+    fn refresh_capacity_tooltip(&mut self) {
+        let clock = self.memory_clock().cloned();
+        let mut tooltip = self.capacity_explanation.clone();
+        let mut separator = "\n\n";
+        for row in self
+            .hardware
+            .iter()
+            .filter(|row| Some(*row) != clock.as_ref())
+        {
+            tooltip.push_str(&format!("{separator}{} {}", row.0, row.1));
+            separator = "\n";
+        }
+        self.capacity_tooltip = tooltip;
+    }
 }
 
 pub struct MemoryPage {
@@ -357,7 +386,7 @@ impl DevicePage for MemoryPage {
         l.unprivileged_hardware.clear();
         for (label, clock) in [
             (n_("FCLK:"), mem.fclk_mhz),
-            (n_("MCLK:"), mem.mclk_mhz),
+            (MEMORY_CLOCK_LABEL, mem.mclk_mhz),
             (n_("UCLK:"), mem.uclk_mhz),
         ] {
             if let Some(clock) = clock {
@@ -387,7 +416,7 @@ impl DevicePage for MemoryPage {
         };
         for (label, clock) in [
             (n_("FCLK:"), fclk),
-            (n_("MCLK:"), mclk),
+            (MEMORY_CLOCK_LABEL, mclk),
             (n_("UCLK:"), uclk),
         ] {
             if let Some(clock) = clock {
@@ -478,7 +507,8 @@ impl DevicePage for MemoryPage {
         } else {
             format!("{capacity} · {memory_kind}")
         };
-        l.capacity_tooltip = if let (Some(installed), Some(reserved)) = (&l.installed, &l.reserved)
+        l.capacity_explanation = if let (Some(installed), Some(reserved)) =
+            (&l.installed, &l.reserved)
         {
             i18n_f(
                 "Installed: {}\nOS-managed RAM: {}\nOutside OS-managed RAM: {}\n\nThe difference includes firmware reservations and early kernel allocations.",
@@ -491,8 +521,14 @@ impl DevicePage for MemoryPage {
             )
         };
         if !memory_kind.is_empty() {
-            l.capacity_tooltip = format!("{}\n\n{}", memory_kind, l.capacity_tooltip);
+            l.capacity_explanation = format!("{}\n\n{}", memory_kind, l.capacity_explanation);
         }
+        if self.devices_failed {
+            l.capacity_explanation.push_str("\n\n");
+            l.capacity_explanation
+                .push_str(&i18n("Getting additional memory information failed"));
+        }
+        l.refresh_capacity_tooltip();
         self.has_swap = mem.swap_total != 0;
         if self.has_swap {
             l.swap_total = Some(h(mem.swap_total));
@@ -550,9 +586,16 @@ impl DevicePage for MemoryPage {
         self.labels
             .hardware
             .clone_from(&self.labels.unprivileged_hardware);
+        self.labels.refresh_capacity_tooltip();
     }
     fn extra_ui(&mut self, ui: &mut Ui, rect: egui::Rect, module_height: f32, cx: &mut Cx) {
         self.slots.ui(ui, rect, module_height, cx);
+    }
+    fn modal_open(&self) -> bool {
+        self.slots.modal_open()
+    }
+    fn modal_ui(&mut self, ctx: &egui::Context) {
+        self.slots.module_dialog(ctx);
     }
 
     fn win10_view(&mut self, config: &Config) -> PageView<'_> {
@@ -581,21 +624,10 @@ impl DevicePage for MemoryPage {
             (i18n("Form factor:"), self.form_factor.clone()),
             (i18n("Type:"), self.ram_type.clone()),
         ]);
-        if self.devices_failed {
-            info.push((
-                i18n("Getting additional memory information failed"),
-                String::new(),
-            ));
+        info.extend(l.memory_clock().cloned());
+        if let Some(reserved) = &l.reserved {
+            info.push((i18n("Outside OS-managed RAM:"), reserved.clone()));
         }
-        info.extend(l.hardware.clone());
-        if let Some(installed) = &l.installed {
-            info.push((i18n("Installed:"), installed.clone()));
-            info.push((
-                i18n("Outside OS-managed RAM:"),
-                l.reserved.clone().unwrap_or_default(),
-            ));
-        }
-        info.push((i18n("OS-managed RAM:"), self.total_ram.clone()));
         let show_swap = config.performance_page_memory_swap_visible && self.has_swap;
         let mut panels = vec![GraphPanel::single(
             over(n_("Memory usage over "), &self.max_duration),
@@ -1058,17 +1090,24 @@ mod tests {
         let config = Config::default();
         let mut page = MemoryPage::new(&readings, &config);
         page.update(&readings, &UpdateEnv::new(&config));
-        let info = page.win10_view(&config).info;
-        assert!(info.iter().any(|(k, v)| k == "MCLK:" && v == "1600 MHz"));
-        assert!(!info.iter().any(|(k, _)| k == "UCLK:" || k == "UCLK:MCLK:"));
-        assert!(info.iter().any(|(k, v)| k == "Intel Gear:" && v == "2"));
+        let view = page.win10_view(&config);
+        let tooltip = view.model_tooltip.unwrap();
+        assert!(
+            view.info
+                .iter()
+                .any(|(k, v)| k == "MCLK:" && v == "1600 MHz")
+        );
+        assert!(!tooltip.contains("UCLK:"));
+        assert!(!tooltip.contains("\nMCLK:"), "already on the page");
+        assert!(tooltip.contains("FCLK: 1800 MHz\n"));
+        assert!(tooltip.contains("Intel Gear: 2\n"));
         readings.hardware.as_mut().unwrap().uclk_mhz = Some(800.);
         page.update(&readings, &UpdateEnv::new(&config));
         assert!(
             page.win10_view(&config)
-                .info
-                .iter()
-                .any(|(k, v)| k == "UCLK:MCLK:" && v == "1:2")
+                .model_tooltip
+                .unwrap()
+                .contains("UCLK:MCLK: 1:2")
         );
     }
 }
