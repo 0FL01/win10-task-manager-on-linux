@@ -1663,6 +1663,40 @@ fn system_information_dialog_shows_the_known_values() {
         .unwrap();
 }
 
+/// Ctrl+R on a selected service asks first; Enter cancels.
+#[test]
+fn service_confirmation_dialog_is_cancelled_by_enter() {
+    let readings = mc_magpie::synthetic_readings(1, 20);
+    let mut harness = page_harness("services-page", Config::default(), readings, 1.);
+    let find = |harness: &Harness<'_, Option<App>>, text: &str| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(shown) if shown.galley.job.text == text => {
+                    Some(shown.visual_bounding_rect().center())
+                }
+                _ => None,
+            })
+    };
+    let row = find(&harness, "sshd.service").unwrap();
+    click(&mut harness, row);
+    harness.run_steps(3);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::R);
+    harness.run_steps(8);
+    assert!(find(&harness, "Restart anyway").is_some());
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let image = harness.render().unwrap();
+    image
+        .save(out.join("win10-service-confirmation.png"))
+        .unwrap();
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    assert!(find(&harness, "Restart anyway").is_none());
+}
+
 /// The hardware monitoring dialog in both themes and in the smallest window, for looking at.
 #[test]
 fn hardware_dialog_renders() {
