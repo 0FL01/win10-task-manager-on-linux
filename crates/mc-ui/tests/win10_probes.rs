@@ -1744,6 +1744,19 @@ fn smart_data_dialog_fits_the_window_and_closes_with_escape() {
     assert!(drawn(&harness, "Close"));
 }
 
+#[test]
+fn smart_failure_dialog_closes_with_enter() {
+    let event = mc_magpie::Event::SmartData {
+        disk_id: "disk".into(),
+        data: None,
+    };
+    let mut harness = event_dialog(event, (1030, 705), "smart-failure");
+    assert!(drawn(&harness, "Failed To Get SMART Data"));
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    assert!(!drawn(&harness, "Failed To Get SMART Data"));
+}
+
 /// The hardware monitoring dialog in both themes and in the smallest window, for looking at.
 #[test]
 fn hardware_dialog_renders() {
