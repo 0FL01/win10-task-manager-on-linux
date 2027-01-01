@@ -1699,6 +1699,7 @@ impl App {
         let started = Instant::now();
         let ctx = ui.ctx().clone();
 
+        self.service_impact.begin_frame(ctx.cumulative_frame_nr());
         let mut commands = vec![];
         self.shortcuts(&ctx, &mut commands);
         // Ctrl+F focuses before this pass's text events. The View menu opens later in
@@ -1858,10 +1859,9 @@ impl App {
             if let Some(action) = self
                 .service_impact
                 .ui(&ctx, |id| services.service_target(id))
+                && !self.magpie.send(action)
             {
-                if !self.magpie.send(action) {
-                    self.service_impact.rejected();
-                }
+                self.service_impact.rejected();
             }
         }
         self.run_task_dialog(&ctx, &mut commands);
@@ -3453,6 +3453,87 @@ mod tests {
         assert!(app.service_impact.is_open()); // failure notice, not an actionable question
         let shown = pass(&ctx, &mut app, Vec::new());
         assert!(!shows(&shown, "Stop anyway"));
+    }
+
+    #[test]
+    fn receipt_frame_keeps_input_behind_service_modal_until_next_frame() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Services);
+        app.execute(&ctx, Command::Magpie(Request::RestartService(100)));
+        let mut frame = pass(&ctx, &mut app, Vec::new());
+        for _ in 0..3 {
+            frame = pass(&ctx, &mut app, Vec::new());
+        }
+        let at = text_center(&frame, "Restart anyway").expect("visible confirmation");
+        let _ = pass(&ctx, &mut app, press(at));
+        let _ = pass(&ctx, &mut app, release(at));
+        let token = app
+            .service_impact
+            .pending_token_for_test()
+            .expect("confirmed fixture action");
+        // Draw the pending modal at least once before simulating a queued receipt.
+        let _ = pass(&ctx, &mut app, Vec::new());
+
+        app.handle_event(mc_magpie::Event::ServiceActionResult {
+            token,
+            accepted: true,
+        });
+        assert!(app.service_impact.is_open());
+        app.execute(&ctx, Command::SetPage(MainPage::Processes));
+        assert_eq!(app.page, MainPage::Services);
+        let mut queued = Vec::new();
+        let _ = ctx.run_ui(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1030., 705.))),
+                events: vec![
+                    filter_key(Key::Num1, Modifiers::COMMAND),
+                    filter_key(Key::R, Modifiers::COMMAND),
+                    filter_key(Key::E, Modifiers::COMMAND),
+                    filter_key(Key::X, Modifiers::COMMAND),
+                    filter_key(Key::A, Modifiers::COMMAND),
+                    filter_key(Key::Delete, Modifiers::NONE),
+                ],
+                ..Default::default()
+            },
+            |ui| {
+                // Capture app-level shortcut requests without touching a daemon;
+                // App::ui still processes the same input frame afterwards.
+                app.shortcuts(ui.ctx(), &mut queued);
+                app.ui(ui);
+            },
+        );
+        assert!(queued.is_empty(), "behind-modal app actions: {queued:?}");
+        assert_eq!(app.page, MainPage::Services);
+        assert!(app.service_impact.is_open());
+        assert!(!app.dialogs.any_open());
+
+        // Release the previous input on a later frame and ensure normal navigation
+        // resumes; the receipt fence is not a permanent modal.
+        let _ = pass(
+            &ctx,
+            &mut app,
+            [Key::Num1, Key::R, Key::E, Key::X, Key::A, Key::Delete]
+                .into_iter()
+                .map(|key| Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: false,
+                    repeat: false,
+                    modifiers: if key == Key::Delete {
+                        Modifiers::NONE
+                    } else {
+                        Modifiers::COMMAND
+                    },
+                })
+                .collect(),
+        );
+        assert!(!app.service_impact.is_open());
+        let _ = pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Num1, Modifiers::COMMAND)],
+        );
+        assert_eq!(app.page, MainPage::Processes);
     }
 
     #[test]
