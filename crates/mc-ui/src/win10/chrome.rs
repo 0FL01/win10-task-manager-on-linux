@@ -74,33 +74,7 @@ pub fn title_bar(ui: &mut Ui, window: Rect, title: &str, maximized: bool) -> boo
     let mut buttons_left = x1;
     for caption in [Caption::Close, Caption::Maximize, Caption::Minimize] {
         let x0 = x1 - m::CAPTION_BUTTON_W + 1.;
-        let rect = Rect::from_min_max(pos2(x0, top), pos2(x1 + 1., bottom + 1.));
-        let response = ui.interact(
-            rect,
-            ui.id().with(("caption", caption as u8)),
-            Sense::click(),
-        );
-        let pressed = response.is_pointer_button_down_on();
-        let hovered = response.hovered();
-        let close = caption == Caption::Close;
-        let bg = match (close, pressed, hovered) {
-            (false, true, _) => Some(pal::CAPTION_PRESSED),
-            (false, false, true) => Some(pal::CAPTION_HOVER),
-            (true, true, _) => Some(pal::CLOSE_PRESSED),
-            (true, false, true) => Some(pal::CLOSE_HOVER),
-            _ => None,
-        };
-        if let Some(bg) = bg {
-            paint::fill(&painter, x0, top, x1, bottom, bg);
-        }
-        caption_glyph(
-            &painter,
-            caption,
-            x0,
-            window.top(),
-            maximized,
-            hovered || pressed,
-        );
+        let response = caption_button(ui, window.top(), x0, caption, maximized);
         if response.clicked() {
             changed_maximized |= caption == Caption::Maximize;
             ui.ctx().send_viewport_cmd(match caption {
@@ -126,6 +100,70 @@ pub fn title_bar(ui: &mut Ui, window: Rect, title: &str, maximized: bool) -> boo
         ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
     }
     changed_maximized
+}
+
+/// Caption button whose left edge is at `x0`, in a window or dialog that starts at `window_top`.
+fn caption_button(
+    ui: &Ui,
+    window_top: f32,
+    x0: f32,
+    caption: Caption,
+    maximized: bool,
+) -> Response {
+    let (top, bottom) = (window_top + m::TITLE_TOP, window_top + m::TITLE_BOTTOM);
+    let x1 = x0 + m::CAPTION_BUTTON_W - 1.;
+    let response = ui.interact(
+        Rect::from_min_max(pos2(x0, top), pos2(x1 + 1., bottom + 1.)),
+        ui.id().with(("caption", caption as u8)),
+        Sense::click(),
+    );
+    let pressed = response.is_pointer_button_down_on();
+    let hovered = response.hovered();
+    let close = caption == Caption::Close;
+    let bg = match (close, pressed, hovered) {
+        (false, true, _) => Some(pal::CAPTION_PRESSED),
+        (false, false, true) => Some(pal::CAPTION_HOVER),
+        (true, true, _) => Some(pal::CLOSE_PRESSED),
+        (true, false, true) => Some(pal::CLOSE_HOVER),
+        _ => None,
+    };
+    if let Some(bg) = bg {
+        paint::fill(ui.painter(), x0, top, x1, bottom, bg);
+    }
+    caption_glyph(
+        ui.painter(),
+        caption,
+        x0,
+        window_top,
+        maximized,
+        hovered || pressed,
+    );
+    response
+}
+
+/// Title bar of a dialog: that of the main window with the close button only. Returns whether
+/// it was clicked.
+pub fn dialog_title_bar(ui: &Ui, dialog: Rect, title: &str) -> bool {
+    let (left, top, right) = (dialog.left(), dialog.top(), dialog.right() - 1.);
+    let painter = ui.painter();
+    paint::fill(painter, left, top, right, top + m::TITLE_BOTTOM, pal::WHITE);
+    let close_left = right - m::CAPTION_RIGHT_INSET - m::CAPTION_BUTTON_W + 1.;
+    let title = paint::elide(
+        painter,
+        title,
+        Font::Body,
+        close_left - left - 2. * m::TITLE_TEXT_X,
+    );
+    paint::text(
+        painter,
+        left + m::TITLE_TEXT_X,
+        top + m::TITLE_CAP_TOP,
+        &title,
+        Font::Body,
+        pal::TEXT,
+        Align::Min,
+    );
+    caption_button(ui, top, close_left, Caption::Close, false).clicked()
 }
 
 fn caption_glyph(

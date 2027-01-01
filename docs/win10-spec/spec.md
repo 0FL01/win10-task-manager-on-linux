@@ -202,6 +202,20 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   - Links (Performance, Services): separator "|" after "Fewer details", 16 px icon, link text
     `#0066cc`; link text x ≈ 143.
 
+### Dialogs
+The layout follows public Windows 10 screenshots of "Create new task" and "Run"; parts marked own
+are ours. Windows 10 has a grey strip (`#f0f0f0`, 61 high) under the buttons; we leave it out on
+purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
+- Use `win10::dialog::window`: opens centred, dragged by the title bar inside the main window
+  (own; reopened, it is centred again), 377 wide (own), 1 px window outline, the title bar of the
+  main window (white, 12 px title at x 9, close button only, red on hover).
+- Everything is `#ffffff` (own): body margin 11/14, button row 42 high without a separator.
+- `dialog::button`: 86×24, 8 apart, right-aligned 13 from the edge; white with a 1 px `#cccccc`
+  border (own), `#0078d7` for the default one (Enter); hover and press as in the footer. `dialog::text_field`: 1 px border, `#0078d7` with focus.
+- Escape and the close button cancel.
+- Other dialogs (Create new task, Properties, SMART data, About, shortcuts, hardware monitoring, service confirmation) are still
+  `egui::Modal` without a title bar; move them here when they are changed.
+
 ### Optional table search (own design, not measured)
 - Full Processes and Services only. Hidden by default; Ctrl+F or View → Search opens it,
   Escape or Close closes it, and changing tabs discards the query. Compact mode is unchanged.
