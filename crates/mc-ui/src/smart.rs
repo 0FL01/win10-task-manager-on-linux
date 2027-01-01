@@ -22,7 +22,7 @@
 
 use std::collections::BTreeMap;
 
-use egui::{Context, Id, RichText, Ui};
+use egui::{Align, Context, Id, Layout, Ui};
 use egui_extras::{Column, TableBuilder};
 use mc_core::format::{DataType, to_human_readable_nice, to_long_human_readable_time};
 use mc_core::i18n::n_;
@@ -35,7 +35,7 @@ use crate::cx::Cx;
 use crate::perf::MK_TO_0_C;
 use crate::table::{TableView, row_icon};
 use crate::win10::dialog::{self, ModalOptions};
-use crate::win10::{metrics as m, palette};
+use crate::win10::metrics as m;
 
 fn nvme_rows(data: &smart_data::Nvme) -> Vec<(String, String)> {
     let na = i18n("N/A");
@@ -295,7 +295,6 @@ pub fn eject_failure(
     error: &ErrorEjectFailed,
     apps: &TableView,
 ) -> EjectAction {
-    let mut action = EjectAction::None;
     // Group blockers by owning app
     type Blockers = Vec<(u32, Vec<String>)>;
     let mut groups: BTreeMap<String, (Option<mc_core::table::RowIcon>, Blockers)> = BTreeMap::new();
@@ -316,56 +315,65 @@ pub fn eject_failure(
         }
     }
 
-    egui::Modal::new(Id::new("eject-failure")).show(ctx, |ui| {
-        ui.set_width(520.);
-        ui.heading(i18n("Failed To Eject"));
-        egui::ScrollArea::vertical()
-            .max_height(360.)
-            .show(ui, |ui| {
-                for (name, (icon, rows)) in &groups {
-                    for (pid, files) in rows {
-                        ui.horizontal(|ui| {
-                            if let Some(icon) = icon {
-                                row_icon(ui, cx, icon, 48.);
-                            }
-                            ui.add_sized([50., 20.], egui::Label::new(pid.to_string()));
-                            ui.add_sized([100., 20.], egui::Label::new(name));
-                            ui.add(egui::Label::new(files.join("\n")).wrap());
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(i18n("Kill")).color(egui::Color32::WHITE),
-                                    )
-                                    .fill(palette::SUMMARY_ALERT),
-                                )
-                                .clicked()
-                            {
-                                action = EjectAction::Kill(vec![*pid]);
-                            }
-                        });
-                        ui.separator();
-                    }
+    let options = ModalOptions {
+        width: m::EJECT_DIALOG_W,
+        ..Default::default()
+    };
+    let mut kill = None;
+    let content = |ui: &mut Ui| {
+        let blockers = groups
+            .iter()
+            .flat_map(|(name, (icon, rows))| rows.iter().map(move |row| (name, icon, row)));
+        for (index, (name, icon, (pid, files))) in blockers.enumerate() {
+            if index > 0 {
+                dialog::separator(ui);
+            }
+            ui.horizontal(|ui| {
+                if let Some(icon) = icon {
+                    row_icon(ui, cx, icon, m::DIALOG_ICON);
+                    ui.add_space(8.);
                 }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    dialog::light_buttons(ui);
+                    if dialog::button(ui, &i18n("Kill"), true, false).clicked() {
+                        kill = Some(*pid);
+                    }
+                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                        if !name.is_empty() {
+                            ui.label(name);
+                        }
+                        dialog::caption(ui, format!("{} {pid}", i18n("PID")));
+                        ui.add(egui::Label::new(files.join("\n")).wrap());
+                    });
+                });
             });
-        ui.horizontal(|ui| {
-            if ui.button(i18n("Close")).clicked() {
-                action = EjectAction::Close;
-            }
-            if ui.button(i18n("Retry")).clicked() {
-                action = EjectAction::Retry;
-            }
-            if ui
-                .add(
-                    egui::Button::new(RichText::new(i18n("Kill All")).color(egui::Color32::WHITE))
-                        .fill(palette::SUMMARY_ALERT),
-                )
-                .clicked()
-            {
-                action = EjectAction::Kill(error.blockers.iter().map(|b| b.pid).collect());
-            }
-        });
-    });
-    action
+        }
+    };
+    let (mut close, mut retry, mut kill_all) = (false, false, false);
+    let open = dialog::modal_with(
+        ctx,
+        Id::new("eject-failure"),
+        &i18n("Failed To Eject"),
+        options,
+        |ui| dialog::scroll(ui, content),
+        |ui| {
+            close = dialog::button(ui, &i18n("Close"), true, true).clicked();
+            retry = dialog::button(ui, &i18n("Retry"), true, false).clicked();
+            kill_all = dialog::button(ui, &i18n("Kill All"), true, false).clicked();
+        },
+    );
+    // Closing wins: processes are killed only by a click on their button
+    if !open || close || dialog::default_pressed(ctx) {
+        EjectAction::Close
+    } else if let Some(pid) = kill {
+        EjectAction::Kill(vec![pid])
+    } else if kill_all {
+        EjectAction::Kill(error.blockers.iter().map(|b| b.pid).collect())
+    } else if retry {
+        EjectAction::Retry
+    } else {
+        EjectAction::None
+    }
 }
 
 pub type AboutGroups = Vec<(String, Vec<(String, Option<String>)>)>;

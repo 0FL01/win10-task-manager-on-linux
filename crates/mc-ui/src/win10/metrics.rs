@@ -166,6 +166,8 @@ pub const DIALOG_W: f32 = 377.;
 pub const DIALOG_ICON: f32 = 32.;
 /// SMART data with the nine columns of an ATA drive
 pub const SMART_TABLE_DIALOG_W: f32 = 742.;
+/// What keeps a disk from being ejected, with long file paths
+pub const EJECT_DIALOG_W: f32 = 520.;
 pub const DIALOG_PAD_X: i8 = 11;
 pub const DIALOG_PAD_Y: i8 = 14;
 /// Least distance to the edges of the main window
