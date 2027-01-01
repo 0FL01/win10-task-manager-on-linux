@@ -244,7 +244,10 @@ impl ServiceImpactDialog {
             ui.separator();
             ui.horizontal_wrapped(|ui| {
                 let cancel = ui.button(i18n("Cancel")).clicked();
-                let confirm = ui.add_enabled(question.evidence.is_some(), egui::Button::new(answer)).clicked();
+                // Response::clicked also treats Space/Enter and accessibility activation
+                // as synthetic primary clicks. Only an explicit primary pointer click
+                // may dispatch this target-specific destructive action.
+                let confirm = ui.add_enabled(question.evidence.is_some(), egui::Button::new(answer)).clicked_by(egui::PointerButton::Primary);
                 (cancel, confirm)
             }).inner
         });

@@ -3684,6 +3684,115 @@ mod tests {
         assert!(!shows(&shown, "Stop anyway"));
     }
 
+    fn service_confirm_focused_input_is_pointer_only(
+        action: mc_magpie::ServiceAction,
+        title: &str,
+    ) {
+        for complete in [true, false] {
+            for terminal_key in [None, Some(Key::Enter), Some(Key::Escape)] {
+                let ctx = Context::default();
+                let mut app = switching_app(&ctx, 20, MainPage::Services);
+                click_service(&ctx, &mut app, "sshd.service", "system/s1");
+                let target = app.services.service_target(1).expect("fixture service");
+                let Some(Request::InspectServiceImpact { token, .. }) =
+                    app.service_impact.ask(target.clone(), action)
+                else {
+                    panic!("no inspection");
+                };
+                if complete {
+                    app.service_impact
+                        .receive(token, &target, mc_magpie::ServiceImpact::default());
+                } else {
+                    app.service_impact.unavailable();
+                }
+                let mut frame = pass(&ctx, &mut app, Vec::new());
+                for _ in 0..3 {
+                    frame = pass(&ctx, &mut app, Vec::new());
+                }
+                let at = text_center(&frame, title).expect("visible confirmation");
+                let key_event = |key, pressed| Event::Key {
+                    key,
+                    physical_key: Some(key),
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                };
+                let mut focused = false;
+                for _ in 0..8 {
+                    for pressed in [true, false] {
+                        let frame = pass(&ctx, &mut app, vec![key_event(Key::Tab, pressed)]);
+                        focused |= frame
+                            .platform_output
+                            .events
+                            .iter()
+                            .any(|e| e.widget_info().label.as_deref() == Some(title));
+                    }
+                    if focused {
+                        break;
+                    }
+                }
+                assert!(focused, "Tab never reached {title}");
+                let focus = ctx.memory(|m| m.focused()).expect("confirmation focused");
+                for pressed in [true, false] {
+                    pass(&ctx, &mut app, vec![key_event(Key::Space, pressed)]);
+                    assert!(
+                        app.service_impact.pending_token_for_test().is_none(),
+                        "Space dispatched {action:?} (complete={complete})"
+                    );
+                    assert!(
+                        app.service_impact.is_open(),
+                        "Space dismissed focused {title}"
+                    );
+                    assert!(ctx.memory(|m| m.has_focus(focus)));
+                }
+                if let Some(key) = terminal_key {
+                    pass(&ctx, &mut app, vec![key_event(key, true)]);
+                    assert!(app.service_impact.pending_token_for_test().is_none());
+                    assert!(!app.service_impact.is_open(), "{key:?} must cancel");
+                } else {
+                    // Right mouse click is not an explicit primary confirmation.
+                    for pressed in [true, false] {
+                        pass(
+                            &ctx,
+                            &mut app,
+                            vec![
+                                Event::PointerMoved(at),
+                                Event::PointerButton {
+                                    pos: at,
+                                    button: PointerButton::Secondary,
+                                    pressed,
+                                    modifiers: Modifiers::NONE,
+                                },
+                            ],
+                        );
+                    }
+                    assert!(app.service_impact.pending_token_for_test().is_none());
+                    assert!(app.service_impact.is_open());
+                    pass(&ctx, &mut app, press(at));
+                    assert!(app.service_impact.pending_token_for_test().is_none());
+                    pass(&ctx, &mut app, release(at));
+                    assert_eq!(app.service_impact.pending_token_for_test(), Some(token));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn service_confirm_stop_rejects_space_but_accepts_primary_pointer() {
+        service_confirm_focused_input_is_pointer_only(
+            mc_magpie::ServiceAction::Stop,
+            "Stop anyway",
+        );
+    }
+
+    #[test]
+    fn service_confirm_restart_rejects_space_but_accepts_primary_pointer() {
+        service_confirm_focused_input_is_pointer_only(
+            mc_magpie::ServiceAction::Restart,
+            "Restart anyway",
+        );
+    }
+
     #[test]
     fn receipt_frame_keeps_input_behind_service_modal_until_next_frame() {
         let ctx = Context::default();
