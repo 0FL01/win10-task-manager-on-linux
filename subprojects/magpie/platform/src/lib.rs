@@ -347,14 +347,25 @@ where
         self.services.service_manager.start(&*sc, id)
     }
 
-    pub fn service_stop(&self, id: u64) {
+    /// Guard and dispatch under the same manager cache lock. This prevents a refresh
+    /// between identity validation and resolution by ID. It does not claim that external
+    /// systemd state can be checked atomically with the transaction.
+    pub fn guarded_service_action(
+        &self,
+        id: u64,
+        expected: &types::services::ServiceActionTarget,
+        restart: bool,
+    ) -> bool {
         let sc = self.services.services.lock();
-        self.services.service_manager.stop(&*sc, id)
-    }
-
-    pub fn service_restart(&self, id: u64) {
-        let sc = self.services.services.lock();
-        self.services.service_manager.restart(&*sc, id)
+        if !expected.matches(id, sc.user_entries(), sc.system_entries()) {
+            return false;
+        }
+        if restart {
+            self.services.service_manager.restart(&*sc, id);
+        } else {
+            self.services.service_manager.stop(&*sc, id);
+        }
+        true
     }
 
     pub fn service_enable(&self, id: u64) {

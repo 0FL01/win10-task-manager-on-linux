@@ -27,6 +27,7 @@ pub mod cx;
 pub mod dialogs;
 pub mod icons;
 pub mod perf;
+mod service_impact;
 pub mod smart;
 pub mod table;
 pub mod win10;

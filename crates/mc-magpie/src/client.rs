@@ -272,6 +272,44 @@ fn connect_socket_with_log(socket: &mut nng_c::Socket, socket_addr: &str, starti
     }
 }
 
+/// A one-shot REQ socket for destructive guarded service actions only.
+/// nng 1.11.1 disables timer and disconnect retries with NNG_DURATION_INFINITE (-1).
+fn guarded_action_socket(address: &str, recv_timeout: i32) -> Option<nng_c::Socket> {
+    let socket = nng_c::Socket::req0().ok()?;
+    // SAFETY: socket is owned for the duration of this call; all option names are
+    // NUL-terminated constants from the matching nng-c-sys and values are durations.
+    for (name, value) in [
+        (nng_c_sys::NNG_OPT_REQ_RESENDTIME, -1),
+        (nng_c_sys::NNG_OPT_SENDTIMEO, 1000),
+        (nng_c_sys::NNG_OPT_RECVTIMEO, recv_timeout),
+    ] {
+        if unsafe { nng_c_sys::nng_socket_set_ms(*socket, name.as_ptr().cast(), value) } != 0 {
+            return None;
+        }
+    }
+    socket
+        .connect_with(
+            nng_c::str::String::new(address.as_bytes()),
+            nng_c::socket::ConnectOptions::new().with_async(),
+        )
+        .ok()?;
+    Some(socket)
+}
+
+fn guarded_action_exchange(
+    address: &str,
+    request: ipc::Request,
+    recv_timeout: i32,
+) -> Option<ipc::Response> {
+    let socket = guarded_action_socket(address, recv_timeout)?;
+    let encoded = request.encode_to_vec();
+    socket
+        .send(nng_c::socket::Buf::from(encoded.as_slice()))
+        .ok()?;
+    let message = socket.recv_msg().ok()?;
+    ipc::Response::decode(message.body()).ok()
+}
+
 fn make_request(
     request: ipc::Request,
     socket: &mut nng_c::Socket,
@@ -1077,41 +1115,25 @@ impl Client {
         )
     }
 
-    pub fn stop_service(&self, service_id: u64) {
-        let mut socket = self.socket.borrow_mut();
-
-        let response = make_request(
-            ipc::req_stop_service(service_id),
-            &mut socket,
-            self.socket_addr.as_ref(),
-        )
-        .and_then(|response| response.body);
-
-        parse_response!(
+    pub fn confirmed_service_action(
+        &self,
+        target: &crate::ServiceTarget,
+        action: crate::ServiceAction,
+    ) -> bool {
+        let request = ipc::req_guarded_service_action(
+            target.id,
+            target.guard(),
+            action == crate::ServiceAction::Restart,
+        );
+        // A destructive service request must not be retransmitted after an
+        // ambiguous reply or reconnect. Use a disposable REQ socket, independent
+        // of the ordinary telemetry socket and its reconnection behavior.
+        let response = guarded_action_exchange(self.socket_addr.as_ref(), request, 25_000)
+            .and_then(|response| response.body);
+        matches!(
             response,
-            ResponseBody::Services,
-            ServicesResponse::Empty,
-            ServicesResponse::Error,
-            |_| {}
-        )
-    }
-
-    pub fn restart_service(&self, service_id: u64) {
-        let mut socket = self.socket.borrow_mut();
-
-        let response = make_request(
-            ipc::req_restart_service(service_id),
-            &mut socket,
-            self.socket_addr.as_ref(),
-        )
-        .and_then(|response| response.body);
-
-        parse_response!(
-            response,
-            ResponseBody::Services,
-            ServicesResponse::Empty,
-            ServicesResponse::Error,
-            |_| {}
+            Some(ResponseBody::Services(response))
+                if matches!(response.response, Some(ServicesResponse::Empty(_)))
         )
     }
 
@@ -1235,5 +1257,66 @@ mod disk_snapshot_tests {
             |disks: DiskList| disks
         );
         assert_eq!(empty, DiskList::default());
+    }
+}
+
+#[cfg(test)]
+mod guarded_action_tests {
+    use super::*;
+
+    #[test]
+    fn guarded_socket_disables_resend_with_finite_transport_deadlines() {
+        let address = "inproc://tm-service-action-resend-fence";
+        let server = nng_c::Socket::rep0().unwrap();
+        server
+            .listen(nng_c::str::String::new(address.as_bytes()))
+            .unwrap();
+        let socket = guarded_action_socket(address, 80).unwrap();
+        for (name, expected) in [
+            (nng_c_sys::NNG_OPT_REQ_RESENDTIME, -1),
+            (nng_c_sys::NNG_OPT_SENDTIMEO, 1000),
+            (nng_c_sys::NNG_OPT_RECVTIMEO, 80),
+        ] {
+            let mut observed = 0;
+            // SAFETY: matching NNG socket, valid NUL-terminated options and output storage.
+            assert_eq!(
+                unsafe {
+                    nng_c_sys::nng_socket_get_ms(*socket, name.as_ptr().cast(), &mut observed)
+                },
+                0
+            );
+            assert_eq!(observed, expected);
+        }
+        let receiver = std::thread::spawn(move || {
+            // Receive exactly one request. Deliberately drop the connection and response.
+            let request = server.recv_msg().expect("single request");
+            let body = request.body().to_vec();
+            drop(server);
+            body
+        });
+        socket
+            .send(nng_c::socket::Buf::from(&[0x01u8, 0x02][..]))
+            .unwrap();
+        assert!(socket.recv_msg().is_err());
+        assert_eq!(receiver.join().unwrap(), [1, 2]);
+        let replacement = nng_c::Socket::rep0().unwrap();
+        replacement
+            .listen(nng_c::str::String::new(address.as_bytes()))
+            .unwrap();
+        // SAFETY: valid socket and duration option.
+        assert_eq!(
+            unsafe {
+                nng_c_sys::nng_socket_set_ms(
+                    *replacement,
+                    nng_c_sys::NNG_OPT_RECVTIMEO.as_ptr().cast(),
+                    100,
+                )
+            },
+            0
+        );
+        assert!(
+            replacement.recv_msg().is_err(),
+            "guarded request was retransmitted"
+        );
     }
 }

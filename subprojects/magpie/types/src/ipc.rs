@@ -35,8 +35,8 @@ use crate::processes::{
     processes_request, KillProcessesRequest, ProcessesRequest, TerminateProcessesRequest,
 };
 use crate::services::{
-    services_request, RequestServiceDisable, RequestServiceEnable, RequestServiceLogs,
-    RequestServiceRestart, RequestServiceStart, RequestServiceStop, ServicesRequest,
+    services_request, RequestGuardedServiceAction, RequestServiceDisable, RequestServiceEnable,
+    RequestServiceLogs, RequestServiceStart, ServiceActionTarget, ServicesRequest,
 };
 
 include!(concat!(env!("OUT_DIR"), "/magpie.ipc.rs"));
@@ -188,21 +188,19 @@ pub fn req_start_service(service_id: u64) -> Request {
     }
 }
 
-pub fn req_stop_service(service_id: u64) -> Request {
+pub fn req_guarded_service_action(
+    service_id: u64,
+    expected: ServiceActionTarget,
+    restart: bool,
+) -> Request {
     Request {
         body: Some(Body::GetServices(ServicesRequest {
-            request: Some(services_request::Request::ServiceStop(RequestServiceStop {
-                service_id,
-            })),
-        })),
-    }
-}
-
-pub fn req_restart_service(service_id: u64) -> Request {
-    Request {
-        body: Some(Body::GetServices(ServicesRequest {
-            request: Some(services_request::Request::ServiceRestart(
-                RequestServiceRestart { service_id },
+            request: Some(services_request::Request::GuardedServiceAction(
+                RequestGuardedServiceAction {
+                    service_id,
+                    expected: Some(expected),
+                    restart,
+                },
             )),
         })),
     }

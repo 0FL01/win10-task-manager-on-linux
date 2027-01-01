@@ -19,3 +19,75 @@
  */
 
 include!(concat!(env!("OUT_DIR"), "/magpie.services.rs"));
+
+impl ServiceActionTarget {
+    /// A manager-qualified identity check using the exact cache that resolves the command.
+    pub fn matches(
+        &self,
+        id: u64,
+        user: &std::collections::HashMap<u64, Service>,
+        system: &std::collections::HashMap<u64, Service>,
+    ) -> bool {
+        let (expected, other) = if self.user {
+            (user, system)
+        } else {
+            (system, user)
+        };
+        !other.contains_key(&id)
+            && expected.get(&id).is_some_and(|service| {
+                service.id == id
+                    && service.name == self.name
+                    && service.running == self.running
+                    && service.pid.filter(|&pid| pid != 0) == self.pid
+            })
+    }
+}
+
+#[cfg(test)]
+mod guarded_action_tests {
+    use super::*;
+    use prost::Message;
+
+    #[derive(Clone, PartialEq, Message)]
+    struct LegacyRequest {
+        #[prost(oneof = "LegacyAction", tags = "5, 6")]
+        action: Option<LegacyAction>,
+    }
+
+    #[derive(Clone, PartialEq, prost::Oneof)]
+    enum LegacyAction {
+        #[prost(message, tag = "5")]
+        Stop(RequestServiceStop),
+        #[prost(message, tag = "6")]
+        Restart(RequestServiceRestart),
+    }
+
+    #[test]
+    fn guarded_action_never_decodes_as_legacy_stop_or_restart() {
+        for restart in [false, true] {
+            let guarded = ServicesRequest {
+                request: Some(services_request::Request::GuardedServiceAction(
+                    RequestGuardedServiceAction {
+                        service_id: 17,
+                        expected: Some(ServiceActionTarget {
+                            name: "test.service".into(),
+                            user: true,
+                            running: true,
+                            pid: Some(73),
+                        }),
+                        restart,
+                    },
+                )),
+            };
+            let encoded = guarded.encode_to_vec();
+            assert!(LegacyRequest::decode(encoded.as_slice())
+                .unwrap()
+                .action
+                .is_none());
+            assert_eq!(
+                ServicesRequest::decode(encoded.as_slice()).unwrap(),
+                guarded
+            );
+        }
+    }
+}

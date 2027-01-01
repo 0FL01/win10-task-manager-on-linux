@@ -45,11 +45,25 @@ message RequestServiceLogs {
 message RequestServiceStart {
   required uint64 service_id = 1;
 }
+// Exact identity observed by the user when confirming Stop/Restart.
+message ServiceActionTarget {
+  required string name = 1;
+  required bool user = 2;
+  required bool running = 3;
+  optional uint32 pid = 4;
+}
 message RequestServiceStop {
   required uint64 service_id = 1;
 }
 message RequestServiceRestart {
   required uint64 service_id = 1;
+}
+// Use a new variant rather than adding optional fields to old destructive messages.
+// An older daemon decodes an unknown action as empty, never as Stop/Restart.
+message RequestGuardedServiceAction {
+  required uint64 service_id = 1;
+  optional ServiceActionTarget expected = 2;
+  required bool restart = 3;
 }
 message RequestServiceEnable {
   required uint64 service_id = 1;
@@ -68,6 +82,7 @@ message ServicesRequest {
     RequestServiceRestart service_restart = 6;
     RequestServiceEnable service_enable = 7;
     RequestServiceDisable service_disable = 8;
+    RequestGuardedServiceAction guarded_service_action = 9;
   }
 }
 

@@ -1,0 +1,77 @@
+# Standalone service-action confirmation (PR #23)
+
+## Objective
+
+Prevent an accidental service Stop/Restart from terminating other applications
+or the desktop session without a deliberate, target-specific confirmation. Keep
+the service manager's normal authorization path, resource usage and package
+support. A confirmation does **not** make stopping a compositor safe or repair
+its restart behavior; log out and back in normally instead.
+
+Baseline: main `db20e758b6f9e137e5935907762e27ed32904f87`.
+Proposal: PR #23 new commit `6c4b6296a1e12853e20975f866241ad177edd0cf`,
+whose parent is the stacked #20/#21 branch. This standalone implementation
+does not merge that stack or import any swap-in helper, GPU reclaim, default
+Swap column or icon change.
+
+## Root cause and decision
+
+The original main's context menu, Service Details and keyboard shortcuts
+forwarded the raw ID for Stop/Restart to the daemon without confirmation.
+Systemd may propagate the job; desktop clients can lose their display
+connection even if the manager knows of no dependency. Restart of an inactive
+unit is also a start, and may stop conflicting units. The reported KDE
+compositor hang is separate from the missing warning.
+
+The proposal's selective confirmation misses the Flatpak path, cases when the
+displayed row is stale/missing/inactive, and unreadable dependencies/clients.
+The proposal also pairs systemctl replies positionally (aliases can repeat a
+canonical unit), drops non-service/scope nodes and infers socket ownership
+from pathname (a listener may be unlinked/rebound while old clients survive).
+Do not use a partial graph as permission to act.
+
+- All Stop/Restart ingress routes converge on the same confirmation, even with
+  empty dependency results, unsupported package/manager or inactive service.
+  The selected manager-qualified target is displayed. Escape, Enter, backdrop
+  and Cancel leave the unit alone; a second command cannot replace a live
+  question. Advisory inspection is nonblocking, one worker at a time, no idle
+  polling. Missing or late evidence never sends the action.
+- Native systemd evidence follows active units along reported RequiredBy,
+  RequisiteOf, BoundBy, ConsistsOf and PropagatesStopTo relations; reports
+  canonical identities including targets and sockets, rejects conflicts, handles
+  aliases/cycles and marks inaccessible/malformed/missing evidence incomplete.
+  The query has a two-second total deadline, unit bound, output cap and no
+  escalation. No external socket or process scan, TCP parser change, or new
+  privilege. Missing systemctl/timeout, non-systemd names, Flatpak and synthetic
+  data are unknown rather than safe.
+- Inspecting direct propagation is neither the complete systemd transaction nor
+  an app-window inventory. StopWhenUnneeded/Upholds, conflicting units,
+  namespace/permission-limited display clients and dynamically changing manager
+  state are not attributed; those cases always receive the same generic warning.
+  A restart can start an inactive unit. Do not promise affected-list exactness.
+- On explicit confirm, recheck displayed target ID, scope, name, running state
+  and MainPID. The daemon checks these against the **same locked service cache**
+  that resolves the command, and rejects manager-ID collisions. A distinct
+  protobuf oneof tag ensures an older daemon cannot silently interpret the new
+  guarded action as the old raw action; current daemon rejects legacy raw stop/
+  restart. No action on missing expected identity. No promise of atomicity with
+  external systemd state/InvocationID after validation.
+- A dedicated NNG REQ socket disables timer and disconnect retransmits, has
+  bounded send/receive, and never reconnects/retries an ambiguous action. Pending
+  tokens distinguish advisory result and action acknowledgment. Expired queue
+  requests are discarded; an unacknowledged request is reported as unknown, not
+  automatically retried. Ack means the daemon accepted the validated command,
+  not proof the external service completed the requested transition.
+
+## Acceptance
+
+- Demonstrate stop/restart impact on disposable system/user systemd units,
+  including positive edges, inactive bridge, shared StopWhenUnneeded/Upholds,
+  aliases, target/socket, conflicts and unrelated controls.
+- Exercise UI command paths, cancellation, late/duplicate events, stale and
+  ambiguous identity, absent manager data, legacy wire variants, and reply-loss
+  retry suppression. No real host service is stopped by qualification.
+- Run the pinned workspace/backend checks, catalog gate, package smoke and
+  relevant performance checks on the final candidate. Keep exact logs, SHAs
+  and limitations with the qualification report, and merge only after owner
+  review.
