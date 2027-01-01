@@ -27,6 +27,7 @@ use parking_lot::Mutex;
 use rayon::ThreadPool;
 
 pub type Service = types::services::Service;
+pub type ServiceActionTarget = types::services::ServiceActionTarget;
 
 pub type ServiceList = types::services::services_response::ServiceList;
 pub type ServicesRequest = types::services::ServicesRequest;
@@ -44,6 +45,15 @@ pub trait ServiceCache {
     fn refresh(&mut self);
     fn user_entries(&self) -> &HashMap<u64, Service>;
     fn system_entries(&self) -> &HashMap<u64, Service>;
+
+    /// Validate the observed target against a live manager read, not only the cache.
+    /// No destructive method is called here.
+    fn validate_action_target(
+        &self,
+        id: u64,
+        expected: &ServiceActionTarget,
+        restart: bool,
+    ) -> bool;
 }
 
 pub trait ServiceManager {

@@ -51,7 +51,13 @@ Do not use a partial graph as permission to act.
   A restart can start an inactive unit. Do not promise affected-list exactness.
 - On explicit confirm, recheck displayed target ID, scope, name, running state
   and MainPID. The daemon checks these against the **same locked service cache**
-  that resolves the command, and rejects manager-ID collisions. A distinct
+  that resolves the command, and rejects manager-ID collisions. A targeted live
+  manager read also verifies scope/path, canonical unit name, stable ActiveState
+  and MainPID before systemd dispatch. Missing/transitioning/unreadable properties
+  reject rather than using the previous cached value. If an installed inactive
+  Restart target was unloaded, LoadUnit loads its metadata (no start) for the
+  same exact identity check. OpenRC reuses its read-only list to validate fresh
+  state. No atomicity with a later external change is implied. A distinct
   protobuf oneof tag ensures an older daemon cannot silently interpret the new
   guarded action as the old raw action; current daemon rejects legacy raw stop/
   restart. No action on missing expected identity. No promise of atomicity with
@@ -62,6 +68,18 @@ Do not use a partial graph as permission to act.
   requests are discarded; an unacknowledged request is reported as unknown, not
   automatically retried. Ack means the daemon accepted the validated command,
   not proof the external service completed the requested transition.
+
+## Stale-cache negative control
+
+The first guarded candidate `8608a2670d011423b4cd5fde420209698f5f842f`
+still admitted externally changed units until the asynchronous cache refresh.
+On a disposable systemd 257 stand, all 20 stale external Stop/Restart service
+arms incorrectly delivered an additional command in both system and user
+managers; all 6 stale external Stop socket/mount arms incorrectly reactivated
+PID-less units. Fresh-list service mismatch controls rejected. These are
+observed actions through the actual daemon NNG endpoint, not hypothetical
+failures. The final live manager validation must reject the same stale arms
+while preserving valid current-target and inactive Restart controls.
 
 ## Acceptance
 
