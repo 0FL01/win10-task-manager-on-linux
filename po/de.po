@@ -2279,8 +2279,8 @@ msgid ""
 "The service action was not acknowledged. Refresh the service state before "
 "trying again."
 msgstr ""
-"Die Dienstaktion wurde nicht bestätigt. Aktualisieren Sie den Dienststatus, "
-"bevor Sie es erneut versuchen."
+"Der Empfang der Dienstaktion wurde nicht bestätigt. Aktualisieren Sie den "
+"Dienststatus, bevor Sie es erneut versuchen."
 
 #: crates/mc-ui/src/service_impact.rs:135
 msgid "Restart anyway"

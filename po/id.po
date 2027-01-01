@@ -2254,8 +2254,8 @@ msgid ""
 "The service action was not acknowledged. Refresh the service state before "
 "trying again."
 msgstr ""
-"Tindakan terhadap layanan tidak dikonfirmasi. Segarkan status layanan "
-"sebelum mencoba lagi."
+"Penerimaan permintaan tindakan layanan belum dikonfirmasi. Segarkan status "
+"layanan sebelum mencoba lagi."
 
 #: crates/mc-ui/src/service_impact.rs:135
 msgid "Restart anyway"
