@@ -533,6 +533,11 @@ impl App {
         self.language_search = Some(String::new());
     }
 
+    /// Handles an event of the backend (tests).
+    pub fn handle_event_for_test(&mut self, event: Event) {
+        self.handle_event(event);
+    }
+
     /// Shows the compact "Fewer details" view without resizing the window (tests).
     pub fn set_fewer_details_for_test(&mut self, on: bool) {
         self.config.window_fewer_details = on;
