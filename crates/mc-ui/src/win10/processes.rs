@@ -1056,18 +1056,36 @@ fn computer_glyph_rects(unit: f32) -> [(f32, f32, f32, f32); 4] {
 
 /// Own generic process glyph: a small window.
 pub fn process_glyph(painter: &egui::Painter, rect: Rect) {
+    let k = glyph_factor(rect);
     let (x, y) = (rect.left(), rect.top());
     let frame = Color32::from_rgb(0x4a, 0x7c, 0xb5);
-    paint::fill(painter, x + 1., y + 2., x + 14., y + 4., frame);
-    paint::fill(painter, x + 2., y + 5., x + 13., y + 12., pal::WHITE);
-    paint::outline(painter, x + 1., y + 2., x + 14., y + 13., frame);
+    let (left, top, right, bottom) = (x + k, y + 2. * k, x + 15. * k - 1., y + 14. * k - 1.);
+    paint::fill(painter, left, top, right, y + 5. * k - 1., frame);
+    paint::fill(
+        painter,
+        left + k,
+        y + 5. * k,
+        right - k,
+        bottom - k,
+        pal::WHITE,
+    );
+    for inset in 0..k as u32 {
+        let d = inset as f32;
+        paint::outline(painter, left + d, top + d, right - d, bottom - d, frame);
+    }
+}
+
+/// Whole factor by which a glyph of the 16×16 grid is enlarged in `rect` (2 in dialogs).
+fn glyph_factor(rect: Rect) -> f32 {
+    (rect.width() / 16.).floor().max(1.)
 }
 
 /// Own glyph of a process linked to a service: the existing window with a gear in its body.
 pub fn service_process_glyph(painter: &egui::Painter, rect: Rect) {
     process_glyph(painter, rect);
-    let center = rect.min + egui::vec2(8., 9.);
-    super::flatlist::small_gear(painter, center, 1.);
+    let k = glyph_factor(rect);
+    let center = rect.min + egui::vec2(8., 9.) * k;
+    super::flatlist::small_gear(painter, center, k);
 }
 
 /// Row height of the compact ("Fewer details") app list (own design).
