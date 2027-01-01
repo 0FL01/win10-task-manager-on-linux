@@ -638,44 +638,51 @@ fn about_app(ctx: &Context, cx: &mut Cx) -> bool {
 }
 
 fn about_system(ctx: &Context, cx: &mut Cx, about: Option<&About>) -> bool {
-    let response = egui::Modal::new(Id::new("about-system")).show(ctx, |ui| {
-        ui.set_width(460.);
-        let Some(about) = about else {
+    let groups = about.map(crate::smart::about_groups);
+    let content = |ui: &mut Ui| {
+        let Some(groups) = &groups else {
             ui.vertical_centered(|ui| ui.spinner());
             return;
         };
-        let groups = crate::smart::about_groups(about);
-        ui.horizontal(|ui| {
-            ui.heading(i18n("System Information"));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("🗐").on_hover_text(i18n("Copy All")).clicked() {
-                    cx.send(Command::CopyText(crate::smart::about_copy_all(&groups)));
-                }
-            });
-        });
-        for (title, rows) in &groups {
-            if rows.iter().all(|(_, v)| v.is_none()) {
-                continue;
+        let known = |rows: &[(String, Option<String>)]| {
+            rows.iter()
+                .filter_map(|(label, value)| Some((label.clone(), value.clone()?)))
+                .collect::<Vec<_>>()
+        };
+        let groups: Vec<_> = groups
+            .iter()
+            .map(|(title, rows)| (title, known(rows)))
+            .filter(|(_, rows)| !rows.is_empty())
+            .collect();
+        if groups.is_empty() {
+            ui.label(i18n("N/A"));
+        }
+        let labels = groups.iter().flat_map(|(_, rows)| rows);
+        let label_width = dialog::labels_width(ui, labels.map(|(label, _)| label.as_str()));
+        for (index, (title, rows)) in groups.iter().enumerate() {
+            if index > 0 {
+                dialog::separator(ui);
             }
-            ui.add_space(10.);
-            ui.label(RichText::new(title).strong());
+            ui.label(*title);
             for (label, value) in rows {
-                let Some(value) = value else { continue };
-                ui.horizontal(|ui| {
-                    ui.label(label);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let response = ui.add(
-                            egui::Label::new(
-                                RichText::new(value)
-                                    .color(palette::resolve(ui.ctx(), palette::LABEL)),
-                            )
-                            .truncate(),
-                        );
-                        crate::win10::paint::copy_value(ui, response.rect, value);
-                    });
-                });
+                dialog::property(ui, label_width, label, value, None);
             }
         }
-    });
-    !response.should_close()
+    };
+    let mut close = false;
+    let mut copy = false;
+    let open = dialog::modal(
+        ctx,
+        Id::new("about-system"),
+        &i18n("System Information"),
+        |ui| dialog::scroll(ui, content),
+        |ui| {
+            close = dialog::button(ui, &i18n("Close"), true, true).clicked();
+            copy = dialog::button(ui, &i18n("Copy All"), groups.is_some(), false).clicked();
+        },
+    );
+    if copy && let Some(groups) = &groups {
+        cx.send(Command::CopyText(crate::smart::about_copy_all(groups)));
+    }
+    open && !close && !dialog::default_pressed(ctx)
 }
