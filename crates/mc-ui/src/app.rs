@@ -1194,7 +1194,7 @@ impl App {
             self.apps.selected = None;
             self.services.selected = None;
             self.processes.clear_popup();
-            self.services_view.clear_popup();
+            self.services_view.clear_selection();
         }
         self.focus_table_filter = false;
     }
@@ -1328,20 +1328,51 @@ impl App {
                     }
                 }
             }
-            MainPage::Processes | MainPage::Details | MainPage::Services => {
+            MainPage::Services => {
+                // Service rows are projected by ServicesView, not the legacy TableView
+                // selection. Never act while search or another dialog owns input.
+                if filter_open || modal_open || self.config.window_fewer_details {
+                    return;
+                }
+                let stop = pressed(ctrl(Key::E)) | pressed(ctrl(Key::X));
+                let restart = pressed(ctrl(Key::R));
+                let start = pressed(ctrl(Key::S));
+                let details = pressed(ctrl(Key::I));
+                if !stop && !restart && !start && !details {
+                    return;
+                }
+                let Some((key, id, running)) = self.services_view.selected_service() else {
+                    return;
+                };
+                // Reconcile the precise scope/key with the current source table.
+                if !self.services.node(key).is_some_and(|node| {
+                    node.kind == mc_core::table::RowKind::Service
+                        && node
+                            .service
+                            .as_ref()
+                            .is_some_and(|service| service.id == id && service.running == running)
+                }) || self.services.service_target(id).is_none()
+                {
+                    return;
+                }
+                if stop && running {
+                    commands.push(Command::Magpie(Request::StopService(id)));
+                } else if restart && running {
+                    commands.push(Command::Magpie(Request::RestartService(id)));
+                } else if start && !running {
+                    commands.push(Command::Magpie(Request::StartService(id)));
+                } else if details {
+                    commands.push(Command::OpenDialog(Dialog::ServiceDetails(key.into())));
+                }
+            }
+            MainPage::Processes | MainPage::Details => {
                 // Global actions normally use raw TableView selection before the filtered rows
                 // have been reconciled. Use the filtered rows' own actions instead.
                 if filter_open {
                     return;
                 }
-                let table = if self.page == MainPage::Services {
-                    &mut self.services
-                } else {
-                    &mut self.apps
-                };
-                if self.page != MainPage::Services
-                    && pressed(KeyboardShortcut::new(Modifiers::NONE, Key::Delete))
-                {
+                let table = &mut self.apps;
+                if pressed(KeyboardShortcut::new(Modifiers::NONE, Key::Delete)) {
                     commands.extend(table.process_action(Request::TerminateProcesses));
                 }
                 if pressed(ctrl(Key::L)) {
@@ -1368,14 +1399,6 @@ impl App {
                         Dialog::ProcessDetails(node.key.clone())
                     };
                     commands.push(Command::OpenDialog(dialog));
-                }
-                if self.page == MainPage::Services {
-                    if pressed(ctrl(Key::S)) {
-                        commands.extend(table.service_action(Request::StartService));
-                    }
-                    if pressed(ctrl(Key::R)) {
-                        commands.extend(table.service_action(Request::RestartService));
-                    }
                 }
             }
         }
@@ -3373,6 +3396,165 @@ mod tests {
             repeat: false,
             modifiers,
         }
+    }
+
+    fn click_service(ctx: &Context, app: &mut App, name: &str, key: &str) {
+        // The helper performs a single click, not a double/triple click.
+        // Synthetic frames advance at 60Hz, so separate gestures explicitly.
+        let now = ctx.input(|i| i.time) + 1.0;
+        let mut frame = ctx.run_ui(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1030., 705.))),
+                time: Some(now),
+                ..Default::default()
+            },
+            |ui| app.ui(ui),
+        );
+        frame.textures_delta.clear();
+        let at = text_center(&frame, name).expect("fixture service row visible");
+        pass(ctx, app, press(at));
+        pass(ctx, app, release(at));
+        assert_eq!(app.selected_service_for_test().as_deref(), Some(key));
+    }
+
+    fn service_shortcut_commands(ctx: &Context, app: &mut App, key: Key) -> Vec<Command> {
+        let mut commands = Vec::new();
+        let _ = ctx.run_ui(
+            RawInput {
+                events: vec![filter_key(key, Modifiers::COMMAND)],
+                ..Default::default()
+            },
+            |ui| app.shortcuts(ui.ctx(), &mut commands),
+        );
+        commands
+    }
+
+    #[test]
+    fn services_shortcuts_follow_the_clicked_row_and_confirm_destructive_actions() {
+        for (key, title) in [
+            (Key::R, "Restart anyway"),
+            (Key::E, "Stop anyway"),
+            (Key::X, "Stop anyway"),
+        ] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 20, MainPage::Services);
+            click_service(&ctx, &mut app, "sshd.service", "system/s1");
+            assert!(
+                app.services.selected.is_none(),
+                "flat list owns the selection"
+            );
+            pass(&ctx, &mut app, vec![filter_key(key, Modifiers::COMMAND)]);
+            assert!(
+                app.service_impact.is_open(),
+                "{key:?} must open confirmation"
+            );
+            let mut frame = pass(&ctx, &mut app, Vec::new());
+            for _ in 0..3 {
+                frame = pass(&ctx, &mut app, Vec::new());
+            }
+            assert!(
+                shows(&frame, title),
+                "{key:?} must ask for the correct action"
+            );
+            pass(
+                &ctx,
+                &mut app,
+                vec![filter_key(Key::Escape, Modifiers::NONE)],
+            );
+            assert!(!app.service_impact.is_open());
+        }
+
+        for (key, name, row, expected) in [
+            (
+                Key::S,
+                "bluetooth.service",
+                "system/s3",
+                Command::Magpie(Request::StartService(3)),
+            ),
+            (
+                Key::I,
+                "pipewire.service",
+                "user/s100",
+                Command::OpenDialog(Dialog::ServiceDetails("user/s100".into())),
+            ),
+            (
+                Key::R,
+                "pipewire.service",
+                "user/s100",
+                Command::Magpie(Request::RestartService(100)),
+            ),
+        ] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 20, MainPage::Services);
+            click_service(&ctx, &mut app, name, row);
+            // An unrelated legacy table selection must never redirect the action.
+            app.services.selected = Some("system/s1".into());
+            assert_eq!(service_shortcut_commands(&ctx, &mut app, key), [expected]);
+        }
+    }
+
+    #[test]
+    fn services_shortcuts_reject_unavailable_and_hidden_selections() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Services);
+        pass(&ctx, &mut app, Vec::new());
+        app.services.selected = Some("system/s1".into());
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::R).is_empty());
+
+        click_service(&ctx, &mut app, "sshd.service", "system/s1");
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::S).is_empty());
+
+        // Search blank still counts as a filter, even after clicking a row.
+        pass(&ctx, &mut app, vec![filter_key(Key::F, Modifiers::COMMAND)]);
+        assert!(app.table_filter.is_some());
+        click_service(&ctx, &mut app, "sshd.service", "system/s1");
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::R).is_empty());
+        pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Escape, Modifiers::NONE)],
+        );
+        assert!(app.table_filter.is_none());
+        assert!(app.selected_service_for_test().is_none());
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::R).is_empty());
+
+        click_service(&ctx, &mut app, "sshd.service", "system/s1");
+        pass(
+            &ctx,
+            &mut app,
+            vec![
+                filter_key(Key::F, Modifiers::COMMAND),
+                Event::Text("bluetooth".into()),
+            ],
+        );
+        assert!(app.selected_service_for_test().is_none());
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::R).is_empty());
+        pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Escape, Modifiers::NONE)],
+        );
+        click_service(&ctx, &mut app, "sshd.service", "system/s1");
+        let mut readings = mc_magpie::synthetic_readings(0, 20);
+        readings.system_services.remove(&1);
+        app.apply_readings(readings);
+        assert!(app.selected_service_for_test().is_none());
+        app.services.selected = Some("user/s100".into());
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::R).is_empty());
+
+        let mut readings = mc_magpie::synthetic_readings(0, 20);
+        readings
+            .system_services
+            .insert(100, readings.user_services[&100].clone());
+        app.apply_readings(readings);
+        app.services_view.go_to("user/s100".into());
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::R).is_empty());
+
+        app.apply_readings(mc_magpie::synthetic_readings(0, 20));
+        click_service(&ctx, &mut app, "bluetooth.service", "system/s3");
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::R).is_empty());
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::E).is_empty());
+        assert!(service_shortcut_commands(&ctx, &mut app, Key::X).is_empty());
     }
 
     #[test]
