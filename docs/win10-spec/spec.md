@@ -221,7 +221,9 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   1 px `#e5e5e5` lines: identity and "Resource Usage". Grey labels, black values in one shared
   column, a click copies the value; a long command line wraps and scrolls above 120 px. One
   window: opening another row's properties replaces the content.
-- Other dialogs (SMART data, About, system information, shortcuts, hardware monitoring, service
+- "About Task Manager" (modal): application icon 32×32, name and version, then the license, Mission
+  Center and the other projects in groups under 1 px lines, left-aligned.
+- Other dialogs (SMART data, system information, shortcuts, hardware monitoring, service
   confirmation) are still `egui::Modal` without a title bar; move them here when they are changed.
 
 ### Optional table search (own design, not measured)
