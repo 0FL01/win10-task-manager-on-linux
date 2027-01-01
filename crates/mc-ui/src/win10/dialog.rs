@@ -47,7 +47,24 @@ pub fn window(
     content: impl FnOnce(&mut Ui),
     buttons: impl FnOnce(&mut Ui),
 ) -> bool {
-    show(ctx, id, title, Order::Middle, content, buttons)
+    let options = ModalOptions::default();
+    show(ctx, id, title, Order::Middle, options, content, buttons)
+}
+
+/// What can differ from the usual modal dialog.
+pub struct ModalOptions {
+    pub width: f32,
+    /// Without it there is no close button and Escape does nothing
+    pub closable: bool,
+}
+
+impl Default for ModalOptions {
+    fn default() -> Self {
+        Self {
+            width: m::DIALOG_W,
+            closable: true,
+        }
+    }
 }
 
 /// [`window`] that takes the pointer and the keyboard from everything below it until it is
@@ -59,6 +76,19 @@ pub fn modal(
     content: impl FnOnce(&mut Ui),
     buttons: impl FnOnce(&mut Ui),
 ) -> bool {
+    modal_with(ctx, id, title, ModalOptions::default(), content, buttons)
+}
+
+/// [`modal`] with other than the usual options.
+pub fn modal_with(
+    ctx: &Context,
+    id: Id,
+    title: &str,
+    options: ModalOptions,
+    content: impl FnOnce(&mut Ui),
+    buttons: impl FnOnce(&mut Ui),
+) -> bool {
+    let closable = options.closable;
     let order = Order::Foreground;
     let layer = LayerId::new(order, id);
     let topmost = ctx.memory_mut(|memory| {
@@ -72,8 +102,9 @@ pub fn modal(
         .show(ctx, |ui| {
             ui.allocate_exact_size(ctx.content_rect().size(), Sense::click_and_drag());
         });
-    let open = show(ctx, id, title, order, content, buttons);
-    let escape = topmost && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+    let open = show(ctx, id, title, order, options, content, buttons);
+    let escape =
+        closable && topmost && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
     open && !escape
 }
 
@@ -104,10 +135,13 @@ fn show(
     id: Id,
     title: &str,
     order: Order,
+    options: ModalOptions,
     content: impl FnOnce(&mut Ui),
     buttons: impl FnOnce(&mut Ui),
 ) -> bool {
-    let width = m::DIALOG_W.min(ctx.content_rect().width() - 2. * m::DIALOG_GUTTER);
+    let width = options
+        .width
+        .min(ctx.content_rect().width() - 2. * m::DIALOG_GUTTER);
     let style = ctx.global_style();
     let mut open = true;
     let shift_id = id.with("shift");
@@ -136,7 +170,7 @@ fn show(
                 if let Some(delta) = title_bar.total_drag_delta() {
                     shift.now = shift.at_drag_start + delta;
                 }
-                open = !super::chrome::dialog_title_bar(ui, rect, title);
+                open = !super::chrome::dialog_title_bar(ui, rect, title, options.closable);
                 Frame::new()
                     .inner_margin(Margin::symmetric(m::DIALOG_PAD_X, m::DIALOG_PAD_Y))
                     .show(ui, |ui| {
@@ -386,6 +420,35 @@ mod tests {
             assert_eq!(clicks, usize::from(!modal_shown));
             assert_eq!(open, !modal_shown);
         }
+    }
+
+    #[test]
+    fn modal_without_a_close_button_ignores_escape_and_takes_its_width() {
+        let ctx = Context::default();
+        let id = Id::new("wide");
+        for _ in 0..4 {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1000., 700.))),
+                events: vec![Event::Key {
+                    key: Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                }],
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let options = ModalOptions {
+                    width: 500.,
+                    closable: false,
+                };
+                assert!(modal_with(ui.ctx(), id, "Title", options, |_| {}, |_| {}));
+            });
+            output.textures_delta.clear();
+        }
+        let width = egui::AreaState::load(&ctx, id).unwrap().rect().width();
+        assert!((width - 500.).abs() <= 2., "{width}");
     }
 
     #[test]
