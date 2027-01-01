@@ -646,7 +646,8 @@ typefaces, grid and one-pixel paint helpers; the following geometry is our own a
   x 181, 231, 813, 913, 1013.
 - Columns: Name 1–181, PID 182–231, Description 232–813, Status 814–913, Group 914–1013.
 - Header labels at column left + 7 (Name: x 9).
-- Rows 19 px from y 114; own gear icon 16×16 at x 9, row top + 2; name text x 27; Description
+- Rows 19 px from y 114; own icon of two gears 16×16 at x 9, row top + 2, the same as for services
+  in Processes; name text x 27; Description
   at column left + 6, Status left + 7, Group left + 6; cap top row top + 5.
 - Footer: "Fewer details" only (own decision: no external service manager link).
 - Status: Running / Failed / Stopped / Disabled; Group: the unit's Group= value. Until the user
