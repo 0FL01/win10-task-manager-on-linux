@@ -607,6 +607,50 @@ fn performance_harness(
     page_harness("performance-page", config, reading, pixels_per_point)
 }
 
+/// The dialog that `event` of the backend opens in a window of `size`, saved for looking at.
+fn event_dialog(
+    event: mc_magpie::Event,
+    size: (i32, i32),
+    name: &str,
+) -> Harness<'static, Option<App>> {
+    let config = Config {
+        window_width: size.0,
+        window_height: size.1,
+        ..Default::default()
+    };
+    let mut harness = performance_harness(config, mc_magpie::synthetic_readings(1, 20), 1.);
+    let app = harness.state_mut().as_mut().unwrap();
+    app.handle_event_for_test(event);
+    harness.run_steps(8);
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let clash = harness.output().shapes.iter().any(|shape| {
+        matches!(&shape.shape, egui::Shape::Text(shown) if shown.galley.job.text.contains(" use of "))
+    });
+    assert!(!clash, "{name}: two widgets with one id");
+    let image = harness.render().unwrap();
+    image.save(out.join(format!("win10-{name}.png"))).unwrap();
+    harness
+}
+
+/// Whether `text` is drawn and not cut off.
+fn drawn(harness: &Harness<'_, Option<App>>, text: &str) -> bool {
+    harness.output().shapes.iter().any(|shape| {
+        matches!(&shape.shape, egui::Shape::Text(shown) if shown.galley.job.text == text
+            && shape.clip_rect.contains_rect(shown.visual_bounding_rect()))
+    })
+}
+
+#[test]
+fn successful_eject_opens_no_dialog() {
+    let event = mc_magpie::Event::EjectResult {
+        disk_id: "disk".into(),
+        result: Ok(()),
+    };
+    let harness = event_dialog(event, (1030, 705), "eject-done");
+    assert!(drawn(&harness, "Performance") && !drawn(&harness, "Failed To Eject"));
+}
+
 /// A fixed repeating fixture for offscreen interaction tests in any tab.
 fn page_harness(
     page: &str,
