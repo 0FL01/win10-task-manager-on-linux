@@ -33,7 +33,6 @@ pub const COMPACT_MIN_SIZE: [f32; 2] = [300., 240.];
 /// Own GPU table adaptation: keep default Processes columns usable at the minimum width.
 pub const GPU_ENGINE_W: f32 = 140.;
 pub const GPU_DROPDOWN_W: f32 = 7.;
-pub const GPU_DROPDOWN_H: usize = 4;
 pub const GPU_DROPDOWN_GAP: f32 = 4.;
 pub const GPU_DROPDOWN_DY: f32 = 7.;
 pub const GPU_MEMORY_W: f32 = 180.;
