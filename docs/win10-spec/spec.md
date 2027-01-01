@@ -226,7 +226,7 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
 - Extended hardware monitoring (modal): the status with a spinner while an operation runs, then
   the access and the permanent grant as grey labels with values and the buttons that change them,
   then the explanation in grey. "Install service…" is beside "Close", which Enter presses.
-- Wider dialogs are for tables only (`dialog::ModalOptions`); a dialog that cannot be dismissed has
+- Wider dialogs are for tables and file paths only (`dialog::ModalOptions`); a dialog that cannot be dismissed has
   no close button.
 
 ### Optional table search (own design, not measured)

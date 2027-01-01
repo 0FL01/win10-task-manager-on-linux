@@ -1757,6 +1757,36 @@ fn smart_failure_dialog_closes_with_enter() {
     assert!(!drawn(&harness, "Failed To Get SMART Data"));
 }
 
+#[test]
+fn eject_failure_dialog_lists_the_blockers_and_enter_closes_it() {
+    use mc_magpie::magpie_types::disks::error_eject_failed::Blocker;
+    let blocker = |pid, files: &[&str]| Blocker {
+        pid,
+        files: files.iter().map(|file| file.to_string()).collect(),
+        dirs: vec![],
+    };
+    let event = mc_magpie::Event::EjectResult {
+        disk_id: "disk".into(),
+        result: Err(mc_magpie::ErrorEjectFailed {
+            blockers: vec![
+                blocker(4001, &["/mnt/disk/a.txt", "/mnt/disk/b.txt"]),
+                blocker(
+                    4002,
+                    &[
+                        "/mnt/disk/a long path/that wraps/because/it is/longer/than the dialog/movie.mkv",
+                    ],
+                ),
+            ],
+        }),
+    };
+    let mut harness = event_dialog(event, (1030, 705), "eject-failure");
+    assert!(drawn(&harness, "PID 4001") && drawn(&harness, "PID 4002"));
+    assert!(drawn(&harness, "/mnt/disk/a.txt\n/mnt/disk/b.txt") && drawn(&harness, "Kill All"));
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+    assert!(!drawn(&harness, "Failed To Eject"));
+}
+
 /// The hardware monitoring dialog in both themes and in the smallest window, for looking at.
 #[test]
 fn hardware_dialog_renders() {
