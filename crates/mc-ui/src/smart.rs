@@ -266,18 +266,19 @@ pub fn smart_dialog(ctx: &Context, data: &SmartData) -> bool {
 }
 
 pub fn smart_failure(ctx: &Context) -> bool {
-    let mut keep = true;
-    egui::Modal::new(Id::new("smart-failure")).show(ctx, |ui| {
-        ui.set_max_width(400.);
-        ui.heading(i18n("Failed To Get SMART Data"));
-        ui.label(i18n(
-            n_("There was a problem fetching SMART data. Try running from the command line to get more information."),
-        ));
-        if ui.button(i18n("Close")).clicked() {
-            keep = false;
-        }
-    });
-    keep
+    let mut close = false;
+    let open = dialog::modal(
+        ctx,
+        Id::new("smart-failure"),
+        &i18n("Failed To Get SMART Data"),
+        |ui| {
+            ui.label(i18n(
+                n_("There was a problem fetching SMART data. Try running from the command line to get more information."),
+            ));
+        },
+        |ui| close = dialog::button(ui, &i18n("Close"), true, true).clicked(),
+    );
+    open && !close && !dialog::default_pressed(ctx)
 }
 
 pub enum EjectAction {
