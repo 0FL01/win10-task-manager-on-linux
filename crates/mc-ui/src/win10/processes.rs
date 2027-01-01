@@ -402,6 +402,7 @@ impl ProcessesPage {
             Column::Pid if node.kind != RowKind::Process => String::new(),
             Column::Name => node.name.clone(),
             _ if node.memory_only && column != Column::Memory => "—".into(),
+            _ if node.usage_is_in_children(expanded) => "—".into(),
             Column::Cpu => {
                 let v = node.shown_usage(expanded).stats.cpu_usage;
                 if v < 0.05 {
@@ -707,7 +708,11 @@ impl ProcessesPage {
                         pal::TEXT,
                         align,
                     );
-                    if rect.is_positive() && !node.memory_only && ui.rect_contains_pointer(rect) {
+                    if rect.is_positive()
+                        && !node.memory_only
+                        && !node.usage_is_in_children(row.visible.expanded)
+                        && ui.rect_contains_pointer(rect)
+                    {
                         let tooltip = match column {
                             Column::Gpu | Column::GpuEngine => Some(usage.gpu.usage.tooltip()),
                             Column::GpuMemory => {
@@ -1180,6 +1185,37 @@ mod tests {
                 assert!(x0 < x1 && y0 < y1 && y1 <= (16. * unit).ceil(), "{unit}");
                 assert_eq!(x0 - left, right - x1, "{unit}");
             }
+        }
+    }
+
+    #[test]
+    fn expanded_apps_and_groups_show_dashes_and_processes_their_own_usage() {
+        let data = mc_magpie::synthetic_readings(0, 6);
+        let mut table = TableView::new(TableKind::Apps, &mut Config::default());
+        table.update(&data, &Default::default());
+        let text =
+            |index, column, expanded| ProcessesPage::cell_text(&table, column, index, expanded);
+        let values = [Column::Cpu, Column::Memory, Column::Swap, Column::Gpu];
+        let mut seen = std::collections::HashSet::new();
+        for (index, node) in table.tree.nodes.iter().enumerate() {
+            if node.children.is_empty() || node.kind == RowKind::SectionHeader {
+                continue;
+            }
+            seen.insert(node.kind);
+            let container = node.kind != RowKind::Process;
+            assert_eq!(text(index, Column::Name, true), node.name);
+            for column in values {
+                if container {
+                    assert_eq!(text(index, column, true), "—", "{}", node.key);
+                }
+            }
+            for column in [Column::Cpu, Column::Memory] {
+                assert_ne!(text(index, column, false), "—", "{}", node.key);
+                assert_eq!(text(index, column, true) == "—", container, "{}", node.key);
+            }
+        }
+        for kind in [RowKind::App, RowKind::Cgroup, RowKind::Process] {
+            assert!(seen.contains(&kind), "no {kind:?} with children");
         }
     }
 
