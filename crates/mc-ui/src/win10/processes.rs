@@ -918,8 +918,8 @@ fn expander(painter: &egui::Painter, x: f32, top: f32, expanded: bool) {
     }
 }
 
-/// Paints a row icon: app icons come from the icon theme; other processes get our own
-/// generic window glyph.
+/// Paints a row icon: app icons come from the icon theme; control groups, services and other
+/// processes get our own glyphs.
 pub fn row_icon(
     painter: &egui::Painter,
     ctx: &egui::Context,
@@ -944,6 +944,7 @@ pub fn row_icon(
         (None, RowIcon::Service(_)) => super::flatlist::service_glyph(painter, rect),
         (None, RowIcon::Kernel) => kernel_glyph(painter, rect, pal::KERNEL_BORDER),
         (None, RowIcon::Computer) => computer_glyph(painter, rect),
+        (None, RowIcon::Cgroup) => cgroup_glyph(painter, rect),
         (None, RowIcon::ServiceProcess) => service_process_glyph(painter, rect),
         (None, _) => process_glyph(painter, rect),
     }
@@ -1088,6 +1089,82 @@ pub fn service_process_glyph(painter: &egui::Painter, rect: Rect) {
     super::flatlist::small_gear(painter, center, k);
 }
 
+/// Control group glyph in whole physical pixels from its corner. At fractional scales blocks
+/// placed on the 16×16 grid would blur differently and look unequal.
+#[derive(Debug, PartialEq)]
+struct CgroupGlyph {
+    /// Side of every block
+    block: f32,
+    /// Thickness of borders and joining lines
+    line: f32,
+    /// Corners of the upper and the two lower blocks
+    blocks: [(f32, f32); 3],
+    /// Joining lines: left, top, right, bottom
+    lines: [(f32, f32, f32, f32); 4],
+}
+
+impl CgroupGlyph {
+    /// `unit`: physical pixels per step of the 16×16 grid.
+    fn new(unit: f32) -> Self {
+        // The nearest whole number that is as odd or even as `like`, so that halves stay whole
+        let nearest = |value: f32, like: f32| like + 2. * ((value - like) / 2.).round();
+        let line = unit.round().max(1.);
+        let block = nearest(5. * unit, line);
+        let gap = nearest(3. * unit, block);
+        let drop = nearest(4. * unit, line);
+        let left = ((16. * unit - 2. * block - gap) / 2.).floor().max(0.);
+        let top = unit.floor();
+        let right = left + block + gap;
+        let middle = (left + right) / 2.;
+        let low = top + block + drop;
+        let bar = top + block + (drop - line) / 2.;
+        let stem = (block - line) / 2.;
+        let (l, m, r) = (left + stem, middle + stem, right + stem);
+        Self {
+            block,
+            line,
+            blocks: [(middle, top), (left, low), (right, low)],
+            lines: [
+                (m, top + block, m + line, bar),
+                (l, bar, r + line, bar + line),
+                (l, bar + line, l + line, low),
+                (r, bar + line, r + line, low),
+            ],
+        }
+    }
+}
+
+/// Own control group glyph: a block with two blocks below it, joined by lines. Light blocks
+/// with a thin border, slightly rounded, over a soft shadow.
+pub fn cgroup_glyph(painter: &egui::Painter, rect: Rect) {
+    let scale = painter.pixels_per_point();
+    let k = glyph_factor(rect);
+    let glyph = CgroupGlyph::new(k * scale);
+    let origin = (rect.min.to_vec2() * scale).round();
+    let at = |x: f32, y: f32| ((origin + egui::vec2(x, y)) / scale).to_pos2();
+    let border = pal::CGROUP_BORDER;
+    for (x0, y0, x1, y1) in glyph.lines {
+        painter.rect_filled(Rect::from_min_max(at(x0, y0), at(x1, y1)), 0., border);
+    }
+    for (x, y) in glyph.blocks {
+        let block = Rect::from_min_max(at(x, y), at(x + glyph.block, y + glyph.block));
+        let shadow = egui::Shadow {
+            offset: [0, k as i8],
+            blur: 2 * k as u8,
+            spread: 0,
+            color: Color32::from_black_alpha(50),
+        };
+        painter.add(shadow.as_shape(block, k));
+        painter.rect(
+            block,
+            k,
+            pal::CGROUP_FILL,
+            egui::Stroke::new(glyph.line / scale, border),
+            egui::StrokeKind::Inside,
+        );
+    }
+}
+
 /// Row height of the compact ("Fewer details") app list (own design).
 pub const COMPACT_ROW_H: f32 = 24.;
 
@@ -1207,6 +1284,30 @@ mod tests {
     }
 
     #[test]
+    fn cgroup_glyph_is_symmetric_in_whole_pixels_at_any_scale() {
+        for percent in (100..=400).step_by(5) {
+            let unit = percent as f32 / 100.;
+            let g = CgroupGlyph::new(unit);
+            let [(mx, my), (lx, ly), (rx, ry)] = g.blocks;
+            assert_eq!(ly, ry, "{unit}");
+            assert_eq!(mx - lx, rx - mx, "{unit}");
+            assert!(rx > lx + g.block && ly > my + g.block, "{unit}: {g:?}");
+            assert!(rx + g.block <= (16. * unit).ceil(), "{unit}: {g:?}");
+            assert!(ly + g.block <= (16. * unit).ceil(), "{unit}: {g:?}");
+            let numbers = g.blocks.iter().flat_map(|&(x, y)| [x, y]);
+            let lines = g.lines.iter().flat_map(|&(a, b, c, d)| [a, b, c, d]);
+            for value in numbers.chain(lines).chain([g.block, g.line]) {
+                assert_eq!(value.fract(), 0., "{unit}: {g:?}");
+            }
+            for &(x0, y0, x1, y1) in &g.lines {
+                assert!(x1 > x0 && y1 > y0, "{unit}: {g:?}");
+            }
+            // The stem leaves the upper block at its middle
+            assert_eq!(g.lines[0].0 - mx, mx + g.block - g.lines[0].2, "{unit}");
+        }
+    }
+
+    #[test]
     fn expanded_apps_and_groups_show_dashes_and_processes_their_own_usage() {
         let data = mc_magpie::synthetic_readings(0, 6);
         let mut table = TableView::new(TableKind::Apps, &mut Config::default());
@@ -1221,6 +1322,16 @@ mod tests {
             }
             seen.insert(node.kind);
             let container = node.kind != RowKind::Process;
+            if node.kind == RowKind::Cgroup {
+                assert!(
+                    matches!(
+                        node.icon,
+                        RowIcon::Cgroup | RowIcon::Service(_) | RowIcon::Computer
+                    ),
+                    "{}",
+                    node.key
+                );
+            }
             assert_eq!(text(index, Column::Name, true), node.name);
             for column in values {
                 if container {
