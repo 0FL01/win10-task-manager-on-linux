@@ -124,6 +124,33 @@ impl magpie_platform::services::ServiceCache for ServiceCache {
     fn system_entries(&self) -> &HashMap<u64, Service> {
         &self.system_services
     }
+
+    fn validate_action_target(
+        &self,
+        id: u64,
+        expected: &magpie_platform::services::ServiceActionTarget,
+        restart: bool,
+    ) -> bool {
+        match &self.kind {
+            ServiceCacheKind::SystemD((system, user)) => {
+                let manager = if expected.user {
+                    user.as_ref()
+                } else {
+                    Some(system)
+                };
+                manager.is_some_and(|manager| manager.validate_action_target(id, expected, restart))
+            }
+            ServiceCacheKind::OpenRC(openrc) => {
+                // Use the existing read-only collector, not stale local entries.
+                // OpenRC has no user manager in this backend.
+                !expected.user
+                    && openrc
+                        .list_services()
+                        .is_ok_and(|services| expected.matches(id, &HashMap::new(), &services))
+            }
+            ServiceCacheKind::None => false,
+        }
+    }
 }
 
 impl magpie_platform::services::ServiceManager for ServiceManager {
