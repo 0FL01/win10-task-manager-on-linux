@@ -2927,6 +2927,11 @@ fn check_memory_slot_module(unknown_capacity: bool) {
         h.query_by_label("SPD is unavailable for recorded or synthetic data.")
             .is_some()
     );
+    if !unknown_capacity {
+        let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+        let image = h.render().unwrap();
+        image.save(out.join("win10-memory-module.png")).unwrap();
+    }
 }
 
 #[test]
