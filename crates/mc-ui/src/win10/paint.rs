@@ -23,7 +23,7 @@
 
 use egui::{Align, Color32, FontFamily, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke, pos2};
 
-use super::fonts;
+use super::{fonts, metrics as m};
 
 /// Fills the inclusive pixel rectangle `x0..=x1` × `y0..=y1`. Painted as a plain mesh: egui's
 /// rect tessellation feathers thin rectangles into line segments, which loses single pixels.
@@ -195,6 +195,48 @@ fn arrow_head(
         };
         mesh_rect(painter, x + left, y + top, x + right, y + bottom, color);
     }
+}
+
+/// Single-line text field with a thin caret of the text colour, [`m::CARET_H`] high and as far from
+/// the top of the field as from its bottom. That of egui is thicker and almost touches the border.
+pub fn text_edit(ui: &mut egui::Ui, field: egui::TextEdit<'_>) -> egui::Response {
+    let layer = ui.layer_id();
+    let first = ui.ctx().graphics_mut(|g| g.entry(layer).next_idx().0);
+    let response = ui.add(field);
+    let ppp = ui.ctx().pixels_per_point();
+    let (top, bottom) = (
+        (response.rect.top() * ppp).round(),
+        (response.rect.bottom() * ppp).round(),
+    );
+    // Rounded so that what is left of the field divides into two equal gaps
+    let gap = ((bottom - top - m::CARET_H * ppp) / 2.).round().max(0.);
+    let width = ppp.round().max(1.);
+    let ink = super::palette::resolve(ui.ctx(), super::palette::TEXT);
+    let egui_stroke = ui.visuals().text_cursor.stroke;
+    // egui decides when the caret is shown and where; only its line is replaced
+    ui.ctx().graphics_mut(|g| {
+        let list = g.entry(layer);
+        for index in first..list.next_idx().0 {
+            list.mutate_shape(egui::layers::ShapeIdx(index), |clipped| {
+                if let Shape::LineSegment { points, stroke } = &clipped.shape
+                    && *stroke == egui_stroke
+                    && points[0].x == points[1].x
+                {
+                    let left = (points[0].x * ppp - width / 2.).round();
+                    let mut mesh = Mesh::default();
+                    mesh.add_colored_rect(
+                        Rect::from_min_max(
+                            pos2(left / ppp, (top + gap) / ppp),
+                            pos2((left + width) / ppp, (bottom - gap) / ppp),
+                        ),
+                        ink,
+                    );
+                    clipped.shape = Shape::mesh(mesh);
+                }
+            });
+        }
+    });
+    response
 }
 
 /// Vertical 1 px line whose grey level falls linearly from `top` to `bottom` (truncating, as

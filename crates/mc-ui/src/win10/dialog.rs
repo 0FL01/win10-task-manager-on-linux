@@ -218,7 +218,13 @@ pub fn button(ui: &mut Ui, label: &str, enabled: bool, default: bool) -> Respons
 
 /// Draws a single-line text field over the available width, with a blue border while it has focus.
 pub fn text_field(ui: &mut Ui, field: egui::TextEdit<'_>) -> Response {
-    let response = ui.add(field.desired_width(f32::INFINITY));
+    let response = super::paint::text_edit(
+        ui,
+        field
+            .desired_width(f32::INFINITY)
+            .min_size(Vec2::new(0., m::TEXT_FIELD_H))
+            .vertical_align(Align::Center),
+    );
     let rect = response.rect.round_ui();
     let border = if response.has_focus() {
         pal::BUTTON_HOVER_BORDER

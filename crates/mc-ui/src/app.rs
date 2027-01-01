@@ -45,7 +45,7 @@ use crate::win10::details::DetailsPage;
 use crate::win10::performance::PerformanceView;
 use crate::win10::processes::ProcessesPage;
 use crate::win10::services::ServicesView;
-use crate::win10::{chrome, dialog, menu, metrics};
+use crate::win10::{chrome, dialog, menu, metrics, paint};
 use crate::window_geometry::Geometry;
 pub use crate::window_geometry::WindowOutput;
 use crate::{AlwaysOnTopError, AlwaysOnTopMode, AlwaysOnTopRequest, AlwaysOnTopResult};
@@ -1237,7 +1237,8 @@ impl App {
             |ui| {
                 ui.horizontal(|ui| {
                     ui.label(i18n("Search"));
-                    ui.add(
+                    paint::text_edit(
+                        ui,
                         egui::TextEdit::singleline(query)
                             .id(Self::table_filter_id())
                             .char_limit(256)

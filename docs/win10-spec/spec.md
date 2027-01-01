@@ -220,7 +220,8 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   stay free at the edges of a small main window; `dialog::scroll` lets long content scroll.
 - Everything is `#ffffff` (own): body margin 11/14, button row 42 high without a separator.
 - `dialog::button`: 86×24, 8 apart, right-aligned 13 from the edge; white with a 1 px `#cccccc`
-  border (own), `#0078d7` for the default one (Enter); hover and press as in the footer. `dialog::text_field`: 1 px border, `#0078d7` with focus.
+  border (own), `#0078d7` for the default one (Enter); hover and press as in the footer. `dialog::text_field`: 23 px high, 1 px border, `#0078d7` with focus.
+  Caret of every text field (`paint::text_edit`, own, not measured): 1 px, text colour, 15 px high, equal gaps above and below.
 - "Create new task": application icon 32×32 left of the text, the field starts below the text.
 - Escape and the close button cancel; in Properties Enter closes too.
 - Properties of a process, app or control group (own): icon 32×32 and name, then two groups under

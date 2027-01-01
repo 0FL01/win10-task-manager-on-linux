@@ -1663,6 +1663,57 @@ fn system_information_dialog_shows_the_known_values() {
         .unwrap();
 }
 
+/// The caret of "Create new task" is black, one pixel thick and in the middle of the field.
+#[test]
+fn caret_is_thin_and_centred_in_the_field() {
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    for scale in [1., 1.25, 1.5, 2.] {
+        let readings = mc_magpie::synthetic_readings(1, 20);
+        let mut harness = page_harness("apps-page", Config::default(), readings, scale);
+        let app = harness.state_mut().as_mut().unwrap();
+        app.open_dialog_for_test(None);
+        harness.run_steps(5);
+        let image = harness.render().unwrap();
+        image
+            .save(out.join(format!("win10-caret-{}.png", scale * 100.)))
+            .unwrap();
+        let label = harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) if text.galley.job.text == "Open:" => {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .expect("field label");
+        // From the label to the right: the border of the field, the text "htop", the caret
+        let y = (label.center().y * scale) as u32;
+        let black = |x: u32, y: u32| image.get_pixel(x, y).0[..3].iter().all(|c| *c < 8);
+        let blue = |x: u32, y: u32| image.get_pixel(x, y).0[..3] == [0x00, 0x78, 0xd7];
+        let start = (label.right() * scale) as u32 + 2;
+        let border = (start..start + 200).find(|&x| blue(x, y)).expect("border");
+        // Higher than any letter
+        let high = |x: u32| {
+            let up = (0..y).rev().take_while(|&y| black(x, y)).count();
+            let down = (y..).take_while(|&y| black(x, y)).count();
+            (up + down) as f32 >= 14. * scale
+        };
+        let end = border + (60. * scale) as u32;
+        let caret = (border..end).find(|&x| high(x)).expect("caret");
+        let width = (caret..).take_while(|&x| high(x)).count();
+        assert_eq!(width, f32::round(scale) as usize, "{scale}");
+        let top = (0..y).rev().find(|&y| !black(caret, y)).unwrap() + 1;
+        let bottom = (y..).find(|&y| !black(caret, y)).unwrap() - 1;
+        let above = (0..top).rev().take_while(|&y| !blue(caret, y)).count();
+        let below = (bottom + 1..).take_while(|&y| !blue(caret, y)).count();
+        assert_eq!(above, below, "{scale}");
+        assert!(above as f32 >= 2. * scale, "{scale}: {above}");
+    }
+}
+
 /// At 125 % both arms of the expander arrows are equal, as at 100 %.
 #[test]
 fn expander_arrows_are_symmetric_at_a_fractional_scale() {
