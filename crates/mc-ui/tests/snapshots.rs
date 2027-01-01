@@ -200,6 +200,17 @@ fn hidpi_2x() {
 }
 
 #[test]
+fn shortcuts_dialog() {
+    render(
+        "dialog-shortcuts",
+        "apps-page",
+        (1030., 705.),
+        1.,
+        Some(Some(Dialog::KeyboardShortcuts)),
+    );
+}
+
+#[test]
 fn about_dialog() {
     render(
         "dialog-about",
