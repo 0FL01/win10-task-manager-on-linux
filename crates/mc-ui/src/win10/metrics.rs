@@ -164,6 +164,8 @@ pub const SPD_SCROLL_MAX_H: f32 = 400.;
 /// Dialogs: the button size is measured, the rest is own.
 pub const DIALOG_W: f32 = 377.;
 pub const DIALOG_ICON: f32 = 32.;
+/// SMART data with the nine columns of an ATA drive
+pub const SMART_TABLE_DIALOG_W: f32 = 742.;
 pub const DIALOG_PAD_X: i8 = 11;
 pub const DIALOG_PAD_Y: i8 = 14;
 /// Least distance to the edges of the main window
