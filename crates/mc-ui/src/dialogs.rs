@@ -33,7 +33,7 @@ use mc_magpie::{About, ErrorEjectFailed, Event, MagpieClient, Request, SmartData
 use crate::cx::{Command, Cx, Dialog};
 use crate::smart;
 use crate::table::{TableView, row_icon};
-use crate::win10::{dialog, metrics, paint, palette};
+use crate::win10::{dialog, metrics, paint};
 
 #[derive(Default)]
 pub struct Dialogs {
@@ -176,184 +176,139 @@ impl Dialogs {
             )));
         }
 
-        let mut open = true;
         let snap = std::env::var_os("SNAP_CONTEXT").is_some();
-        let response = egui::Modal::new(Id::new(("service-details", key))).show(ctx, |ui| {
-            ui.set_width(420.);
-            ui.vertical_centered(|ui| ui.heading(i18n("Service Details")));
-            ui.add_space(8.);
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(RichText::new(i18n("State")).strong());
-                    dialog::caption(ui, i18n("The current state of the service"));
-                });
-                if !snap {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .button("⟲")
-                            .on_hover_text(i18n("Restart service"))
-                            .clicked()
-                        {
-                            cx.send(Command::Magpie(Request::RestartService(info.id)));
-                        }
-                        if ui
-                            .add_enabled(info.running, egui::Button::new("⏹"))
-                            .on_hover_text(i18n("Stop service"))
-                            .clicked()
-                        {
-                            cx.send(Command::Magpie(Request::StopService(info.id)));
-                        }
-                        if ui
-                            .add_enabled(!info.running, egui::Button::new("▶"))
-                            .on_hover_text(i18n("Start service"))
-                            .clicked()
-                        {
-                            cx.send(Command::Magpie(Request::StartService(info.id)));
-                        }
-                    });
-                }
-            });
-            let status = if info.running {
-                i18n("Running")
-            } else if info.failed {
-                i18n("Failed")
+        let status = if info.running {
+            i18n("Running")
+        } else if info.failed {
+            i18n("Failed")
+        } else {
+            i18n("Stopped")
+        };
+        let state = [
+            (i18n("Description"), info.description.clone()),
+            (i18n("Status"), status),
+        ];
+        let or = |value: &str, missing: &str| {
+            if value.is_empty() {
+                i18n(missing)
             } else {
-                i18n("Stopped")
-            };
-            egui::Grid::new("svc-state")
-                .num_columns(2)
-                .spacing([20., 8.])
-                .show(ui, |ui| {
-                    ui.label(i18n("Name"));
-                    let response = ui.add(
-                        egui::Label::new(
-                            RichText::new(&node.name)
-                                .color(palette::resolve(ui.ctx(), palette::LABEL)),
-                        )
-                        .truncate(),
-                    );
-                    crate::win10::paint::copy_value(ui, response.rect, &node.name);
-                    ui.end_row();
-                    ui.label(i18n("Description"));
-                    let response = ui.add(
-                        egui::Label::new(
-                            RichText::new(&info.description)
-                                .color(palette::resolve(ui.ctx(), palette::LABEL)),
-                        )
-                        .truncate(),
-                    );
-                    crate::win10::paint::copy_value(ui, response.rect, &info.description);
-                    ui.end_row();
-                    ui.label(i18n("Status"));
-                    ui.label(
-                        RichText::new(status).color(palette::resolve(ui.ctx(), palette::LABEL)),
-                    );
-                    ui.end_row();
-                    ui.label(i18n("Enabled"));
-                    let mut enabled = info.enabled;
-                    ui.add_enabled_ui(!snap, |ui| {
-                        if dialog::switch(ui, &mut enabled).changed() {
-                            cx.send(Command::Magpie(if enabled {
-                                Request::EnableService(info.id)
-                            } else {
-                                Request::DisableService(info.id)
-                            }));
-                        }
-                    });
-                    ui.end_row();
-                });
-
-            let na = i18n("N/A");
-            let rows = [
-                (
-                    i18n("Process ID"),
-                    if node.pid != 0 {
-                        node.pid.to_string()
-                    } else {
-                        na.clone()
-                    },
-                ),
-                (
-                    i18n("User"),
-                    if info.user.is_empty() {
-                        na.clone()
-                    } else {
-                        info.user.clone()
-                    },
-                ),
-                (
-                    i18n("Group"),
-                    if info.group.is_empty() {
-                        na.clone()
-                    } else {
-                        info.group.clone()
-                    },
-                ),
-                (
-                    i18n("File Location"),
-                    if info.file_path.is_empty() {
-                        i18n("Unknown")
-                    } else {
-                        info.file_path.clone()
-                    },
-                ),
-            ];
-            let empty = node.pid == 0
-                && info.user.is_empty()
-                && info.group.is_empty()
-                && info.file_path.is_empty();
-            if !empty {
-                ui.add_space(10.);
-                ui.label(RichText::new(i18n("Process")).strong());
-                dialog::caption(ui, i18n("Process and user information"));
-                egui::Grid::new("svc-proc")
-                    .num_columns(2)
-                    .spacing([20., 8.])
-                    .show(ui, |ui| {
-                        for (l, v) in rows {
-                            ui.label(l);
-                            let response = ui.add(
-                                egui::Label::new(
-                                    RichText::new(&v)
-                                        .color(palette::resolve(ui.ctx(), palette::LABEL)),
-                                )
-                                .truncate(),
-                            );
-                            crate::win10::paint::copy_value(ui, response.rect, &v);
-                            ui.end_row();
-                        }
-                    });
+                value.to_owned()
             }
-
-            if let Some((id, logs)) = &self.service_logs
-                && *id == info.id
-                && !logs.is_empty()
-            {
-                ui.add_space(10.);
-                egui::CollapsingHeader::new(RichText::new(i18n("Logs")).strong())
+        };
+        let pid = if node.pid == 0 {
+            String::new()
+        } else {
+            node.pid.to_string()
+        };
+        let process = [
+            (i18n("Process ID"), or(&pid, "N/A")),
+            (i18n("User"), or(&info.user, "N/A")),
+            (i18n("Group"), or(&info.group, "N/A")),
+            (i18n("File Location"), or(&info.file_path, "Unknown")),
+        ];
+        let no_process = pid.is_empty()
+            && info.user.is_empty()
+            && info.group.is_empty()
+            && info.file_path.is_empty();
+        let logs = self
+            .service_logs
+            .as_ref()
+            .filter(|(id, logs)| *id == info.id && !logs.is_empty())
+            .map(|(_, logs)| logs);
+        let content = |ui: &mut Ui| {
+            ui.horizontal(|ui| {
+                row_icon(ui, cx, &node.icon, metrics::DIALOG_ICON);
+                ui.add_space(8.);
+                let response = ui.add(egui::Label::new(&node.name).selectable(false).wrap());
+                paint::copy_value(ui, response.rect, &node.name);
+            });
+            dialog::separator(ui);
+            let enabled_label = i18n("Enabled");
+            // Both groups share the value column
+            let labels = state.iter().chain(&process).map(|(label, _)| label);
+            let label_width = dialog::labels_width(
+                ui,
+                labels.chain([&enabled_label]).map(|label| label.as_str()),
+            );
+            ui.label(i18n("State"))
+                .on_hover_text(i18n("The current state of the service"));
+            for (label, value) in &state {
+                dialog::property(ui, label_width, label, value, None);
+            }
+            dialog::row(ui, label_width, &enabled_label, |ui| {
+                let mut enabled = info.enabled;
+                ui.add_enabled_ui(!snap, |ui| {
+                    if dialog::switch(ui, &mut enabled).changed() {
+                        cx.send(Command::Magpie(if enabled {
+                            Request::EnableService(info.id)
+                        } else {
+                            Request::DisableService(info.id)
+                        }));
+                    }
+                });
+            });
+            if !snap {
+                ui.add_space(4.);
+                ui.horizontal_wrapped(|ui| {
+                    dialog::light_buttons(ui);
+                    if dialog::button(ui, &i18n("Start"), !info.running, false)
+                        .on_hover_text(i18n("Start service"))
+                        .clicked()
+                    {
+                        cx.send(Command::Magpie(Request::StartService(info.id)));
+                    }
+                    if dialog::button(ui, &i18n("Stop"), info.running, false)
+                        .on_hover_text(i18n("Stop service"))
+                        .clicked()
+                    {
+                        cx.send(Command::Magpie(Request::StopService(info.id)));
+                    }
+                    if dialog::button(ui, &i18n("Restart"), true, false)
+                        .on_hover_text(i18n("Restart service"))
+                        .clicked()
+                    {
+                        cx.send(Command::Magpie(Request::RestartService(info.id)));
+                    }
+                });
+            }
+            if !no_process {
+                dialog::separator(ui);
+                ui.label(i18n("Process"))
+                    .on_hover_text(i18n("Process and user information"));
+                for (label, value) in &process {
+                    dialog::property(ui, label_width, label, value, None);
+                }
+            }
+            if let Some(logs) = logs {
+                dialog::separator(ui);
+                egui::CollapsingHeader::new(i18n("Logs"))
                     .default_open(false)
                     .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                                if ui
-                                    .button("🗐")
-                                    .on_hover_text(i18n("Copy logs to clipboard"))
-                                    .clicked()
-                                {
-                                    cx.send(Command::CopyText(logs.clone()));
-                                }
-                            });
-                        });
+                        dialog::light_buttons(ui);
+                        if dialog::button(ui, &i18n("Copy logs to clipboard"), true, false)
+                            .clicked()
+                        {
+                            cx.send(Command::CopyText(logs.clone()));
+                        }
                         egui::ScrollArea::vertical()
                             .max_height(260.)
+                            .min_scrolled_height(260.)
                             .show(ui, |ui| {
                                 ui.add(egui::Label::new(RichText::new(logs).monospace()).wrap());
                             });
                     });
             }
-        });
-        if response.should_close() {
-            open = false;
+        };
+        let mut close = false;
+        let open = dialog::modal(
+            ctx,
+            Id::new(("service-details", key)),
+            &i18n("Service Details"),
+            |ui| dialog::scroll(ui, content),
+            |ui| close = dialog::button(ui, &i18n("Close"), true, true).clicked(),
+        );
+        let open = open && !close && !dialog::default_pressed(ctx);
+        if !open {
             ctx.memory_mut(|m| m.data.remove::<bool>(Id::new(("logs-req", info.id))));
         }
         let _ = Self::request_logs;
