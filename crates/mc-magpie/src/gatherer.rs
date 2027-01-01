@@ -170,6 +170,16 @@ pub enum Request {
     StartService(u64),
     StopService(u64),
     RestartService(u64),
+    InspectServiceImpact {
+        token: u64,
+        target: crate::ServiceTarget,
+    },
+    ConfirmedServiceAction {
+        token: u64,
+        expires_at: Instant,
+        target: crate::ServiceTarget,
+        action: crate::ServiceAction,
+    },
     EnableService(u64),
     DisableService(u64),
     EjectDisk(String),
@@ -201,6 +211,15 @@ pub enum Event {
     ServiceLogs {
         service_id: u64,
         logs: String,
+    },
+    ServiceImpact {
+        token: u64,
+        target: crate::ServiceTarget,
+        impact: crate::ServiceImpact,
+    },
+    ServiceActionResult {
+        token: u64,
+        accepted: bool,
     },
     EjectResult {
         disk_id: String,
@@ -356,6 +375,7 @@ pub struct MagpieClient {
     events: Receiver<Event>,
     readings: Arc<crate::LatestSlot<Readings>>,
     hardware: crate::hardware_worker::Handle,
+    service_impact: crate::service_impact::Worker,
 }
 
 impl Drop for MagpieClient {
@@ -407,6 +427,7 @@ impl MagpieClient {
         let running = Arc::new(AtomicBool::new(true));
         let readings = Arc::new(crate::LatestSlot::new());
 
+        let service_impact = crate::service_impact::Worker::new(hardware_available, waker.clone());
         let (req_tx, req_rx) = mpsc::sync_channel(REQUEST_CAPACITY);
         let (ev_tx, ev_rx) = mpsc::sync_channel(EVENT_CAPACITY);
         let hardware = crate::hardware_worker::Handle::spawn(
@@ -454,6 +475,7 @@ impl MagpieClient {
             events: ev_rx,
             readings,
             hardware,
+            service_impact,
         }
     }
 
@@ -474,6 +496,9 @@ impl MagpieClient {
     pub fn send(&self, request: Request) -> bool {
         use crate::HardwareOperation as Op;
         match request {
+            Request::InspectServiceImpact { token, target } => {
+                return self.service_impact.submit(token, target)
+            }
             Request::ReadSpd { id } => return self.hardware.submit(id, Op::Spd),
             Request::InstallHardwareService { id } => return self.hardware.submit(id, Op::Install),
             Request::SetHardwareAccess {
@@ -522,7 +547,9 @@ impl MagpieClient {
     }
 
     pub fn try_event(&self) -> Option<Event> {
-        self.events.try_recv().ok()
+        self.service_impact
+            .take()
+            .or_else(|| self.events.try_recv().ok())
     }
 
     /// Nonblocking invalidation even when critical events are waiting behind UI backpressure.
@@ -630,8 +657,22 @@ fn handle_request(magpie: &Client, outbox: &Outbox, request: Request) {
         Request::TerminateProcesses(pids) => magpie.terminate_processes(pids),
         Request::KillProcesses(pids) => magpie.kill_processes(pids),
         Request::StartService(id) => magpie.start_service(id),
-        Request::StopService(id) => magpie.stop_service(id),
-        Request::RestartService(id) => magpie.restart_service(id),
+        // Unconfirmed raw UI commands are never forwarded to the daemon.
+        Request::StopService(_)
+        | Request::RestartService(_)
+        | Request::InspectServiceImpact { .. } => {}
+        Request::ConfirmedServiceAction {
+            token,
+            expires_at,
+            target,
+            action,
+        } => {
+            // The daemon validates the manager-qualified name, ID, running state and
+            // MainPID under its action-resolution lock. No command on a mismatch.
+            let accepted =
+                Instant::now() < expires_at && magpie.confirmed_service_action(&target, action);
+            let _ = outbox.send(Event::ServiceActionResult { token, accepted });
+        }
         Request::EnableService(id) => magpie.enable_service(id),
         Request::DisableService(id) => magpie.disable_service(id),
         Request::ServiceLogs(service_id, pid) => {
@@ -1355,6 +1396,12 @@ fn replay(ctx: ThreadCtx, mut snapshots: impl Iterator<Item = Readings>) {
                     data: None,
                 }),
                 Request::AboutSystem => outbox.send(Event::About(About::default())),
+                Request::ConfirmedServiceAction {
+                    token, expires_at, ..
+                } => outbox.send(Event::ServiceActionResult {
+                    token,
+                    accepted: Instant::now() < expires_at,
+                }),
                 // Hardware admission/completion is independent of gatherer request queues.
                 Request::ReadSpd { .. }
                 | Request::SetHardwareAccess { .. }
@@ -1444,6 +1491,7 @@ mod tests {
             events: event_receiver,
             readings,
             hardware,
+            service_impact: crate::service_impact::Worker::new(false, Arc::new(|| {})),
         };
         let deadline = Instant::now() + Duration::from_secs(2);
         while client.readings_stats().0 < 2 {

@@ -74,25 +74,14 @@ pub fn handle_request(kind: Option<ServicesRequestKind>) -> nng::Buffer {
                 })),
             }
         }
-        Some(ServicesRequestKind::ServiceStop(mut id)) => {
-            let id = std::mem::take(&mut id.service_id);
-
-            data_cache().service_stop(id);
-            Response {
-                body: Some(ResponseBody::Services(ServicesResponse {
-                    response: Some(ServiceResponseKind::Empty(Default::default())),
-                })),
-            }
+        // A mixed older UI cannot bypass the target guard.
+        Some(ServicesRequestKind::ServiceStop(_) | ServicesRequestKind::ServiceRestart(_)) => {
+            guarded_response(false)
         }
-        Some(ServicesRequestKind::ServiceRestart(mut id)) => {
-            let id = std::mem::take(&mut id.service_id);
-
-            data_cache().service_restart(id);
-            Response {
-                body: Some(ResponseBody::Services(ServicesResponse {
-                    response: Some(ServiceResponseKind::Empty(Default::default())),
-                })),
-            }
+        Some(ServicesRequestKind::GuardedServiceAction(req)) => {
+            guarded_response(req.expected.as_ref().is_some_and(|target| {
+                cache.guarded_service_action(req.service_id, target, req.restart)
+            }))
         }
         Some(ServicesRequestKind::ServiceEnable(mut id)) => {
             let id = std::mem::take(&mut id.service_id);
@@ -138,4 +127,21 @@ pub fn handle_request(kind: Option<ServicesRequestKind>) -> nng::Buffer {
     cache.refresh_services_async();
 
     buffer
+}
+
+fn guarded_response(accepted: bool) -> Response {
+    let response = if accepted {
+        ServiceResponseKind::Empty(Default::default())
+    } else {
+        ServiceResponseKind::Error(ServicesResponseError {
+            error: Some(ServicesResponseErrorKind::ServiceNotFound(
+                Default::default(),
+            )),
+        })
+    };
+    Response {
+        body: Some(ResponseBody::Services(ServicesResponse {
+            response: Some(response),
+        })),
+    }
 }

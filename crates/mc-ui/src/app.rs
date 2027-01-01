@@ -39,6 +39,7 @@ use crate::cx::{Command, Cx, Dialog, MainPage};
 use crate::dialogs::Dialogs;
 use crate::icons::IconCache;
 use crate::perf::PerformancePage;
+use crate::service_impact::ServiceImpactDialog;
 use crate::table::{TableKind, TableView};
 use crate::win10::details::DetailsPage;
 use crate::win10::performance::PerformanceView;
@@ -126,6 +127,7 @@ pub struct App {
     disable_requested: bool,
     hardware_status: StatusText,
     hardware_notice: bool,
+    service_impact: ServiceImpactDialog,
     magpie: MagpieClient,
     icons: IconCache,
 
@@ -269,6 +271,7 @@ impl App {
             disable_requested: false,
             hardware_status: StatusText::default(),
             hardware_notice: false,
+            service_impact: ServiceImpactDialog::default(),
             config,
             magpie,
             icons: IconCache::new(waker),
@@ -635,6 +638,14 @@ impl App {
         match event {
             Event::IconsReady(icons) => self.icons.merge_app_icons(icons),
             Event::Fatal(message) => self.fatal = Some(message),
+            Event::ServiceImpact {
+                token,
+                target,
+                impact,
+            } => self.service_impact.receive(token, &target, impact),
+            Event::ServiceActionResult { token, accepted } => {
+                self.service_impact.action_result(token, accepted)
+            }
             Event::Spd {
                 id,
                 epoch,
@@ -954,9 +965,38 @@ impl App {
     }
 
     fn execute(&mut self, ctx: &Context, command: Command) {
+        if self.service_impact.is_open() {
+            return;
+        }
         match command {
             Command::Magpie(request) => {
-                self.magpie.send(request);
+                match request {
+                    Request::StopService(id) | Request::RestartService(id) => {
+                        let action = if matches!(request, Request::RestartService(_)) {
+                            mc_magpie::ServiceAction::Restart
+                        } else {
+                            mc_magpie::ServiceAction::Stop
+                        };
+                        if let Some(target) = self.services.service_target(id) {
+                            if let Some(query) = self.service_impact.ask(target, action) {
+                                if !self.magpie.send(query) {
+                                    self.service_impact.unavailable();
+                                }
+                                self.dialogs.close_service_details();
+                            }
+                        } else {
+                            // Missing or ambiguous target: do not fall back to the raw ID.
+                            self.service_impact.rejected();
+                        }
+                        ctx.request_repaint();
+                    }
+                    // Only the explicit modal confirmation can submit this request.
+                    Request::ConfirmedServiceAction { .. }
+                    | Request::InspectServiceImpact { .. } => {}
+                    other => {
+                        self.magpie.send(other);
+                    }
+                }
             }
             Command::CopyText(text) => ctx.copy_text(text),
             Command::OpenUrl(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
@@ -1203,7 +1243,7 @@ impl App {
     fn shortcuts(&mut self, ctx: &Context, commands: &mut Vec<Command>) {
         // The language search owns keyboard input. Global process actions and
         // navigation should not fire while the user types into this modal.
-        if self.language_search.is_some() {
+        if self.language_search.is_some() || self.service_impact.is_open() {
             return;
         }
         let ctrl = |k| KeyboardShortcut::new(Modifiers::COMMAND, k);
@@ -1809,6 +1849,21 @@ impl App {
             self.dialogs.ui(&ctx, &mut cx, &self.apps, &self.services);
         }
 
+        let service_modal_frame = self.service_impact.is_open();
+        // An open confirmation owns this frame, including the frame that closes it.
+        // Discard any actions queued by underlying dialogs/views before it was drawn.
+        if self.service_impact.is_open() {
+            commands.clear();
+            let services = &self.services;
+            if let Some(action) = self
+                .service_impact
+                .ui(&ctx, |id| services.service_target(id))
+            {
+                if !self.magpie.send(action) {
+                    self.service_impact.rejected();
+                }
+            }
+        }
         self.run_task_dialog(&ctx, &mut commands);
         self.language_dialog(&ctx);
         if self.hardware_notice {
@@ -1852,8 +1907,10 @@ impl App {
             crate::dialogs::fatal_dialog(&ctx, &message, &mut commands);
         }
 
-        for command in commands {
-            self.execute(&ctx, command);
+        if !service_modal_frame {
+            for command in commands {
+                self.execute(&ctx, command);
+            }
         }
         self.update_window_geometry(&ctx);
 
@@ -3316,6 +3373,86 @@ mod tests {
             repeat: false,
             modifiers,
         }
+    }
+
+    #[test]
+    fn stop_restart_confirmation_guards_every_command_and_cancel_keys() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Services);
+        let target = app
+            .services
+            .service_target(100)
+            .expect("fixture user service");
+        app.execute(&ctx, Command::Magpie(Request::RestartService(target.id)));
+        assert!(app.service_impact.is_open());
+        // A second raw command and tab navigation cannot replace the first question.
+        app.execute(&ctx, Command::Magpie(Request::StopService(target.id)));
+        app.execute(&ctx, Command::SetPage(MainPage::Processes));
+        assert_eq!(app.page, MainPage::Services);
+        let mut frame = pass(&ctx, &mut app, Vec::new());
+        for _ in 0..3 {
+            frame = pass(&ctx, &mut app, Vec::new());
+        }
+        let labels: Vec<_> = frame
+            .shapes
+            .iter()
+            .filter_map(|shape| match &shape.shape {
+                egui::Shape::Text(t) => Some(t.galley.job.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(shows(&frame, "Restart anyway"), "{labels:?}");
+        assert!(!shows(&frame, "Stop anyway"));
+        let mut commands = Vec::new();
+        let _ = ctx.run_ui(
+            RawInput {
+                events: vec![
+                    filter_key(Key::E, Modifiers::COMMAND),
+                    filter_key(Key::R, Modifiers::COMMAND),
+                    filter_key(Key::Delete, Modifiers::NONE),
+                ],
+                ..Default::default()
+            },
+            |ui| app.shortcuts(ui.ctx(), &mut commands),
+        );
+        assert!(
+            commands.is_empty(),
+            "ordinary shortcuts leaked through confirmation"
+        );
+        let _ = pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Escape, Modifiers::NONE)],
+        );
+        assert!(!app.service_impact.is_open());
+
+        // Stopped-service Restart and Flatpak/fixture unsupported inspection still warn.
+        let mut snapshot = mc_magpie::synthetic_readings(0, 20);
+        snapshot.user_services.get_mut(&100).unwrap().running = false;
+        snapshot.user_services.get_mut(&100).unwrap().pid = None;
+        app.apply_readings(snapshot);
+        app.execute(&ctx, Command::Magpie(Request::RestartService(100)));
+        assert!(app.service_impact.is_open());
+        let shown = pass(&ctx, &mut app, Vec::new());
+        assert!(shows(&shown, "Restart anyway"));
+        let _ = pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Enter, Modifiers::NONE)],
+        );
+        assert!(!app.service_impact.is_open());
+
+        // Ambiguous and missing identities cannot become unrestricted raw IDs.
+        let mut snapshot = mc_magpie::synthetic_readings(0, 20);
+        snapshot
+            .system_services
+            .insert(100, snapshot.user_services[&100].clone());
+        app.apply_readings(snapshot);
+        assert!(app.services.service_target(100).is_none());
+        app.execute(&ctx, Command::Magpie(Request::StopService(100)));
+        assert!(app.service_impact.is_open()); // failure notice, not an actionable question
+        let shown = pass(&ctx, &mut app, Vec::new());
+        assert!(!shows(&shown, "Stop anyway"));
     }
 
     #[test]
