@@ -209,6 +209,9 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
 - Use `win10::dialog::window`: opens centred, dragged by the title bar inside the main window
   (own; reopened, it is centred again), 377 wide (own), 1 px window outline, the title bar of the
   main window (white, 12 px title at x 9, close button only, red on hover).
+- `win10::dialog::modal` is the same dialog, but the main window takes no input until it is closed;
+  it is not dimmed and a click beside the dialog does not close it, as in Windows. At least 8 px
+  stay free at the edges of a small main window; `dialog::scroll` lets long content scroll.
 - Everything is `#ffffff` (own): body margin 11/14, button row 42 high without a separator.
 - `dialog::button`: 86×24, 8 apart, right-aligned 13 from the edge; white with a 1 px `#cccccc`
   border (own), `#0078d7` for the default one (Enter); hover and press as in the footer. `dialog::text_field`: 1 px border, `#0078d7` with focus.
@@ -218,8 +221,8 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   1 px `#e5e5e5` lines: identity and "Resource Usage". Grey labels, black values in one shared
   column, a click copies the value; a long command line wraps and scrolls above 120 px. One
   window: opening another row's properties replaces the content.
-- Other dialogs (SMART data, About, shortcuts, hardware monitoring, service confirmation) are still
-  `egui::Modal` without a title bar; move them here when they are changed.
+- Other dialogs (SMART data, About, system information, shortcuts, hardware monitoring, service
+  confirmation) are still `egui::Modal` without a title bar; move them here when they are changed.
 
 ### Optional table search (own design, not measured)
 - Full Processes and Services only. Hidden by default; Ctrl+F or View → Search opens it,
