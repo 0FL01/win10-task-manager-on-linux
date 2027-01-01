@@ -22,8 +22,8 @@
 
 use egui::emath::GuiRounding as _;
 use egui::{
-    Align, Align2, Area, Context, Frame, Id, Layout, Margin, Response, RichText, Sense, Stroke, Ui,
-    Vec2, pos2,
+    Align, Align2, Area, Context, Frame, Id, Key, LayerId, Layout, Margin, Modifiers, Order,
+    Response, RichText, ScrollArea, Sense, Stroke, Ui, Vec2, pos2,
 };
 
 use super::{metrics as m, palette as pal};
@@ -47,7 +47,67 @@ pub fn window(
     content: impl FnOnce(&mut Ui),
     buttons: impl FnOnce(&mut Ui),
 ) -> bool {
-    let width = m::DIALOG_W;
+    show(ctx, id, title, Order::Middle, content, buttons)
+}
+
+/// [`window`] that takes the pointer and the keyboard from everything below it until it is
+/// closed, also with Escape.
+pub fn modal(
+    ctx: &Context,
+    id: Id,
+    title: &str,
+    content: impl FnOnce(&mut Ui),
+    buttons: impl FnOnce(&mut Ui),
+) -> bool {
+    let order = Order::Foreground;
+    let layer = LayerId::new(order, id);
+    let topmost = ctx.memory_mut(|memory| {
+        memory.set_modal_layer(layer);
+        memory.top_modal_layer() == Some(layer)
+    });
+    // Nothing is painted: as in Windows, the main window does not change
+    Area::new(id.with("below"))
+        .order(Order::Middle)
+        .fixed_pos(ctx.content_rect().min)
+        .show(ctx, |ui| {
+            ui.allocate_exact_size(ctx.content_rect().size(), Sense::click_and_drag());
+        });
+    let open = show(ctx, id, title, order, content, buttons);
+    let escape = topmost && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+    open && !escape
+}
+
+/// Whether Enter was pressed for the default button, not for a focused widget.
+pub fn default_pressed(ctx: &Context) -> bool {
+    ctx.memory(|memory| memory.focused().is_none()) && ctx.input(|i| i.key_pressed(Key::Enter))
+}
+
+/// Height the content of a dialog can take in the main window.
+pub fn content_room(ctx: &Context) -> f32 {
+    let frame = m::TITLE_BOTTOM + 1. + 2. * f32::from(m::DIALOG_PAD_Y) + m::DIALOG_BUTTONS_H;
+    (ctx.content_rect().height() - 2. * m::DIALOG_GUTTER - frame).max(0.)
+}
+
+/// Content that scrolls when the main window is too low for it.
+pub fn scroll(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
+    let room = content_room(ui.ctx());
+    // The dialog grows with its content, so the height available here says nothing
+    ScrollArea::vertical()
+        .max_height(room)
+        .min_scrolled_height(room)
+        .auto_shrink([false, true])
+        .show(ui, content);
+}
+
+fn show(
+    ctx: &Context,
+    id: Id,
+    title: &str,
+    order: Order,
+    content: impl FnOnce(&mut Ui),
+    buttons: impl FnOnce(&mut Ui),
+) -> bool {
+    let width = m::DIALOG_W.min(ctx.content_rect().width() - 2. * m::DIALOG_GUTTER);
     let style = ctx.global_style();
     let mut open = true;
     let shift_id = id.with("shift");
@@ -62,6 +122,7 @@ pub fn window(
         .inner_margin(Margin::ZERO);
     // Not `egui::Window`: when the content grows, that cuts it to the old size for one frame
     let shown = Area::new(id)
+        .order(order)
         .anchor(Align2::CENTER_CENTER, shift.now)
         .show(ctx, |ui| {
             frame.show(ui, |ui| {
@@ -77,7 +138,7 @@ pub fn window(
                 }
                 open = !super::chrome::dialog_title_bar(ui, rect, title);
                 Frame::new()
-                    .inner_margin(Margin::symmetric(11, 14))
+                    .inner_margin(Margin::symmetric(m::DIALOG_PAD_X, m::DIALOG_PAD_Y))
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing = style.spacing.item_spacing;
                         ui.set_width(ui.available_width());
@@ -273,6 +334,51 @@ mod tests {
         pass(ctx, true, vec![Event::PointerMoved(from + by)]);
         pass(ctx, true, vec![press(from + by, false)]);
         pass(ctx, true, vec![])
+    }
+
+    #[test]
+    fn modal_keeps_clicks_from_what_is_below_and_closes_with_escape() {
+        for modal_shown in [false, true] {
+            let ctx = Context::default();
+            let mut clicks = 0;
+            let mut open = true;
+            let at = pos2(40., 40.);
+            let escape = Event::Key {
+                key: Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            };
+            let moved = || vec![Event::PointerMoved(at)];
+            for events in [
+                vec![],
+                vec![],
+                moved(),
+                vec![press(at, true)],
+                vec![press(at, false)],
+                vec![escape],
+            ] {
+                assert!(open);
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1000., 700.))),
+                    events,
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    let below = Rect::from_min_size(Pos2::ZERO, Vec2::splat(80.));
+                    if ui.put(below, egui::Button::new("below")).clicked() {
+                        clicks += 1;
+                    }
+                    if modal_shown {
+                        open = modal(ui.ctx(), Id::new("modal"), "Title", |_| {}, |_| {});
+                    }
+                });
+                output.textures_delta.clear();
+            }
+            assert_eq!(clicks, usize::from(!modal_shown));
+            assert_eq!(open, !modal_shown);
+        }
     }
 
     #[test]

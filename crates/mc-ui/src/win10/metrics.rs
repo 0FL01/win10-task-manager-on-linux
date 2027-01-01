@@ -169,6 +169,10 @@ pub const SPD_SCROLL_MAX_H: f32 = 400.;
 /// Dialogs: the button size is measured, the rest is own.
 pub const DIALOG_W: f32 = 377.;
 pub const DIALOG_ICON: f32 = 32.;
+pub const DIALOG_PAD_X: i8 = 11;
+pub const DIALOG_PAD_Y: i8 = 14;
+/// Least distance to the edges of the main window
+pub const DIALOG_GUTTER: f32 = 8.;
 pub const DIALOG_BUTTONS_H: f32 = 42.;
 pub const DIALOG_BUTTON: egui::Vec2 = egui::vec2(86., 24.);
 pub const DIALOG_BUTTONS_GAP: f32 = 8.;
