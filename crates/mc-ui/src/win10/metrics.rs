@@ -159,8 +159,6 @@ pub const MEMORY_CHIP_PINS: usize = 5;
 pub const MEMORY_CHIP_INSET: f32 = 6.;
 pub const MEMORY_CHIP_MARK: f32 = 3.;
 pub const MEMORY_SLOT_INFO_GAP: f32 = 16.;
-pub const MEMORY_MODULE_DIALOG_W: f32 = 500.;
-pub const SPD_SCROLL_MAX_H: f32 = 400.;
 /// Dialogs: the button size is measured, the rest is own.
 pub const DIALOG_W: f32 = 377.;
 pub const DIALOG_ICON: f32 = 32.;

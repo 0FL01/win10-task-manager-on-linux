@@ -106,9 +106,8 @@ this document, never the screenshots.
   inventories. Short slot suffixes (A1, B2) are shown; hover retains full firmware names.
   Drawings resemble parallel physical slots but do not claim measured motherboard placement.
   Empty slots use label-colour outlines and neutral `#e1e1e1` fill; installed modules use Memory colours. Clicking an
-  occupied slot automatically reads SPD and opens the module metadata modal (500 px wide),
-  including unmatched EEPROM choices. There is no separate Read SPD button. Modal metadata
-  scrolls at a maximum height of 400 px.
+  occupied slot automatically reads SPD and opens the module metadata in the common dialog
+  frame, including unmatched EEPROM choices. There is no separate Read SPD button.
 
 ## Typography (Segoe UI metrics; we ship Open Sans, own choice, see below)
 Own design: the bundled Open Sans variable font at its original width 100 (wider than Segoe UI;
