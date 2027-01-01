@@ -8,7 +8,8 @@ which of them held the rest.
 - A collapsed process row shows itself plus all descendants; an expanded one shows only itself.
   Leaves show their own values. Fully expanded, the section reads like `top` with structure.
 - App rows follow the same rule since the Apps section came back the same day: total when
-  collapsed, zeros when expanded, because an app itself is not a process.
+  collapsed, "—" when expanded, because an app itself is not a process (zeros at first; they
+  read as measurements).
 - Siblings are always sorted by the branch total, so a row stays in place when it is expanded.
 - Search has no expanders: a matching process shows its total when no descendant matched,
   otherwise only itself.

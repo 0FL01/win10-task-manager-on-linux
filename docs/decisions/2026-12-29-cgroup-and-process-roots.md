@@ -9,14 +9,14 @@ there with gigabytes of its processes listed only below.
   the last two with one root row each.
   See [collapsed process totals](2026-12-29-collapsed-process-totals.md) for the process rows.
 - A collapsed control group shows the sum of its processes, nested groups included; an expanded
-  one shows zeros, because its processes have rows of their own. Fully expanded, the section adds
+  one shows "—" (zeros at first; they read as measurements), because its processes have rows of their own. Fully expanded, the section adds
   up to the plain process list, kernel threads (in the root group) included.
 - Processes inside a group are flat: parent and child may be in different groups.
 - Values are summed from processes, not read from `memory.current` and the like. The kernel's
   figures also include page cache and would not match the rows below.
 - Apps were hidden at first and came back as the first section the same day: the short list of
   running programs is still the quickest entry, and the other two sections cover what the app
-  matching misses. An expanded app shows zeros like a control group.
+  matching misses. An expanded app shows "—" like a control group.
 - No End task or Kill on a group: for `/` or `user.slice` it would end the system or the session.
 
 **Rejected.** Control groups nested inside app rows (branch `process-tree-totals`): it depends on

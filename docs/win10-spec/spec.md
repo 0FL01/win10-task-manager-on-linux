@@ -270,7 +270,8 @@ Text placement rule: `cap top` values below; for a 12 px font the cap top is ≈
   cycles and depth-limited branches cannot silently drop a process. The number in the title
   counts apps in the first section and processes in the others. The root control group and PID 1
   are expanded in the default configuration. A collapsed app or group shows the total of
-  everything inside, an expanded one zeros. Groups without processes are not listed. Without any
+  everything inside, an expanded one "—" in every usage column (its processes have rows of
+  their own; a zero would read as a measurement). Groups without processes are not listed. Without any
   valid cgroup v2 memberships (including Flatpak), the Control groups section is absent; when
   membership is available for only some processes, the others appear in an "Unknown" subgroup.
   End task and Kill are not offered for control groups or PID 1 in these trees.

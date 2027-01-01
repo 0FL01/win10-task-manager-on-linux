@@ -192,6 +192,12 @@ impl Node {
         }
     }
 
+    /// An expanded app or control group has no usage of its own to show: everything is in the
+    /// rows below it. Its zeros are not measurements.
+    pub fn usage_is_in_children(&self, expanded: bool) -> bool {
+        expanded && !self.children.is_empty() && matches!(self.kind, RowKind::App | RowKind::Cgroup)
+    }
+
     fn outside_memory(key: String, name: String, bytes: u64) -> Self {
         let mut node = Self::new(key, RowKind::OutsideMemory, SYSTEM_SECTION, name);
         node.icon = RowIcon::Kernel;
