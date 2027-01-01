@@ -9,7 +9,7 @@ support. A confirmation does **not** make stopping a compositor safe or repair
 its restart behavior; log out and back in normally instead.
 
 Baseline: main `db20e758b6f9e137e5935907762e27ed32904f87`.
-Proposal: PR #23 new commit `6c4b6296a1e12853e20975f866241ad177edd0cf`,
+Proposal: [imakiri's PR #23](https://github.com/0FL01/win10-task-manager-on-linux/pull/23) new commit `6c4b6296a1e12853e20975f866241ad177edd0cf`,
 whose parent is the stacked #20/#21 branch. This standalone implementation
 does not merge that stack or import any swap-in helper, GPU reclaim, default
 Swap column or icon change.

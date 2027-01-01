@@ -376,6 +376,19 @@ The project owns its own catalogs, including UI strings not found in the
 upstream Weblate. See [Contributing translations](CONTRIBUTING.md#translations) for the
 workflow and validation commands.
 
+## Contributors
+
+Thanks to [imakiri](https://github.com/imakiri) for the process and control-group work
+([#19](https://github.com/0FL01/win10-task-manager-on-linux/pull/19)), the original
+system-memory and GPU-accounting work and service navigation
+([#21](https://github.com/0FL01/win10-task-manager-on-linux/pull/21)), and the
+service-impact confirmation proposal
+([#23](https://github.com/0FL01/win10-task-manager-on-linux/pull/23)).
+The latter two were adapted and independently qualified as standalone ports.
+See [provenance](docs/PROVENANCE.md#task-manager-contributions) for the original
+commits, adaptation boundaries and restored attribution. Thanks also to all
+[project contributors](https://github.com/0FL01/win10-task-manager-on-linux/graphs/contributors).
+
 ## License
 
 This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public

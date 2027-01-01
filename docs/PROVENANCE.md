@@ -5,6 +5,37 @@ GPL-3.0-or-later (`COPYING`). Its statistics backend is magpie, its application 
 from Mission Center, and its translations and embedded SVGs carry that project's history.
 The Mission Center Developers copyright headers and About attribution are retained.
 
+## Task Manager contributions
+
+[imakiri](https://github.com/imakiri) contributed the process/control-group tree
+([PR #19](https://github.com/0FL01/win10-task-manager-on-linux/pull/19)).
+The independent ports of their later proposals initially failed to retain the
+original Git attribution; the author credit has been restored in the corrected
+history. The original source and the limits of each port are recorded here:
+
+| Proposal | Original contribution | Integrated adaptation |
+| --- | --- | --- |
+| [PR #21](https://github.com/0FL01/win10-task-manager-on-linux/pull/21) | [4d35f68](https://github.com/imakiri/win10-task-manager-on-linux/commit/4d35f6829a483ec84c673738d6e161290295434f): memory outside processes, GPU accounting, service/control-group links, navigation, tests and translations | [41ed676](https://github.com/0FL01/win10-task-manager-on-linux/commit/41ed6768170fe2a42bb8ca04b94468e162c9e3d5), [f4e4c94](https://github.com/0FL01/win10-task-manager-on-linux/commit/f4e4c94502033404887ecd7d2c3b8992a6178e6a); original Author and maintainer co-author on the direct ports; independently adapted telemetry, Russian translations and historical notes also credited. |
+| [PR #23](https://github.com/0FL01/win10-task-manager-on-linux/pull/23) | [6c4b629](https://github.com/imakiri/win10-task-manager-on-linux/commit/6c4b6296a1e12853e20975f866241ad177edd0cf): service impact analysis, confirmation design, initial implementation and translations | [5c4ea13](https://github.com/0FL01/win10-task-manager-on-linux/commit/5c4ea13d673fd00ccb884d59b66bab4e36a73406); independently reworked guarded action protocol/confirmation, with original proposal credited and shared Russian translations co-authored. The original decision note is preserved under its original Author. |
+
+The [memory proposal](decisions/2026-12-30-memory-outside-processes.md) and
+[service-impact proposal](decisions/2026-12-30-service-impact.md) are historical
+source documents, not claims that all of the original designs shipped.
+PR #20, GPU reclaim actions, privileged GPU-owner lookup, and the original
+selective service confirmation were not imported. See the [#21 qualification](goals/2026-12-30-pr21-standalone.md)
+and [#23 qualification](goals/2027-01-01-pr23-service-impact.md) for the final behavior.
+
+The published v1.2.118 and v1.2.122 tags still identify the exact source of
+their existing binary artifacts. The corrected history preserves the source
+trees of those integration points:
+
+| Published integration | Corrected commit | Identical tree |
+| --- | --- | --- |
+| [db20e75](https://github.com/0FL01/win10-task-manager-on-linux/commit/db20e758b6f9e137e5935907762e27ed32904f87) | [f3e1cc9](https://github.com/0FL01/win10-task-manager-on-linux/commit/f3e1cc9791042d96e42d476092f25c4779f7d722) | `682fed7d497f8bbf1709c24311bf39d2e5f97b76` |
+| [d2c9bfe](https://github.com/0FL01/win10-task-manager-on-linux/commit/d2c9bfe05da47c5de36b61a158365d7057cb4310) | [40ad697](https://github.com/0FL01/win10-task-manager-on-linux/commit/40ad6978f068cccbf49db3b446f13cde632f1ebb) | `16c1d0c1e0a74f757ec8b3fb53e696d4212bdebd` |
+
+No existing release artifact is relabelled as a build from a different commit.
+
 ## Mission Center sources
 
 The original root manifest at
