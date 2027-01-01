@@ -1604,6 +1604,24 @@ fn language_dialog_renders() {
     render_with("apps-page", "-language-dark", (1030., 705.), 0, dark);
 }
 
+/// Properties of a service with a journal, for looking at.
+#[test]
+fn service_details_dialog_renders() {
+    render_with(
+        "services-page",
+        "-service-details",
+        (1030., 705.),
+        0,
+        |app| {
+            app.open_dialog_for_test(Some(mc_ui::cx::Dialog::ServiceDetails("system/s1".into())));
+            app.handle_event_for_test(mc_magpie::Event::ServiceLogs {
+                service_id: 1,
+                logs: "started\n".repeat(40),
+            });
+        },
+    );
+}
+
 /// Ctrl+A with what the backend reports.
 #[test]
 fn system_information_dialog_shows_the_known_values() {
