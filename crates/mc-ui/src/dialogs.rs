@@ -317,24 +317,30 @@ impl Dialogs {
 }
 
 pub fn fatal_dialog(ctx: &Context, message: &str, commands: &mut Vec<Command>) {
-    egui::Modal::new(Id::new("fatal")).show(ctx, |ui| {
-        ui.set_max_width(420.);
-        ui.heading("A fatal error has occurred");
-        ui.label(message);
-        if ui
-            .add(
-                egui::Button::new(
-                    RichText::new(mc_core::i18n::strip_mnemonic(&i18n("_Quit")))
-                        .color(egui::Color32::WHITE),
-                )
-                .fill(egui::Color32::from_rgb(0xe0, 0x1b, 0x24)),
-            )
-            .clicked()
-        {
-            commands.push(Command::Quit);
-            std::process::exit(-1);
-        }
-    });
+    let options = dialog::ModalOptions {
+        closable: false,
+        ..Default::default()
+    };
+    let mut quit = false;
+    dialog::modal_with(
+        ctx,
+        Id::new("fatal"),
+        "A fatal error has occurred",
+        options,
+        |ui| {
+            dialog::scroll(ui, |ui| {
+                ui.label(message);
+            });
+        },
+        |ui| {
+            let label = mc_core::i18n::strip_mnemonic(&i18n("_Quit")).to_string();
+            quit = dialog::button(ui, &label, true, true).clicked();
+        },
+    );
+    if quit || dialog::default_pressed(ctx) {
+        commands.push(Command::Quit);
+        std::process::exit(-1);
+    }
 }
 
 fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Node>) -> bool {
