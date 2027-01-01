@@ -592,6 +592,11 @@ fn about_app(ctx: &Context, cx: &mut Cx) -> bool {
                 dialog::caption(ui, credits);
             }
 
+            // Project contributor credit, separate from the retained upstream attribution.
+            if ui.link("imakiri · #19, #21, #23").clicked() {
+                cx.send(Command::OpenUrl("https://github.com/imakiri".into()));
+            }
+
             // The statistics backend and much of the logic come from Mission Center
             ui.add_space(10.);
             ui.label(RichText::new(i18n("Based on Mission Center")).strong());

@@ -71,6 +71,12 @@ artifacts; a passing build on a different commit is not evidence.
    results (including negative controls), relevant before/after measurements
    and remaining limitations. Link reproducible evidence, not just a summary
    of the code. Review the final diff for unrelated changes.
+4. Preserve contributor attribution when a PR is split, rebased or ported.
+   Keep the original Author for directly carried work, use truthful
+   `Co-authored-by` trailers for jointly authored changes, and link the
+   original commit and PR when adapting a proposal. Independently written
+   fixes remain attributed to their actual authors. Verify author credits in
+   the final history, provenance and release notes before landing a port.
 
 ## Translations
 

@@ -1,5 +1,7 @@
 # Question before a service takes others down (2026-12-30)
 
+> Historical proposal by [imakiri](https://github.com/imakiri), submitted in [PR #23](https://github.com/0FL01/win10-task-manager-on-linux/pull/23). This is the original decision record, not the current implementation. The independently qualified standalone port uses an unconditional confirmation and a guarded manager protocol; see the [qualification contract](../goals/2027-01-01-pr23-service-impact.md).
+
 **Problem.** Restarting `plasma-kwin_wayland.service` ended the whole desktop session: the programs
 lost their windows, the new compositor took over the old `WAYLAND_DISPLAY`, started nested in itself
 and hung, and the next login failed until it was stopped by hand. Nothing in the window warned of it.

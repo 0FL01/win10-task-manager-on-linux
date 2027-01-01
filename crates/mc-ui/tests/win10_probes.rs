@@ -659,6 +659,32 @@ fn page_harness(
     harness
 }
 
+#[test]
+fn about_credits_are_visible_at_default_and_minimum_sizes() {
+    for (width, height) in [(1030, 705), (760, 540)] {
+        let config = Config {
+            window_width: width,
+            window_height: height,
+            ..Default::default()
+        };
+        let mut h = page_harness("apps-page", config, mc_magpie::synthetic_readings(0, 1), 1.);
+        h.state_mut()
+            .as_mut()
+            .unwrap()
+            .open_dialog_for_test(Some(mc_ui::cx::Dialog::About));
+        h.run_steps(8);
+        let viewport =
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width as f32, height as f32));
+        for label in ["imakiri", "Mission Center Developers"] {
+            let rect = h.get_by_label_contains(label).rect();
+            assert!(
+                viewport.contains_rect(rect),
+                "{label} credit is clipped: {rect:?}"
+            );
+        }
+    }
+}
+
 fn wait_ready(harness: &mut Harness<'static, Option<App>>) {
     for _ in 0..100 {
         harness.run_steps(1);
