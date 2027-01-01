@@ -2259,8 +2259,8 @@ msgid ""
 "The service action was not acknowledged. Refresh the service state before "
 "trying again."
 msgstr ""
-"Thao tác với dịch vụ chưa được xác nhận đã nhận. Hãy làm mới trạng thái dịch "
-"vụ trước khi thử lại."
+"Chưa nhận được xác nhận cho yêu cầu thao tác với dịch vụ. Hãy làm mới trạng "
+"thái dịch vụ trước khi thử lại."
 
 #: crates/mc-ui/src/service_impact.rs:135
 msgid "Restart anyway"

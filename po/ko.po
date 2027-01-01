@@ -2242,8 +2242,8 @@ msgid ""
 "The service action was not acknowledged. Refresh the service state before "
 "trying again."
 msgstr ""
-"서비스 작업이 수신 확인되지 않았습니다. 다시 시도하기 전에 서비스 상태를 새"
-"로 고치세요."
+"서비스 작업 요청에 대한 수신 확인이 없습니다. 다시 시도하기 전에 서비스 상태"
+"를 새로 고치세요."
 
 #: crates/mc-ui/src/service_impact.rs:135
 msgid "Restart anyway"
