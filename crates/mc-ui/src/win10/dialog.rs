@@ -267,15 +267,25 @@ pub fn label_width(ui: &Ui, label: &str) -> f32 {
     galley.size().x.ceil()
 }
 
-/// Row of a grey label and its value, which a click copies; `tooltip` explains the value. A long
-/// value wraps, a very long one scrolls.
-pub fn property(ui: &mut Ui, label_width: f32, label: &str, value: &str, tooltip: Option<&str>) {
+/// Row of a grey label and what `value` draws to its right.
+pub fn row(ui: &mut Ui, label_width: f32, label: &str, value: impl FnOnce(&mut Ui)) {
     ui.horizontal_top(|ui| {
         ui.spacing_mut().interact_size.y = 0.;
         ui.spacing_mut().item_spacing.x = 0.;
-        let left = ui.cursor().left();
-        caption(ui, label);
-        ui.add_space(left + label_width + m::DIALOG_LABEL_GAP - ui.cursor().left());
+        let size = Vec2::new(label_width, 0.);
+        ui.allocate_ui_with_layout(size, Layout::top_down(Align::Min), |ui| {
+            ui.set_width(label_width);
+            caption(ui, label);
+        });
+        ui.add_space(m::DIALOG_LABEL_GAP);
+        value(ui);
+    });
+}
+
+/// [`row`] with a value that a click copies; `tooltip` explains the value. A long value wraps,
+/// a very long one scrolls.
+pub fn property(ui: &mut Ui, label_width: f32, label: &str, value: &str, tooltip: Option<&str>) {
+    row(ui, label_width, label, |ui| {
         egui::ScrollArea::vertical()
             // Not the label: groups of one dialog can have the same one
             .id_salt(ui.next_auto_id())
@@ -286,6 +296,23 @@ pub fn property(ui: &mut Ui, label_width: f32, label: &str, value: &str, tooltip
                 super::paint::copy_value_with_tooltip(ui, response.rect, value, tooltip);
             });
     });
+}
+
+/// Width of the widest of `labels` for [`row`], at most half of the dialog.
+pub fn labels_width<'a>(ui: &Ui, labels: impl IntoIterator<Item = &'a str>) -> f32 {
+    labels
+        .into_iter()
+        .map(|label| label_width(ui, label))
+        .fold(0., f32::max)
+        .min((ui.available_width() / 2.).floor())
+}
+
+/// Rows of [`property`] with the values in one column.
+pub fn properties(ui: &mut Ui, rows: &[(String, String)]) {
+    let label_width = labels_width(ui, rows.iter().map(|(label, _)| label.as_str()));
+    for (label, value) in rows {
+        property(ui, label_width, label, value, None);
+    }
 }
 
 /// Win32 check box without a label; returns a response marked changed on toggle.
@@ -449,6 +476,35 @@ mod tests {
         }
         let width = egui::AreaState::load(&ctx, id).unwrap().rect().width();
         assert!((width - 500.).abs() <= 2., "{width}");
+    }
+
+    #[test]
+    fn groups_with_the_same_label_do_not_share_ids() {
+        let ctx = Context::default();
+        let rows = [("Form factor".to_owned(), "DIMM".to_owned())];
+        for _ in 0..3 {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1000., 700.))),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                ui.ctx()
+                    .options_mut(|options| options.warn_on_id_clash = true);
+                let content = |ui: &mut Ui| {
+                    properties(ui, &rows);
+                    separator(ui);
+                    properties(ui, &rows);
+                };
+                modal(ui.ctx(), Id::new("groups"), "Title", content, |_| {});
+            });
+            output.textures_delta.clear();
+            for shape in &output.shapes {
+                if let egui::Shape::Text(text) = &shape.shape {
+                    let text = &text.galley.job.text;
+                    assert!(!text.contains("use of"), "{text}");
+                }
+            }
+        }
     }
 
     #[test]
