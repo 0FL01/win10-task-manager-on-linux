@@ -150,9 +150,7 @@ fn show(
                     |ui| {
                         ui.add_space(m::DIALOG_BUTTONS_RIGHT);
                         ui.spacing_mut().item_spacing.x = m::DIALOG_BUTTONS_GAP;
-                        let normal = &mut ui.visuals_mut().widgets.inactive;
-                        normal.weak_bg_fill = pal::resolve(ctx, pal::WHITE);
-                        normal.bg_stroke.color = pal::resolve(ctx, pal::DIALOG_BUTTON_BORDER);
+                        light_buttons(ui);
                         buttons(ui);
                     },
                 );
@@ -165,7 +163,16 @@ fn show(
     open
 }
 
-/// Button of the bottom row; the default one, pressed by Enter, has a blue border.
+/// Gives the buttons of `ui` the look of the bottom row: white with a light border.
+pub fn light_buttons(ui: &mut Ui) {
+    let fill = pal::resolve(ui.ctx(), pal::WHITE);
+    let border = pal::resolve(ui.ctx(), pal::DIALOG_BUTTON_BORDER);
+    let normal = &mut ui.visuals_mut().widgets.inactive;
+    normal.weak_bg_fill = fill;
+    normal.bg_stroke.color = border;
+}
+
+/// Button of a dialog; the default one, pressed by Enter, has a blue border.
 pub fn button(ui: &mut Ui, label: &str, enabled: bool, default: bool) -> Response {
     let mut button = egui::Button::new(label).min_size(m::DIALOG_BUTTON);
     if enabled && default {
