@@ -97,6 +97,9 @@ pub const BUTTON_DISABLED_BORDER: Color32 = rgb(0xbfbfbf);
 pub const BUTTON_DISABLED_FILL: Color32 = rgb(0xcccccc);
 pub const LINK: Color32 = rgb(0x0066cc);
 pub const SERVICES_ICON: Color32 = rgb(0x7c8c96);
+/// Control group glyph (own design)
+pub const CGROUP_FILL: Color32 = rgb(0xffe8a6);
+pub const CGROUP_BORDER: Color32 = rgb(0xf0ae00);
 /// Own: kernel glyph
 pub const KERNEL_FILL: Color32 = rgb(0xcce4f7);
 pub const KERNEL_BORDER: Color32 = rgb(0x4a7cb5);

@@ -305,6 +305,10 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   Siblings are sorted by the branch total in both states, so expanding a row does not move it.
   While searching, a process with no matching descendants shows its total, otherwise itself.
 - Processes without an app icon get our own generic window glyph (16×16, 32×32 in Properties).
+- Control groups that are not services get our own glyph: a block joined by lines with two blocks
+  below it, fill `#ffe8a6`, 1 px border `#f0ae00` (`palette::CGROUP_FILL`, `CGROUP_BORDER`), the
+  same in the dark theme, corners rounded by 1 px, a soft shadow 1 px down. At fractional scales
+  equal parts get the same whole number of physical pixels.
 - Network column (own design, not a verified Windows multi-adapter algorithm): the summary is
   `100 × Σ(RX + TX) / Σ(link speed)` over connected or traffic-carrying physical interfaces
   (Wired, Wireless, WWAN, Bluetooth, InfiniBand). Idle disconnected interfaces and virtual

@@ -54,6 +54,8 @@ pub enum RowIcon {
     Default,
     /// Generic icon of a process that belongs to a service
     ServiceProcess,
+    /// Control group that is not a service
+    Cgroup,
     /// The whole machine: roots of the sections
     Computer,
     /// The kernel and its memory
@@ -682,7 +684,7 @@ impl Tree {
                                 node.linked_service =
                                     linked_service(readings, &group_path, name, user_manager);
                             } else {
-                                node.icon = RowIcon::Default;
+                                node.icon = RowIcon::Cgroup;
                                 // Groups inside a service belong to it; a slice inside the
                                 // user's manager holds services of its own
                                 if !name.ends_with(".slice") {
@@ -706,7 +708,7 @@ impl Tree {
                         CGROUPS_SECTION,
                         i18n("Unknown"),
                     );
-                    node.icon = RowIcon::Default;
+                    node.icon = RowIcon::Cgroup;
                     let index = self.push(node);
                     self.nodes[root].children.push(index);
                     index
