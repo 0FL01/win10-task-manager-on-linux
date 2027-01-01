@@ -140,14 +140,7 @@ impl magpie_platform::services::ServiceCache for ServiceCache {
                 };
                 manager.is_some_and(|manager| manager.validate_action_target(id, expected, restart))
             }
-            ServiceCacheKind::OpenRC(openrc) => {
-                // Use the existing read-only collector, not stale local entries.
-                // OpenRC has no user manager in this backend.
-                !expected.user
-                    && openrc
-                        .list_services()
-                        .is_ok_and(|services| expected.matches(id, &HashMap::new(), &services))
-            }
+            ServiceCacheKind::OpenRC(openrc) => openrc.validate_action_target(id, expected),
             ServiceCacheKind::None => false,
         }
     }
@@ -178,6 +171,17 @@ impl magpie_platform::services::ServiceManager for ServiceManager {
         };
 
         Self { kind }
+    }
+
+    fn supports_guarded_action(&self, service_cache: &ServiceCache, user: bool) -> bool {
+        match (&service_cache.kind, &self.kind) {
+            (
+                ServiceCacheKind::SystemD((_, cached_user)),
+                ServiceManagerKind::SystemD((_, action_user)),
+            ) => !user || (cached_user.is_some() && action_user.is_some()),
+            (ServiceCacheKind::OpenRC(_), ServiceManagerKind::OpenRC(_)) => !user,
+            _ => false,
+        }
     }
 
     fn logs(
