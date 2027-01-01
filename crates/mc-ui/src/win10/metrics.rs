@@ -166,6 +166,17 @@ pub const MEMORY_CHIP_MARK: f32 = 3.;
 pub const MEMORY_SLOT_INFO_GAP: f32 = 16.;
 pub const MEMORY_MODULE_DIALOG_W: f32 = 500.;
 pub const SPD_SCROLL_MAX_H: f32 = 400.;
+/// Dialogs: the button size is measured, the rest is own.
+pub const DIALOG_W: f32 = 377.;
+pub const DIALOG_ICON: f32 = 32.;
+pub const DIALOG_BUTTONS_H: f32 = 42.;
+pub const DIALOG_BUTTON: egui::Vec2 = egui::vec2(86., 24.);
+pub const DIALOG_BUTTONS_GAP: f32 = 8.;
+pub const DIALOG_BUTTONS_RIGHT: f32 = 13.;
+pub const DIALOG_SEPARATOR_H: f32 = 9.;
+/// Between the labels and the values of dialog properties
+pub const DIALOG_LABEL_GAP: f32 = 16.;
+pub const DIALOG_VALUE_MAX_H: f32 = 120.;
 /// Own design: swap usage bar and the zram/zswap rows below it (key/value row pitch).
 pub const MEMORY_SWAP_BAR_H: f32 = 20.;
 pub const MEMORY_SWAP_ROW_H: f32 = 18.;
