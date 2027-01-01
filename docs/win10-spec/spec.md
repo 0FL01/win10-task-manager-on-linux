@@ -649,7 +649,7 @@ typefaces, grid and one-pixel paint helpers; the following geometry is our own a
 - Context menu: Start, Stop, Restart, Details; Go to processes when a corresponding control group
   is verified (own design). The inverse Go to service action is available on linked process/group
   rows; selection and reveal use the service identity and current rows, not a saved position.
-- Stop/Restart confirmation (own design): all destructive service controls show the exact unit and scope, a non-exhaustive dependency warning, and Cancel or an explicit action. Empty/unavailable inspection is still a warning. Escape/Enter/backdrop cancel; no default destructive action.
+- Stop/Restart confirmation (own design): all destructive service controls show the exact unit and scope, a non-exhaustive dependency warning, and Cancel or an explicit action. Empty/unavailable inspection is still a warning. Escape, Enter and the close button cancel, a click beside the dialog does nothing; no default destructive action.
 
 ## Palette
 | role | hex |
