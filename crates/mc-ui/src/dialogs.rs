@@ -542,34 +542,37 @@ fn shortcuts(ctx: &Context) -> bool {
             ],
         ),
     ];
-    let response = egui::Modal::new(Id::new("shortcuts")).show(ctx, |ui| {
-        ui.set_width(460.);
-        ui.vertical_centered(|ui| ui.heading(i18n("Keyboard Shortcuts")));
-        egui::ScrollArea::vertical()
-            .max_height(520.)
-            .show(ui, |ui| {
-                for (title, items) in sections {
-                    ui.add_space(8.);
-                    ui.label(RichText::new(i18n(title)).strong());
-                    egui::Grid::new(title)
-                        .num_columns(2)
-                        .spacing([30., 6.])
-                        .show(ui, |ui| {
-                            for (label, keys) in items {
-                                ui.vertical(|ui| {
-                                    ui.label(i18n(label));
-                                    if *label == "Pause Updates" {
-                                        dialog::caption(ui, i18n("Hold to pause"));
-                                    }
-                                });
-                                ui.label(RichText::new(*keys).monospace());
-                                ui.end_row();
-                            }
-                        });
+    let mut close = false;
+    let content = |ui: &mut Ui| {
+        let keys_width = sections
+            .iter()
+            .flat_map(|(_, items)| items.iter())
+            .map(|(_, keys)| dialog::label_width(ui, keys))
+            .fold(0., f32::max);
+        let label_width = ui.available_width() - keys_width - metrics::DIALOG_LABEL_GAP;
+        for (index, (title, items)) in sections.into_iter().enumerate() {
+            if index > 0 {
+                dialog::separator(ui);
+            }
+            ui.label(i18n(title));
+            for (label, keys) in items {
+                dialog::row(ui, label_width, &i18n(label), |ui| {
+                    ui.label(*keys);
+                });
+                if *label == "Pause Updates" {
+                    dialog::caption(ui, i18n("Hold to pause"));
                 }
-            });
-    });
-    !response.should_close()
+            }
+        }
+    };
+    let open = dialog::modal(
+        ctx,
+        Id::new("shortcuts"),
+        &i18n("Keyboard Shortcuts"),
+        |ui| dialog::scroll(ui, content),
+        |ui| close = dialog::button(ui, &i18n("Close"), true, true).clicked(),
+    );
+    open && !close && !dialog::default_pressed(ctx)
 }
 
 fn about_app(ctx: &Context, cx: &mut Cx) -> bool {
