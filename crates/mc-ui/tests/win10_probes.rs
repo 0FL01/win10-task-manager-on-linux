@@ -1604,6 +1604,47 @@ fn language_dialog_renders() {
     render_with("apps-page", "-language-dark", (1030., 705.), 0, dark);
 }
 
+/// Ctrl+A with what the backend reports.
+#[test]
+fn system_information_dialog_shows_the_known_values() {
+    let mut harness =
+        performance_harness(Default::default(), mc_magpie::synthetic_readings(1, 20), 1.);
+    wait_ready(&mut harness);
+    let app = harness.state_mut().as_mut().unwrap();
+    app.open_dialog_for_test(Some(mc_ui::cx::Dialog::AboutSystem));
+    // The answer of the fixture is empty
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    harness.run_steps(3);
+    let mut about = mc_magpie::About::default();
+    about.os_info.pretty_name = Some("Example Linux".into());
+    about.os_info.os_type = Some("Linux".into());
+    about.os_info.kernel_release = Some("7.0.0-example".into());
+    about.os_info.kernel_version = Some("#1 SMP PREEMPT_DYNAMIC ".repeat(4));
+    about.de_info.desktop_environment = Some("KDE".into());
+    about.de_info.windowing_system = Some("wayland".into());
+    let app = harness.state_mut().as_mut().unwrap();
+    app.handle_event_for_test(mc_magpie::Event::About(about));
+    harness.run_steps(5);
+    let shown = |text: &str| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .any(|shape| match &shape.shape {
+                egui::Shape::Text(shape) => shape.galley.job.text == text,
+                _ => false,
+            })
+    };
+    assert!(shown("Example Linux") && shown("wayland"));
+    assert!(!shown("Package Manager"), "a row without a value");
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let image = harness.render().unwrap();
+    image
+        .save(out.join("win10-system-information.png"))
+        .unwrap();
+}
+
 /// The hardware monitoring dialog in both themes and in the smallest window, for looking at.
 #[test]
 fn hardware_dialog_renders() {
