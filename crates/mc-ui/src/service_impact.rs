@@ -17,11 +17,18 @@ struct Question {
     started: Instant,
 }
 
+#[derive(Clone, Copy)]
+enum ReceiptFence {
+    AwaitingFrame,
+    Through(u64),
+}
+
 #[derive(Default)]
 pub(crate) struct ServiceImpactDialog {
     next: u64,
     question: Option<Question>,
     pending: Option<(u64, ServiceTarget, Instant)>,
+    receipt_fence: Option<ReceiptFence>,
     rejected: bool,
 }
 
@@ -71,32 +78,57 @@ impl ServiceImpactDialog {
     pub(crate) fn rejected(&mut self) {
         self.question = None;
         self.pending = None;
+        self.receipt_fence = None;
         self.rejected = true;
     }
 
     pub(crate) fn action_result(&mut self, token: u64, accepted: bool) {
-        if self
-            .pending
-            .as_ref()
-            .is_some_and(|(current, _, _)| *current == token)
+        if self.receipt_fence.is_none()
+            && self
+                .pending
+                .as_ref()
+                .is_some_and(|(current, _, _)| *current == token)
         {
-            self.pending = None;
-            if !accepted {
+            if accepted {
+                // Ingest may finish before App::ui handles input. Keep the pending
+                // modal through that frame so queued input cannot reach controls
+                // that were behind the modal when the input was generated.
+                self.receipt_fence = Some(ReceiptFence::AwaitingFrame);
+            } else {
                 self.rejected();
             }
         }
     }
 
+    /// The frame number, unlike the pass number, stays constant over egui
+    /// repasses. Do not release input ownership in a second pass of the same frame.
+    pub(crate) fn begin_frame(&mut self, frame: u64) {
+        match self.receipt_fence {
+            Some(ReceiptFence::AwaitingFrame) => {
+                self.receipt_fence = Some(ReceiptFence::Through(frame));
+            }
+            Some(ReceiptFence::Through(previous)) if previous != frame => {
+                self.receipt_fence = None;
+                self.pending = None;
+            }
+            _ => {}
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pending_token_for_test(&self) -> Option<u64> {
+        self.pending.as_ref().map(|(token, _, _)| *token)
+    }
+
     fn cancel(&mut self) {
         self.question = None;
         self.pending = None;
+        self.receipt_fence = None;
         self.rejected = false;
     }
 
     fn confirm(&mut self, current: impl FnOnce(u64) -> Option<ServiceTarget>) -> Option<Request> {
-        if self.question.as_ref()?.evidence.is_none() {
-            return None;
-        }
+        self.question.as_ref()?.evidence.as_ref()?;
         let question = self.question.take()?;
         if current(question.target.id).as_ref() != Some(&question.target) {
             self.rejected();
@@ -129,13 +161,19 @@ impl ServiceImpactDialog {
             return None;
         }
         if let Some((_, target, started)) = &self.pending {
-            let remaining = Duration::from_secs(30).saturating_sub(started.elapsed());
-            if remaining.is_zero() {
-                self.rejected();
+            if self.receipt_fence.is_some() {
+                // Render one final modal frame, then clear the acknowledged
+                // operation on the next actual frame even without new readings.
                 ctx.request_repaint();
-                return None;
+            } else {
+                let remaining = Duration::from_secs(30).saturating_sub(started.elapsed());
+                if remaining.is_zero() {
+                    self.rejected();
+                    ctx.request_repaint();
+                    return None;
+                }
+                ctx.request_repaint_after(remaining);
             }
-            ctx.request_repaint_after(remaining);
             egui::Modal::new(Id::new("service-impact-pending")).show(ctx, |ui| {
                 ui.set_width((ctx.content_rect().width() - 40.).clamp(160., 380.));
                 ui.heading(i18n("Waiting"));
@@ -273,6 +311,17 @@ mod tests {
         dialog.action_result(token.wrapping_add(1), false);
         assert!(dialog.is_open());
         dialog.action_result(token, true);
+        assert!(dialog.is_open());
+        dialog.begin_frame(10);
+        assert!(dialog.is_open());
+        // A contradictory later duplicate and another layout pass must not
+        // change the accepted operation or let other actions through.
+        dialog.action_result(token, false);
+        dialog.begin_frame(10);
+        assert!(dialog.is_open());
+        assert!(!dialog.rejected);
+        assert!(dialog.ask(b.clone(), ServiceAction::Restart).is_none());
+        dialog.begin_frame(11);
         assert!(!dialog.is_open());
         assert!(dialog.confirm(|_| Some(b.clone())).is_none());
     }
