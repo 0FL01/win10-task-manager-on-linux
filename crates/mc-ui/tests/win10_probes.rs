@@ -1530,6 +1530,24 @@ fn ui_state_survives_restart() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Dialogs have one background, without a grey strip under the buttons.
+#[test]
+fn dialog_buttons_are_on_the_body_background() {
+    let light = |app: &mut App| app.open_dialog_for_test(None);
+    let dark = |app: &mut App| {
+        app.configure_for_test(|config| config.theme = mc_core::config::Theme::Dark);
+        app.open_dialog_for_test(None);
+    };
+    let check = |name, setup, background| {
+        let image = render_with("apps-page", name, (1030., 705.), 0, setup);
+        // Left of the buttons, over a coloured column of the table
+        let pixel = image.get_pixel(345, 416);
+        assert_eq!(&pixel.0[..3], &[background; 3], "{name}");
+    };
+    check("-dialog-light", light, 0xff);
+    check("-dialog-dark", dark, 0x20);
+}
+
 /// A resized window keeps its size after a restart (the size is read from the content area,
 /// which is known on Wayland too).
 #[test]
