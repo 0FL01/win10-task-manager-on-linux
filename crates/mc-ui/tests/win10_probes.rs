@@ -1787,6 +1787,15 @@ fn eject_failure_dialog_lists_the_blockers_and_enter_closes_it() {
     assert!(!drawn(&harness, "Failed To Eject"));
 }
 
+#[test]
+fn fatal_error_dialog_cannot_be_dismissed() {
+    let event = mc_magpie::Event::Fatal("The daemon could not be started. ".repeat(6));
+    let mut harness = event_dialog(event, (1030, 705), "fatal-error");
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(3);
+    assert!(drawn(&harness, "A fatal error has occurred") && drawn(&harness, "Quit"));
+}
+
 /// The hardware monitoring dialog in both themes and in the smallest window, for looking at.
 #[test]
 fn hardware_dialog_renders() {
