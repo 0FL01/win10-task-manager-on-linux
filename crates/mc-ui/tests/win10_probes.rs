@@ -675,7 +675,7 @@ fn about_credits_are_visible_at_default_and_minimum_sizes() {
         h.run_steps(8);
         let viewport =
             egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width as f32, height as f32));
-        for label in ["imakiri", "Mission Center Developers"] {
+        for label in ["imakiri · #19, #21, #23, #25", "Mission Center Developers"] {
             let rect = h.get_by_label_contains(label).rect();
             assert!(
                 viewport.contains_rect(rect),
@@ -3208,6 +3208,63 @@ fn a_service_and_its_control_group_lead_to_each_other() {
     assert_eq!(
         app.selected_process_row_for_test(),
         Some(("cgroups/hlocal/csshd.service".to_owned(), true))
+    );
+}
+
+/// The actual process-properties route uses the large service-group gear, not a
+/// parallel test-only glyph. The icon must stay present and the dialog reachable.
+#[test]
+fn service_group_properties_48px_gear_is_visible() {
+    let mut optimized = 0;
+    for ppp in [1., 1.25, 1.5, 2.] {
+        for theme in [mc_core::config::Theme::Light, mc_core::config::Theme::Dark] {
+            let mut readings = mc_magpie::synthetic_readings(0, 12);
+            for path in readings.process_cgroups.values_mut() {
+                *path = "/sshd.service".into();
+            }
+            let config = Config {
+                window_width: 760,
+                window_height: 540,
+                theme,
+                apps_page_expanded: "cgroups/hlocal;!apps;!processes".into(),
+                ..Default::default()
+            };
+            let mut h = page_harness("apps-page", config, readings, ppp);
+            h.run_steps(5);
+            h.state_mut().as_mut().unwrap().open_dialog_for_test(Some(
+                mc_ui::cx::Dialog::ProcessDetails("cgroups/hlocal/csshd.service".into()),
+            ));
+            h.run_steps(30);
+            let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(760., 540.));
+            assert!(viewport.contains_rect(h.get_by_label("Control group").rect()));
+            let frame = h.render().expect("offscreen WGPU available");
+            assert!(frame.width() > 0 && frame.height() > 0);
+            let atlas_id = h
+                .ctx
+                .tex_manager()
+                .read()
+                .allocated()
+                .find_map(|(id, meta)| (meta.name == "service-glyphs").then_some(*id));
+            let found = h.output().shapes.iter().any(|s| match &s.shape {
+                egui::Shape::Mesh(m) if Some(m.texture_id) == atlas_id && m.vertices.len() == 4 => {
+                    let bounds = m.vertices.iter().fold(egui::Rect::NOTHING, |r, v| {
+                        let mut r = r;
+                        r.extend_with(v.pos);
+                        r
+                    });
+                    bounds.width() > 30.
+                        && bounds.width() < 60.
+                        && bounds.height() > 30.
+                        && bounds.height() < 60.
+                }
+                _ => false,
+            });
+            optimized += usize::from(found);
+        }
+    }
+    assert!(
+        optimized > 0,
+        "48px path never used the atlas in an actual properties dialog"
     );
 }
 

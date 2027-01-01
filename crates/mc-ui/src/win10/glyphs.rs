@@ -18,275 +18,145 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-//! Atlas of all icons and glyphs drawn by our own code. They are drawn once for the current scale
-//! and theme, on the CPU, into one texture; rows then show them as rectangles of 4 vertices.
-//!
-//! The drawing code stays ordinary egui painting: it runs in a private [`egui::Context`], and its
-//! triangles are rasterized here the way the GPU does it, so the pixels are the same.
+//! Bounded optional atlas for the expensive double-gear service glyph. The original drawing
+//! is still the reference; cheap icons, masks and animated glyphs do not use this texture.
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use egui::{
     Color32, ColorImage, Context, Id, LayerId, Mesh, Painter, Pos2, RawInput, Rect, Shape,
     TextureHandle, TextureOptions, Theme, Vec2, ViewportId, epaint::Primitive, pos2, vec2,
 };
 
-use super::{
-    chrome::{self, CaptionGlyph},
-    dialog, flatlist, listview, menu, metrics as m, palette as pal,
-    performance::{self, BatteryGlyph},
-    processes,
-};
+use super::flatlist::{service_glyph_anchor, service_glyph_direct};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum RowGlyph {
-    Service,
-    /// The single gear of the Services tab
-    FlatService,
-    Kernel,
-    Computer,
-    Process,
-    ServiceProcess,
+/// Fixed semantic sizes in the Processes tree and its properties dialogs.
+/// Never truncate an arbitrary f32 box width into a new atlas key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ServiceSize {
+    Row,
+    Details,
 }
 
-/// Everything the atlas holds. Row icons have their own colours, all others are masks that take
-/// the ink of the place they are painted at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum Glyph {
-    /// With its side in logical pixels
-    Row(RowGlyph, u16),
-    /// Of a row with children
-    Expander {
-        expanded: bool,
-    },
-    Sort {
-        width: u8,
-        down: bool,
-    },
-    ScrollArrow {
-        up: bool,
-    },
-    /// Of the horizontal scroll buttons
-    ScrollSideways {
-        forward: bool,
-    },
-    GpuDropdown,
-    Caption(CaptionGlyph),
-    Battery(BatteryGlyph),
-    Fan {
-        scale: u8,
-        rotor: bool,
-    },
-    MenuCheck,
-    MenuRadio,
-    MenuSubmenu,
-    /// Mark of a check box
-    Tick,
-    /// "Fewer details" / "More details" in the footer
-    DetailsToggle {
-        expanded: bool,
-    },
-    /// Chevron of a collapsible section on the cooling page
-    Section {
-        expanded: bool,
-    },
-}
+impl ServiceSize {
+    const ALL: [Self; 2] = [Self::Row, Self::Details];
 
-impl Glyph {
-    /// The glyphs drawn at the start; others join the atlas when they are first painted.
-    fn known() -> Vec<Self> {
-        let mut all = vec![
-            Self::GpuDropdown,
-            Self::MenuCheck,
-            Self::MenuRadio,
-            Self::MenuSubmenu,
-            Self::Tick,
-        ];
-        for icon in [
-            RowGlyph::Service,
-            RowGlyph::FlatService,
-            RowGlyph::Kernel,
-            RowGlyph::Computer,
-            RowGlyph::Process,
-            RowGlyph::ServiceProcess,
-        ] {
-            all.extend([16, 48].map(|side| Self::Row(icon, side)));
-        }
-        for expanded in [false, true] {
-            all.extend([
-                Self::Expander { expanded },
-                Self::DetailsToggle { expanded },
-                Self::Section { expanded },
-            ]);
-        }
-        for first in [false, true] {
-            all.extend([7, 8].map(|width| Self::Sort { width, down: first }));
-            all.extend([
-                Self::ScrollArrow { up: first },
-                Self::ScrollSideways { forward: first },
-            ]);
-        }
-        all.extend(CaptionGlyph::ALL.map(Self::Caption));
-        all.extend(BatteryGlyph::ALL.map(Self::Battery));
-        for scale in [1, m::COOLING_SIDEBAR_SCALE as u8] {
-            all.extend([false, true].map(|rotor| Self::Fan { scale, rotor }));
-        }
-        all
-    }
-
-    /// Logical size of the box the glyph is drawn in. Soft edges and shadows may leave it.
-    fn size(self) -> Vec2 {
+    fn index(self) -> usize {
         match self {
-            Self::Row(_, side) => Vec2::splat(side.into()),
-            Self::Expander { .. } => Vec2::splat(9.),
-            Self::Sort { width, .. } => Vec2::splat(width.into()),
-            Self::ScrollArrow { .. } | Self::ScrollSideways { .. } => Vec2::splat(7.),
-            Self::GpuDropdown => Vec2::splat(m::GPU_DROPDOWN_W),
-            Self::Caption(_) => Vec2::splat(11.),
-            Self::Battery(battery) => battery.size(),
-            Self::Fan { scale, .. } => Vec2::splat(performance::fan_glyph_size(scale.into())),
-            Self::MenuCheck | Self::MenuRadio | Self::MenuSubmenu => Vec2::splat(menu::MARK_SIZE),
-            Self::Tick => Vec2::splat(dialog::CHECK_BOX_SIZE),
-            Self::DetailsToggle { .. } => Vec2::splat(m::FOOTER_ICON_SIZE),
-            Self::Section { .. } => Vec2::splat(performance::SECTION_CHEVRON_SIZE),
+            Self::Row => 0,
+            Self::Details => 1,
         }
     }
 
-    fn is_mask(self) -> bool {
-        !matches!(self, Self::Row(..))
-    }
-
-    /// Made of [`super::paint::fill`] only, which leaves the choice of physical pixels to the GPU:
-    /// a pixel belongs to a rectangle that starts exactly at its centre. The others round.
-    fn is_filled(self) -> bool {
-        matches!(
-            self,
-            Self::Expander { .. }
-                | Self::Sort { .. }
-                | Self::ScrollArrow { .. }
-                | Self::ScrollSideways { .. }
-                | Self::GpuDropdown
-        )
-    }
-
-    /// Draws the glyph with its box at `min`; `ink` is the colour of a mask.
-    fn draw(self, painter: &Painter, min: Pos2, ink: Color32) {
-        let rect = Rect::from_min_size(min, self.size());
+    fn side(self) -> f32 {
         match self {
-            Self::Row(icon, _) => match icon {
-                RowGlyph::Service => flatlist::service_glyph(painter, rect),
-                RowGlyph::FlatService => flatlist::flat_service_glyph(painter, rect),
-                RowGlyph::Kernel => processes::kernel_glyph(painter, rect, pal::KERNEL_BORDER),
-                RowGlyph::Computer => processes::computer_glyph(painter, rect),
-                RowGlyph::Process => processes::process_glyph(painter, rect),
-                RowGlyph::ServiceProcess => processes::service_process_glyph(painter, rect),
-            },
-            Self::Expander { expanded } => processes::expander_glyph(painter, min, expanded, ink),
-            Self::Sort { width, down } => listview::sort_glyph(painter, min, width, down, ink),
-            Self::ScrollArrow { up } => listview::scroll_arrow_glyph(painter, min, up, ink),
-            Self::ScrollSideways { forward } => {
-                listview::scroll_sideways_glyph(painter, min, forward, ink);
-            }
-            Self::GpuDropdown => performance::gpu_dropdown_glyph(painter, min, ink),
-            Self::Caption(caption) => chrome::caption_glyph(painter, min, caption, ink),
-            Self::Battery(battery) => performance::battery_glyph(painter, min, battery, ink),
-            Self::Fan { scale, rotor } => {
-                performance::fan_glyph(painter, min, scale.into(), rotor, ink);
-            }
-            Self::MenuCheck => menu::check_glyph(painter, rect, ink),
-            Self::MenuRadio => menu::radio_glyph(painter, rect, ink),
-            Self::MenuSubmenu => menu::submenu_glyph(painter, rect, ink),
-            Self::Tick => dialog::tick_glyph(painter, rect, ink),
-            Self::DetailsToggle { expanded } => {
-                chrome::details_toggle_glyph(painter, rect, expanded, ink);
-            }
-            Self::Section { expanded } => {
-                performance::section_glyph(painter, min, expanded, ink);
-            }
+            Self::Row => 16.,
+            Self::Details => 48.,
         }
+    }
+
+    fn for_width(width: f32) -> Option<Self> {
+        Self::ALL.into_iter().find(|size| width == size.side())
     }
 }
 
 /// Place of a glyph in the atlas, in physical pixels.
 #[derive(Debug, Clone, Copy)]
 struct Sprite {
-    /// Left top corner in the texture
     at: [usize; 2],
     size: [usize; 2],
-    /// From the corner of the glyph's box to the corner of its first painted pixel
+    /// From the *snapped physical center* of the large gear to the first painted pixel.
     offset: Vec2,
 }
 
 struct Atlas {
-    pixels_per_point: f32,
-    theme: Theme,
-    glyphs: Vec<Glyph>,
-    sprites: HashMap<Glyph, Sprite>,
+    sprites: [Sprite; 2],
     texture: TextureHandle,
 }
 
-impl Atlas {
-    /// The atlas of `ctx`, drawn anew if the scale or theme changed or `glyph` is not in it.
-    fn get(ctx: &Context, glyph: Glyph) -> Arc<Self> {
-        let (pixels_per_point, theme) = (ctx.pixels_per_point(), ctx.theme());
-        let old = ctx.data(|data| data.get_temp::<Arc<Self>>(Id::NULL));
-        if let Some(old) = &old
-            && old.pixels_per_point == pixels_per_point
-            && old.theme == theme
-            && old.sprites.contains_key(&glyph)
-        {
-            return old.clone();
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct CacheKey {
+    ppp_bits: u32,
+    theme: Theme,
+    max_texture_side: usize,
+}
+
+impl CacheKey {
+    fn new(ctx: &Context, ppp: f32) -> Self {
+        Self {
+            ppp_bits: ppp.to_bits(),
+            theme: ctx.theme(),
+            max_texture_side: ctx.input(|i| i.max_texture_side),
         }
-        let mut glyphs = old.map_or_else(Glyph::known, |old| old.glyphs.clone());
-        if !glyphs.contains(&glyph) {
-            glyphs.push(glyph);
-        }
-        let (image, sprites) = render(&glyphs, pixels_per_point, theme);
-        let atlas = Arc::new(Self {
-            pixels_per_point,
-            theme,
-            glyphs,
-            sprites,
-            texture: ctx.load_texture("glyphs", image, TextureOptions::NEAREST),
-        });
-        ctx.data_mut(|data| data.insert_temp(Id::NULL, atlas.clone()));
-        atlas
     }
 }
 
-/// Paints a glyph that has its own colours, its box at the whole physical pixel nearest to `min`.
-pub(super) fn paint(painter: &Painter, glyph: Glyph, min: Pos2) {
-    debug_assert!(!glyph.is_mask());
-    paint_tinted(painter, glyph, min, Color32::WHITE);
+/// One cached result per context. A rejected build is cached too, so unsupported zoom or a
+/// failed size check cannot force another rasterization for every row/frame.
+struct Cached {
+    key: CacheKey,
+    atlas: Option<Atlas>,
 }
 
-/// Paints a mask glyph with `color` of the palette.
-pub(super) fn paint_mask(painter: &Painter, glyph: Glyph, min: Pos2, color: Color32) {
-    paint_mask_ink(painter, glyph, min, pal::resolve(painter.ctx(), color));
+impl Cached {
+    fn get(ctx: &Context, key: CacheKey) -> Arc<Self> {
+        let id = Id::new("win10_service_glyph_atlas");
+        let old = ctx.data(|data| data.get_temp::<Arc<Self>>(id));
+        if let Some(old) = old
+            && old.key == key
+        {
+            return old;
+        }
+
+        let atlas = render(
+            f32::from_bits(key.ppp_bits),
+            key.theme,
+            key.max_texture_side,
+        )
+        .map(|(image, sprites)| Atlas {
+            sprites,
+            texture: ctx.load_texture("service-glyphs", image, TextureOptions::NEAREST),
+        });
+        let result = Arc::new(Self { key, atlas });
+        ctx.data_mut(|data| data.insert_temp(id, result.clone()));
+        result
+    }
 }
 
-/// The same with ink already chosen for its surface (no palette resolution).
-pub(super) fn paint_mask_ink(painter: &Painter, glyph: Glyph, min: Pos2, ink: Color32) {
-    debug_assert!(glyph.is_mask());
-    paint_tinted(painter, glyph, min, ink);
-}
-
-fn paint_tinted(painter: &Painter, glyph: Glyph, min: Pos2, tint: Color32) {
-    let ctx = painter.ctx();
-    let atlas = Atlas::get(ctx, glyph);
-    let ppp = atlas.pixels_per_point;
-    let Some(sprite) = atlas.sprites.get(&glyph) else {
-        return;
+/// Returns false for every unqualified drawing so the caller uses its unchanged direct path.
+/// In particular, retain direct per-shape opacity during dialog transitions rather than fading
+/// a precomposited texture, and preserve the original width arithmetic for unusual f32 boxes.
+pub(super) fn paint_service(painter: &Painter, rect: Rect) -> bool {
+    let Some(size) = ServiceSize::for_width(rect.width()) else {
+        return false;
     };
+    if !painter.is_visible() || painter.opacity() != 1. {
+        return false;
+    }
+
+    let ppp = painter.pixels_per_point();
+    if !qualified_scale(ppp) {
+        // The rejected key replaces any old texture and remains cached.
+        let _ = Cached::get(painter.ctx(), CacheKey::new(painter.ctx(), ppp));
+        return false;
+    }
+    let anchor = service_glyph_anchor(rect, ppp);
+    // At very large/offscreen coordinates below-pixel arithmetic is not qualified.
+    if !anchor.x.is_finite()
+        || !anchor.y.is_finite()
+        || anchor.x.abs() > 4096.
+        || anchor.y.abs() > 4096.
+    {
+        return false;
+    }
+    let cached = Cached::get(painter.ctx(), CacheKey::new(painter.ctx(), ppp));
+    let Some(atlas) = &cached.atlas else {
+        return false;
+    };
+    let sprite = atlas.sprites[size.index()];
     let [x, y] = sprite.at.map(|v| v as f32);
     let [w, h] = sprite.size.map(|v| v as f32);
-    let min = min.to_vec2() * ppp;
-    let min = if glyph.is_filled() {
-        (min - Vec2::splat(0.5)).ceil()
-    } else {
-        min.round()
-    };
-    let corner = min + sprite.offset;
+    let corner = anchor + sprite.offset;
     let texture = atlas.texture.size_vec2();
     let mut mesh = Mesh::with_texture(atlas.texture.id());
     mesh.add_rect_with_uv(
@@ -295,98 +165,129 @@ fn paint_tinted(painter: &Painter, glyph: Glyph, min: Pos2, tint: Color32) {
             pos2(x / texture.x, y / texture.y),
             pos2((x + w) / texture.x, (y + h) / texture.y),
         ),
-        tint,
+        Color32::WHITE,
     );
     painter.add(Shape::mesh(mesh));
+    true
 }
 
-/// Width of the texture unless a single glyph is wider
-const ATLAS_WIDTH: usize = 256;
-
-/// Places boxes in rows, one empty pixel apart. Returns their corners and the size of it all.
-fn pack(sizes: &[[usize; 2]], width: usize) -> (Vec<[usize; 2]>, [usize; 2]) {
-    let width = sizes.iter().fold(width, |width, size| width.max(size[0]));
-    let (mut x, mut y, mut row) = (0, 0, 0);
-    let corners = sizes
-        .iter()
-        .map(|&[w, h]| {
-            if x + w > width {
-                (x, y, row) = (0, y + row + 1, 0);
-            }
-            let corner = [x, y];
-            x += w + 1;
-            row = row.max(h);
-            corner
-        })
-        .collect();
-    (corners, [width, (y + row).max(1)])
+fn qualified_scale(ppp: f32) -> bool {
+    // At larger zooms there are few visible rows; direct drawing avoids a rasterization spike.
+    // These are the scales with pixel-comparison coverage; all other values stay direct.
+    [1., 1.25, 1.5, 1.75, 2.].contains(&ppp)
 }
 
-/// Where a glyph is drawn on the canvas, in physical pixels.
+const MAX_CANVAS_BYTES: usize = 512 * 1024;
+const MAX_TEXTURE_BYTES: usize = 128 * 1024;
+
+/// Pack exactly two boxes horizontally, with a transparent pixel between them.
+fn pack(sizes: [[usize; 2]; 2]) -> Option<([[usize; 2]; 2], [usize; 2])> {
+    let second = sizes[0][0].checked_add(1)?;
+    let width = second.checked_add(sizes[1][0])?;
+    let height = sizes[0][1].max(sizes[1][1]);
+    Some(([[0, 0], [second, 0]], [width, height]))
+}
+
+fn fits(size: [usize; 2], max_side: usize, bytes_per_pixel: usize, budget: usize) -> bool {
+    size.into_iter().all(|side| side > 0 && side <= max_side)
+        && size[0]
+            .checked_mul(size[1])
+            .and_then(|pixels| pixels.checked_mul(bytes_per_pixel))
+            .is_some_and(|bytes| bytes <= budget)
+}
+
+/// A cell with enough margin for the anti-aliased edges and shadows of the reference draw.
 struct Cell {
+    glyph: ServiceSize,
     corner: [usize; 2],
     size: [usize; 2],
-    /// Room around the glyph's box for soft edges and shadows
     margin: usize,
 }
 
 impl Cell {
-    /// Corner of the glyph's box in logical pixels
-    fn origin(&self, ppp: f32) -> Pos2 {
-        let [x, y] = self.corner.map(|v| (v + self.margin) as f32 / ppp);
-        pos2(x, y)
+    fn rect(&self, ppp: f32) -> Rect {
+        // Integral logical source coordinates preserve the semantic width exactly.
+        let [x, y] = self.corner.map(|v| ((v + self.margin) as f32 / ppp).ceil());
+        Rect::from_min_size(pos2(x, y), Vec2::splat(self.glyph.side()))
     }
 }
 
-/// Cells for `glyphs` and the size of the canvas that holds them.
-fn cells(glyphs: &[Glyph], ppp: f32) -> (Vec<Cell>, [usize; 2]) {
-    let boxes: Vec<_> = glyphs
-        .iter()
-        .map(|glyph| {
-            let size = glyph.size();
-            // Shadows grow with the glyph
-            let margin = (3. * (size.max_elem() / 16.).max(1.) * ppp).ceil() as usize;
-            let size = (size * ppp).ceil();
-            (margin, [size.x, size.y].map(|v| v as usize + 2 * margin))
-        })
-        .collect();
-    let sizes: Vec<_> = boxes.iter().map(|&(_, size)| size).collect();
-    let (corners, canvas) = pack(&sizes, 4 * ATLAS_WIDTH);
-    let cells = corners.into_iter().zip(boxes);
-    let cells = cells.map(|(corner, (margin, size))| Cell {
-        corner,
-        size,
-        margin,
-    });
-    (cells.collect(), canvas)
+fn cells(ppp: f32, max_side: usize) -> Option<([Cell; 2], [usize; 2])> {
+    // Reject pathological values before any float-to-integer conversion or allocation.
+    if !qualified_scale(ppp) {
+        return None;
+    }
+    let mut sizes = [[0; 2]; 2];
+    let mut margins = [0; 2];
+    for glyph in ServiceSize::ALL {
+        let margin = (4. * (glyph.side() / 16.) * ppp).ceil() as usize;
+        let side = (glyph.side() * ppp).ceil() as usize;
+        margins[glyph.index()] = margin;
+        sizes[glyph.index()] = [side.checked_add(margin.checked_mul(2)?)?; 2];
+    }
+    let (corners, canvas) = pack(sizes)?;
+    if !fits(
+        canvas,
+        max_side,
+        std::mem::size_of::<[f32; 4]>(),
+        MAX_CANVAS_BYTES,
+    ) {
+        return None;
+    }
+    Some((
+        ServiceSize::ALL.map(|glyph| Cell {
+            glyph,
+            corner: corners[glyph.index()],
+            size: sizes[glyph.index()],
+            margin: margins[glyph.index()],
+        }),
+        canvas,
+    ))
 }
 
-/// Draws `glyphs` and cuts them out into an atlas image.
-fn render(glyphs: &[Glyph], ppp: f32, theme: Theme) -> (ColorImage, HashMap<Glyph, Sprite>) {
-    let (cells, size) = cells(glyphs, ppp);
+/// Draw the two semantic sizes, then crop them to the painted extent and check the final texture.
+fn render(ppp: f32, theme: Theme, max_side: usize) -> Option<(ColorImage, [Sprite; 2])> {
+    let (cells, size) = cells(ppp, max_side)?;
+    // Source cell widths must also be exact: never rasterize from a different reference geometry.
+    if cells
+        .iter()
+        .any(|cell| cell.rect(ppp).width() != cell.glyph.side())
+    {
+        return None;
+    }
     let mut canvas = Canvas::new(size);
-    // Masks are white in every theme; the light one does not change the colours of the palette
-    for (masks, theme) in [(true, Theme::Light), (false, theme)] {
-        for mesh in draw(size, ppp, theme, |painter| {
-            for (glyph, cell) in glyphs.iter().zip(&cells) {
-                if glyph.is_mask() == masks {
-                    glyph.draw(painter, cell.origin(ppp), Color32::WHITE);
-                }
-            }
-        }) {
-            canvas.mesh(&mesh, ppp);
+    for mesh in draw(size, ppp, theme, |painter| {
+        for cell in &cells {
+            service_glyph_direct(painter, cell.rect(ppp));
         }
+    })? {
+        canvas.mesh(&mesh, ppp);
     }
-
-    let painted: Vec<_> = cells
-        .iter()
-        .map(|cell| canvas.painted(cell.corner, cell.size))
-        .collect();
-    let sizes: Vec<_> = painted.iter().map(|&(_, size)| size).collect();
-    let (places, size) = pack(&sizes, ATLAS_WIDTH);
+    let painted = cells
+        .each_ref()
+        .map(|cell| canvas.painted(cell.corner, cell.size));
+    // A clipped or empty glyph is not a valid reference sprite.
+    if painted.iter().zip(&cells).any(|((at, size), cell)| {
+        (0..2).any(|i| {
+            size[i] == 0
+                || at[i] <= cell.corner[i]
+                || at[i] + size[i] >= cell.corner[i] + cell.size[i]
+        })
+    }) {
+        return None;
+    }
+    let (places, size) = pack(painted.map(|(_, size)| size))?;
+    if !fits(
+        size,
+        max_side,
+        std::mem::size_of::<Color32>(),
+        MAX_TEXTURE_BYTES,
+    ) {
+        return None;
+    }
     let mut image = ColorImage::filled(size, Color32::TRANSPARENT);
-    let mut sprites = HashMap::new();
-    for (i, &glyph) in glyphs.iter().enumerate() {
+    let sprites = ServiceSize::ALL.map(|glyph| {
+        let i = glyph.index();
         let ([left, top], size) = painted[i];
         let at = places[i];
         for y in 0..size[1] {
@@ -394,20 +295,19 @@ fn render(glyphs: &[Glyph], ppp: f32, theme: Theme) -> (ColorImage, HashMap<Glyp
                 image[(at[0] + x, at[1] + y)] = canvas.color(left + x, top + y);
             }
         }
-        let origin = cells[i].corner.map(|v| (v + cells[i].margin) as f32);
-        let offset = vec2(left as f32 - origin[0], top as f32 - origin[1]);
-        sprites.insert(glyph, Sprite { at, size, offset });
-    }
-    (image, sprites)
+        let anchor = service_glyph_anchor(cells[i].rect(ppp), ppp);
+        let offset = vec2(left as f32, top as f32) - anchor;
+        Sprite { at, size, offset }
+    });
+    Some((image, sprites))
 }
 
-/// Runs egui painting on a private surface of `size` physical pixels; returns its triangles.
-fn draw(size: [usize; 2], ppp: f32, theme: Theme, paint: impl Fn(&Painter)) -> Vec<Mesh> {
+/// Runs the reference mesh drawing in an isolated egui context and returns its triangles.
+/// No prepared font discs or textured shapes are part of the double-gear geometry.
+fn draw(size: [usize; 2], ppp: f32, theme: Theme, paint: impl Fn(&Painter)) -> Option<Vec<Mesh>> {
     let ctx = Context::default();
     ctx.set_fonts(egui::FontDefinitions::empty());
     ctx.set_theme(theme);
-    // Discs come from the font texture otherwise
-    ctx.tessellation_options_mut(|options| options.prerasterized_discs = false);
     let mut input = RawInput {
         screen_rect: Some(Rect::from_min_size(
             Pos2::ZERO,
@@ -420,13 +320,19 @@ fn draw(size: [usize; 2], ppp: f32, theme: Theme, paint: impl Fn(&Painter)) -> V
     let mut output = ctx.run_ui(input, |ui| {
         paint(&ui.ctx().layer_painter(LayerId::background()));
     });
-    // Nothing here is textured, and egui insists on the deltas being taken
     output.textures_delta.clear();
     ctx.tessellate(output.shapes, ppp)
         .into_iter()
-        .filter_map(|clipped| match clipped.primitive {
-            Primitive::Mesh(mesh) => Some(mesh),
-            Primitive::Callback(_) => None,
+        .map(|clipped| match clipped.primitive {
+            Primitive::Mesh(mesh)
+                if mesh.texture_id == egui::TextureId::default()
+                    && mesh.vertices.iter().all(|v| v.uv == egui::epaint::WHITE_UV) =>
+            {
+                Some(mesh)
+            }
+            // This CPU rasterizer can only evaluate solid-color triangles. If the reference
+            // ever acquires textured or callback geometry, use direct drawing instead.
+            _ => None,
         })
         .collect()
 }
@@ -545,92 +451,367 @@ impl Canvas {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{flatlist, palette as pal};
     use super::*;
 
-    /// Every glyph from the atlas has the pixels that egui and the GPU make of its drawing code.
+    /// Same egui settings and raw positions for the reference and the actual service glyph path.
+    /// The grid includes fractional origins in both axes, selected/hover/heatmap backgrounds,
+    /// two semantic sizes, and partially clipped rows. No image alignment is permitted.
     #[test]
-    fn atlas_glyphs_look_like_the_drawn_ones() {
-        let glyphs = Glyph::known();
-        let ink = Color32::from_rgb(0x20, 0x60, 0xc0);
-        for ppp in [1., 1.25, 1.5, 1.75, 2.] {
-            // The same places as on the canvas: egui's rounding of halves depends on them
-            let (cells, size) = cells(&glyphs, ppp);
+    fn service_atlas_matches_direct_at_fractional_origins() {
+        let phases = [0., 0.25, 0.5, 0.75];
+        for ppp in [1., 1.25, 1.5, 1.75, 2., 3., 4.] {
+            let should_cache = [1., 1.25, 1.5, 1.75, 2.].contains(&ppp);
+            assert_eq!(qualified_scale(ppp), should_cache);
+            let tile = (64_f32 * ppp).ceil();
+            let physical_size = [tile * 8., tile * 4.];
             for theme in [Theme::Light, Theme::Dark] {
                 let image = |from_atlas: bool| {
-                    let (glyphs, cells) = (&glyphs, &cells);
                     let mut harness = egui_kittest::Harness::builder()
-                        .with_size(vec2(size[0] as f32, size[1] as f32) / ppp)
+                        .with_size(vec2(physical_size[0], physical_size[1]) / ppp)
                         .with_pixels_per_point(ppp)
                         .wgpu()
                         .build_ui(move |ui| {
                             ui.ctx().set_theme(theme);
-                            ui.ctx()
-                                .tessellation_options_mut(|o| o.prerasterized_discs = false);
                             let painter = ui.ctx().layer_painter(LayerId::background());
-                            let gray = Color32::from_gray(0x90);
-                            painter.rect_filled(ui.ctx().content_rect(), 0., gray);
-                            for (&glyph, cell) in glyphs.iter().zip(cells) {
-                                let min = cell.origin(ppp);
-                                if !from_atlas {
-                                    glyph.draw(&painter, min, ink);
-                                } else if glyph.is_mask() {
-                                    paint_mask(&painter, glyph, min, ink);
-                                } else {
-                                    paint(&painter, glyph, min);
+                            let mut atlas_draws = 0;
+                            for glyph in ServiceSize::ALL {
+                                for (yi, fy) in phases.into_iter().enumerate() {
+                                    for (xi, fx) in phases.into_iter().enumerate() {
+                                        let i = yi * 4 + xi + glyph.index() * 16;
+                                        let start =
+                                            vec2((i % 8) as f32 * tile, (i / 8) as f32 * tile);
+                                        let bounds = Rect::from_min_size(
+                                            (start / ppp).to_pos2(),
+                                            Vec2::splat(tile / ppp),
+                                        );
+                                        let bg = pal::resolve(
+                                            ui.ctx(),
+                                            [
+                                                pal::WHITE,
+                                                pal::SELECTION,
+                                                pal::HOVER,
+                                                pal::HEAT_LEVELS[2],
+                                            ][(xi + yi) % 4],
+                                        );
+                                        painter.rect_filled(bounds, 0., bg);
+                                        let min =
+                                            ((start + vec2(5. + fx, 5. + fy)) / ppp).to_pos2();
+                                        let rect =
+                                            Rect::from_min_size(min, Vec2::splat(glyph.side()));
+                                        let cell = if (xi + yi) % 5 == 0 {
+                                            painter.with_clip_rect(Rect::from_min_max(
+                                                rect.min + vec2(2., 1.),
+                                                rect.max - vec2(1., 2.),
+                                            ))
+                                        } else {
+                                            painter.with_clip_rect(bounds)
+                                        };
+                                        if from_atlas {
+                                            if ServiceSize::for_width(rect.width()).is_some()
+                                                && should_cache
+                                            {
+                                                // A failed build/fallback must not mask a parity failure.
+                                                assert!(
+                                                    paint_service(&cell, rect),
+                                                    "{ppp}/{theme:?}/{glyph:?}/{fx}/{fy}"
+                                                );
+                                                atlas_draws += 1;
+                                            } else {
+                                                flatlist::service_glyph(&cell, rect);
+                                            }
+                                        } else {
+                                            service_glyph_direct(&cell, rect);
+                                        }
+                                    }
+                                }
+                            }
+                            if from_atlas && should_cache {
+                                assert!(
+                                    atlas_draws >= 16,
+                                    "only {atlas_draws} cached draws at {ppp}"
+                                );
+                            }
+                        });
+                    harness.run_steps(3);
+                    harness.render().expect("offscreen WGPU available")
+                };
+                let (direct, atlas) = (image(false), image(true));
+                assert_eq!(direct.dimensions(), atlas.dimensions());
+                let changes = direct
+                    .pixels()
+                    .zip(atlas.pixels())
+                    .filter(|(a, b)| a.0.iter().zip(b.0).any(|(a, b)| a.abs_diff(b) > 3))
+                    .count();
+                assert_eq!(changes, 0, "pixel mismatch at {ppp}/{theme:?}");
+            }
+        }
+    }
+
+    /// Small-height 4K strips cover actual GPU pixels at the far qualified coordinates.
+    /// The negative center is partially clipped on the left; the far positive center on the
+    /// right. Construct physical center ties first, then sample neighboring representable mins.
+    #[test]
+    fn service_atlas_matches_direct_at_far_and_clipped_center_ties() {
+        for ppp in [1., 1.25, 1.5, 1.75, 2.] {
+            let band = (48_f32 * ppp + 16.).ceil();
+            for theme in [Theme::Light, Theme::Dark] {
+                let image = |from_atlas: bool| {
+                    let mut harness = egui_kittest::Harness::builder()
+                        .with_size(vec2(4096., band * 6.) / ppp)
+                        .with_pixels_per_point(ppp)
+                        .wgpu()
+                        .build_ui(move |ui| {
+                            ui.ctx().set_theme(theme);
+                            let painter = ui.ctx().layer_painter(LayerId::background());
+                            for glyph in ServiceSize::ALL {
+                                let mut hits = [0; 2];
+                                let unit = glyph.side() / 16.;
+                                for variant in 0..3 {
+                                    let row = glyph.index() * 3 + variant;
+                                    let row_top = row as f32 * band;
+                                    let bg = pal::resolve(ui.ctx(), [
+                                        pal::WHITE, pal::SELECTION, pal::HOVER, pal::HEAT_LEVELS[2],
+                                    ][row % 4]);
+                                    painter.rect_filled(
+                                        Rect::from_min_size(
+                                            pos2(0., row_top / ppp),
+                                            vec2(4096., band) / ppp,
+                                        ), 0., bg,
+                                    );
+                                    for (side, cx) in [-2.5, 4088.5].into_iter().enumerate() {
+                                        let cy = row_top + band * 0.5 + 0.5;
+                                        let x = cx / ppp - 6.4 * unit;
+                                        let y = cy / ppp - 9.6 * unit;
+                                        let min = match variant {
+                                            0 => pos2(x.next_down(), y.next_up()),
+                                            1 => pos2(x, y),
+                                            _ => pos2(x.next_up(), y.next_down()),
+                                        };
+                                        let rect = Rect::from_min_size(min, Vec2::splat(glyph.side()));
+                                        if from_atlas {
+                                            if ServiceSize::for_width(rect.width()).is_some() {
+                                                assert!(paint_service(&painter, rect),
+                                                    "cache absent at {ppp}/{theme:?}/{glyph:?}/{side}/{variant}");
+                                                hits[side] += 1;
+                                            } else {
+                                                flatlist::service_glyph(&painter, rect);
+                                            }
+                                        } else {
+                                            service_glyph_direct(&painter, rect);
+                                        }
+                                    }
+                                }
+                                if from_atlas {
+                                    assert!(hits.into_iter().all(|n| n > 0),
+                                        "no cached clipped draw at {ppp}/{theme:?}/{glyph:?}");
                                 }
                             }
                         });
                     harness.run_steps(3);
-                    harness.render().expect("offscreen wgpu render unavailable")
+                    harness.render().expect("offscreen WGPU available")
                 };
-                let (drawn, atlas) = (image(false), image(true));
-                for (glyph, cell) in glyphs.iter().zip(&cells) {
-                    let ([left, top], [width, height]) = (cell.corner, cell.size);
-                    let mut inked = false;
-                    for y in top..(top + height).min(size[1]) {
-                        for x in left..left + width {
-                            let at = [x, y].map(|v| v as u32);
-                            let (a, b) =
-                                (drawn.get_pixel(at[0], at[1]), atlas.get_pixel(at[0], at[1]));
-                            inked |= a.0[..3] != [0x90; 3];
-                            // The GPU rounds after every blended triangle, the canvas once
-                            assert!(
-                                a.0.iter().zip(b.0).all(|(a, b)| a.abs_diff(b) <= 3),
-                                "{glyph:?} at {ppp}, {theme:?}: {a:?} drawn, {b:?} in the atlas at {at:?}",
-                            );
+                let (direct, atlas) = (image(false), image(true));
+                assert_eq!(direct.dimensions(), atlas.dimensions());
+                let changes = direct
+                    .pixels()
+                    .zip(atlas.pixels())
+                    .filter(|(a, b)| a.0.iter().zip(b.0).any(|(a, b)| a.abs_diff(b) > 3))
+                    .count();
+                assert_eq!(changes, 0, "4K/clipped pixel mismatch at {ppp}/{theme:?}");
+            }
+        }
+    }
+
+    /// The original snapped center must be used at near-half ties too, not the box origin.
+    /// Exercise negative coordinates and ties one representable f32 step on either side.
+    #[test]
+    fn service_atlas_anchor_uses_reference_physical_center() {
+        for ppp in [1., 1.25, 1.5, 1.75, 2.] {
+            for glyph in ServiceSize::ALL {
+                let (_, sprites) = render(ppp, Theme::Light, 2048).expect("qualified raster");
+                let offset = sprites[glyph.index()].offset;
+                for x in [-4096., -8., 8., 1024., 4096.] {
+                    let unit = glyph.side() / 16.;
+                    let min =
+                        vec2((x + 0.5_f32) / ppp, (x + 0.5_f32) / ppp) - vec2(6.4, 9.6) * unit;
+                    for (mx, my) in [
+                        (min.x.next_down(), min.y.next_up()),
+                        (min.x, min.y),
+                        (min.x.next_up(), min.y.next_down()),
+                    ] {
+                        let rect = Rect::from_min_size(pos2(mx, my), Vec2::splat(glyph.side()));
+                        if ServiceSize::for_width(rect.width()) != Some(glyph) {
+                            continue;
                         }
+                        let unit = rect.width() / 16.;
+                        let expected = ((rect.min.to_vec2() + vec2(6.4, 9.6) * unit) * ppp).round();
+                        assert_eq!(service_glyph_anchor(rect, ppp), expected);
+                        assert_eq!((expected + offset) - expected, offset);
                     }
-                    assert!(inked, "{glyph:?} at {ppp}, {theme:?} is empty");
                 }
             }
         }
     }
 
-    /// The atlas is made once and again only for another scale, theme or an unknown glyph.
     #[test]
-    fn atlas_is_drawn_again_only_when_needed() {
+    fn service_atlas_rejects_bad_sizes_and_bounds_before_raster() {
+        for (min, side) in [(29.1, 16.), (120.4, 48.)] {
+            let rect = Rect::from_min_size(pos2(min, 0.), Vec2::splat(side));
+            assert_ne!(rect.width(), side);
+            assert!(ServiceSize::for_width(rect.width()).is_none());
+        }
+        for width in [0., 15., 17., 47., 49., f32::INFINITY, f32::NAN] {
+            assert!(ServiceSize::for_width(width).is_none());
+        }
+        for ppp in [0., -1., 3., 4., 8., f32::MAX, f32::INFINITY, f32::NAN] {
+            assert!(cells(ppp, 2048).is_none());
+            assert!(render(ppp, Theme::Light, 2048).is_none());
+        }
+        assert!(cells(2., 16).is_none());
+        assert!(!fits([usize::MAX, 2], usize::MAX, 16, MAX_CANVAS_BYTES));
+        for ppp in [1., 1.25, 1.5, 1.75, 2.] {
+            let (_, canvas) = cells(ppp, 2048).unwrap();
+            assert!(fits(canvas, 2048, 16, MAX_CANVAS_BYTES));
+            let (image, _) = render(ppp, Theme::Light, 2048).unwrap();
+            assert!(fits(image.size, 2048, 4, MAX_TEXTURE_BYTES));
+        }
+    }
+
+    #[test]
+    fn service_atlas_rebuilds_only_for_scale_theme_or_cap_and_caches_rejection() {
         let ctx = Context::default();
-        let glyph = Glyph::Row(RowGlyph::Process, 16);
-        let atlas = |ppp: f32, glyph: Glyph| {
-            let mut input = RawInput::default();
-            let viewport = input.viewports.entry(ViewportId::ROOT).or_default();
-            viewport.native_pixels_per_point = Some(ppp);
-            let mut atlas = None;
-            let mut output = ctx.run_ui(input, |ui| atlas = Some(Atlas::get(ui.ctx(), glyph)));
+        ctx.set_fonts(egui::FontDefinitions::empty());
+        let frame = |ppp: f32, theme: Theme, cap: usize| {
+            let mut input = RawInput {
+                max_texture_side: Some(2048),
+                ..Default::default()
+            };
+            input
+                .viewports
+                .entry(ViewportId::ROOT)
+                .or_default()
+                .native_pixels_per_point = Some(ppp);
+            let mut cache = None;
+            let mut output = ctx.run_ui(input, |ui| {
+                ui.ctx().set_theme(theme);
+                // Simulate a smaller negotiated cap without asking egui itself to allocate an
+                // invalid font texture: the atlas preflight uses exactly this cache key.
+                cache = Some(Cached::get(
+                    ui.ctx(),
+                    CacheKey {
+                        max_texture_side: cap,
+                        ..CacheKey::new(ui.ctx(), ppp)
+                    },
+                ));
+            });
+            let uploaded: Vec<_> = output.textures_delta.set.keys().copied().collect();
+            let freed = output.textures_delta.free.clone();
             output.textures_delta.clear();
-            atlas.expect("one pass")
+            (cache.expect("one frame"), uploaded, freed)
         };
-        ctx.set_theme(Theme::Light);
-        let first = atlas(1., glyph);
-        assert!(Arc::ptr_eq(&first, &atlas(1., Glyph::Tick)));
-        let scaled = atlas(1.25, glyph);
-        assert!(!Arc::ptr_eq(&first, &scaled));
-        ctx.set_theme(Theme::Dark);
-        let dark = atlas(1.25, glyph);
-        assert!(!Arc::ptr_eq(&scaled, &dark));
-        let unusual = Glyph::Row(RowGlyph::Process, 64);
-        let more = atlas(1.25, unusual);
-        assert!(more.sprites.contains_key(&unusual) && more.sprites.contains_key(&glyph));
-        assert!(Arc::ptr_eq(&more, &atlas(1.25, glyph)));
+        let (first, uploaded, _) = frame(1., Theme::Light, 2048);
+        let id = first.atlas.as_ref().unwrap().texture.id();
+        assert!(uploaded.contains(&id));
+        let (same, unchanged, _) = frame(1., Theme::Light, 2048);
+        assert!(Arc::ptr_eq(&first, &same));
+        assert!(!unchanged.contains(&id));
+        drop(first);
+        drop(same);
+        let (scaled, uploaded, freed) = frame(1.25, Theme::Light, 2048);
+        let scaled_id = scaled.atlas.as_ref().unwrap().texture.id();
+        assert_ne!(id, scaled_id);
+        assert!(uploaded.contains(&scaled_id));
+        assert!(freed.contains(&id));
+        drop(scaled);
+        let (dark, uploaded, freed) = frame(1.25, Theme::Dark, 2048);
+        let dark_id = dark.atlas.as_ref().unwrap().texture.id();
+        assert_ne!(dark_id, scaled_id);
+        assert!(uploaded.contains(&dark_id));
+        assert!(freed.contains(&scaled_id));
+        drop(dark);
+        let (rejected, _, freed) = frame(1.25, Theme::Dark, 16);
+        assert!(rejected.atlas.is_none());
+        assert!(freed.contains(&dark_id));
+        let (same_reject, _, _) = frame(1.25, Theme::Dark, 16);
+        assert!(Arc::ptr_eq(&rejected, &same_reject));
+        drop(rejected);
+        drop(same_reject);
+        let (restored, uploaded, _) = frame(1.25, Theme::Dark, 2048);
+        let restored_id = restored.atlas.as_ref().unwrap().texture.id();
+        assert!(uploaded.contains(&restored_id));
+        drop(restored);
+        let (zoom, _, freed) = frame(8., Theme::Dark, 2048);
+        assert!(zoom.atlas.is_none());
+        assert!(freed.contains(&restored_id));
+        let (same_zoom, _, _) = frame(8., Theme::Dark, 2048);
+        assert!(Arc::ptr_eq(&zoom, &same_zoom));
+    }
+
+    #[test]
+    fn service_atlas_high_zoom_respects_actual_context_cap() {
+        let ctx = Context::default();
+        ctx.set_fonts(egui::FontDefinitions::empty());
+        let mut input = RawInput {
+            max_texture_side: Some(2048),
+            ..Default::default()
+        };
+        input
+            .viewports
+            .entry(ViewportId::ROOT)
+            .or_default()
+            .native_pixels_per_point = Some(8.);
+        let mut output = ctx.run_ui(input, |ui| {
+            let painter = ui.ctx().layer_painter(LayerId::background());
+            let rect = Rect::from_min_size(pos2(0., 0.), Vec2::splat(16.));
+            assert_eq!(painter.pixels_per_point(), 8.);
+            assert!(!paint_service(&painter, rect));
+            let cache = ui
+                .ctx()
+                .data(|data| data.get_temp::<Arc<Cached>>(Id::new("win10_service_glyph_atlas")))
+                .unwrap();
+            assert!(cache.atlas.is_none());
+            assert_eq!(cache.key.max_texture_side, 2048);
+            flatlist::service_glyph(&painter, rect);
+        });
+        // The fallback still draws the original colored vector meshes; no oversized upload.
+        let meshes = ctx.tessellate(output.shapes, output.pixels_per_point);
+        assert!(
+            meshes
+                .iter()
+                .any(|p| matches!(&p.primitive, Primitive::Mesh(m)
+            if m.texture_id == egui::TextureId::default() && m.vertices.len() > 4))
+        );
+        assert!(
+            output
+                .textures_delta
+                .set
+                .values()
+                .flat_map(|ds| ds.iter())
+                .all(|d| d.image.width() <= 2048 && d.image.height() <= 2048)
+        );
+        output.textures_delta.clear();
+    }
+
+    #[test]
+    fn service_atlas_uses_direct_fallback_for_opacity_and_odd_width() {
+        let ctx = Context::default();
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            let mut painter = ui.ctx().layer_painter(LayerId::background());
+            let exact = Rect::from_min_size(pos2(0., 0.), Vec2::splat(16.));
+            let odd = Rect::from_min_size(pos2(29.1, 0.), Vec2::splat(16.));
+            assert!(!paint_service(&painter, odd));
+            painter.set_opacity(0.5);
+            assert!(!paint_service(&painter, exact));
+            // No atlas constructed at all for unqualified draws.
+            assert!(
+                ui.ctx()
+                    .data(|data| data.get_temp::<Arc<Cached>>(Id::new("win10_service_glyph_atlas")))
+                    .is_none()
+            );
+            painter.set_opacity(1.);
+            assert!(paint_service(&painter, exact));
+        });
+        output.textures_delta.clear();
     }
 }

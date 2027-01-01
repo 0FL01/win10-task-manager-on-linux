@@ -614,7 +614,10 @@ impl TableView {
 /// Allocates `size`² points and paints the row icon (dialogs).
 pub fn row_icon(ui: &mut Ui, cx: &mut Cx, icon: &RowIcon, size: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    crate::win10::processes::row_icon(ui.painter(), ui.ctx(), cx, icon, rect);
+    match icon {
+        RowIcon::Service(_) => crate::win10::flatlist::service_glyph(ui.painter(), rect),
+        _ => crate::win10::processes::row_icon(ui.painter(), ui.ctx(), cx, icon, rect),
+    }
 }
 
 #[cfg(test)]

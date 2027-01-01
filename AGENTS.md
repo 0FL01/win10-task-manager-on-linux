@@ -9,7 +9,7 @@ Task Manager: system monitor (processes, CPU, memory, disk, network, GPU, servic
 - `crates/mc-graph/` — egui time-series graph on top of `mc-graph-core`; `GraphStyle::Win10`.
 - `crates/mc-ui/` — egui UI, depends on egui only:
   - `app.rs` shell (state, data intake, commands);
-  - `win10/` the Win10 look: `palette`/`metrics` (all numbers from the spec), `fonts` (Open Sans), `paint` (pixel-exact helpers), `glyphs` (atlas of all icons drawn by our own code: draw a new one through it, not in every row), `chrome` (CSD title bar, menu bar, tabs, footer), `menu`, `listview`/`flatlist`, tabs `processes`, `performance`, `details`, `services`, and `style`/`dialog` for standard egui widgets;
+  - `win10/` the Win10 look: `palette`/`metrics` (all numbers from the spec), `fonts` (Open Sans), `paint` (pixel-exact helpers), `chrome` (CSD title bar, menu bar, tabs, footer), `menu`, `listview`/`flatlist`, tabs `processes`, `performance`, `details`, `services`, and `style`/`dialog` for standard egui widgets;
   - `perf/` device models (`DevicePage::win10_view`; consolidated `batteries` and `cooling` group pages own keyed children), `table.rs` (process/service tree view state), `dialogs.rs`, `smart.rs`. There is no settings window: options live in the View/Options menus and context menus; everything else is fixed.
 - `crates/mc-ui/assets/fonts/` — bundled Open Sans variable font (SIL OFL 1.1, `OFL.txt`).
 - `crates/mc-ui/assets/icons/` — SVGs carried from Mission Center, embedded by the egui UI.
@@ -25,6 +25,7 @@ Task Manager: system monitor (processes, CPU, memory, disk, network, GPU, servic
 - Implement only from `docs/win10-spec/spec.md`: no Microsoft pixels, icons, fonts or code in the repository; draw icons ourselves; never commit `references/`.
 - Geometry and colours live in `win10/metrics.rs` and `win10/palette.rs`; mark own design (not measured) as such in the spec.
 - Draw 1 px lines and fills with `win10::paint` (meshes; egui's rect tessellation loses single pixels). Place text by cap top (`paint::text`).
+- Only the expensive double-gear service glyph is eligible for the bounded `win10/glyphs.rs` atlas. Preserve the direct geometry, physical snapped center, palette and clip. Unsupported DPI, unusual box widths, opacity or texture limits use the original direct draw; ordinary marks remain direct.
 - Names: `mc_ui::APP_NAME` ("Task Manager"), binary/package `taskmanager`, app id `io.github.taskmanager.TaskManager`, gettext domain `taskmanager`. The Mission Center backend keeps its names (`missioncenter-magpie`, `share/missioncenter/hw.db`, flatpak `missioncenter-spawner`). Internal crate names (`mc-*`) are unchanged.
 - The application icon (`data/icons/hicolor/*/apps/io.github.taskmanager.TaskManager.png`) was provided by the user (fan redraw) and is outside the clean-room rule.
 

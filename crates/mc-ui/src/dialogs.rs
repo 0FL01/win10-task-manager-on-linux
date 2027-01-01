@@ -593,7 +593,7 @@ fn about_app(ctx: &Context, cx: &mut Cx) -> bool {
             }
 
             // Project contributor credit, separate from the retained upstream attribution.
-            if ui.link("imakiri · #19, #21, #23").clicked() {
+            if ui.link("imakiri · #19, #21, #23, #25").clicked() {
                 cx.send(Command::OpenUrl("https://github.com/imakiri".into()));
             }
 

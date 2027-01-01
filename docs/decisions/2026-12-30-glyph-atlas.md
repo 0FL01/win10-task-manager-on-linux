@@ -1,5 +1,7 @@
 # Atlas of the icons drawn by our own code (2026-12-30)
 
+> Historical proposal by imakiri (PR #25). The standalone qualification narrowed this design to the expensive double-gear service row glyph, with direct drawing for the other glyphs and bounded fallback. The measurements below describe the original proposal, not the narrowed implementation.
+
 **Problem.** Every icon drawn by our own code was tessellated and rendered again for every row in
 every frame, so the cost of a list grew with the detail of its icons. Most icons are
 simple, but the double gear of PR #21, which service groups on Processes have, is a mesh of 864

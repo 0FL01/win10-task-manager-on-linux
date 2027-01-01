@@ -383,8 +383,10 @@ Thanks to [imakiri](https://github.com/imakiri) for the process and control-grou
 system-memory and GPU-accounting work and service navigation
 ([#21](https://github.com/0FL01/win10-task-manager-on-linux/pull/21)), and the
 service-impact confirmation proposal
-([#23](https://github.com/0FL01/win10-task-manager-on-linux/pull/23)).
-The latter two were adapted and independently qualified as standalone ports.
+([#23](https://github.com/0FL01/win10-task-manager-on-linux/pull/23)), and the
+glyph-atlas proposal ([#25](https://github.com/0FL01/win10-task-manager-on-linux/pull/25)).
+The memory and service-impact proposals were adapted and qualified as standalone ports;
+the atlas is restricted to the expensive service-group gear.
 See [provenance](docs/PROVENANCE.md#task-manager-contributions) for the original
 commits, adaptation boundaries and restored attribution. Thanks also to all
 [project contributors](https://github.com/0FL01/win10-task-manager-on-linux/graphs/contributors).

@@ -27,7 +27,6 @@ use std::ops::Range;
 use egui::{Align, CursorIcon, Id, Pos2, Rect, Sense, Ui, pos2};
 use mc_core::config::SortOrder;
 
-use super::glyphs::{self, Glyph};
 use super::paint::{self, Font};
 use super::{metrics as m, palette as pal};
 
@@ -335,27 +334,17 @@ pub fn chevron(
     order: SortOrder,
     color: egui::Color32,
 ) {
-    let glyph = Glyph::Sort {
-        width: width as u8,
-        down: order == SortOrder::Descending,
-    };
-    glyphs::paint_mask(painter, glyph, pos2(x, y), color);
-}
-
-pub(super) fn sort_glyph(
-    painter: &egui::Painter,
-    min: Pos2,
-    width: u8,
-    down: bool,
-    ink: egui::Color32,
-) {
-    let rows = width.div_ceil(2);
+    let rows = ((width + 1.) / 2.).floor() as i32;
     for r in 0..rows {
-        let y = min.y + f32::from(if down { r } else { rows - 1 - r });
-        for x in [r, width - 1 - r] {
-            let x = min.x + f32::from(x);
-            paint::fill(painter, x, y, x, y, ink);
-        }
+        let r = r as f32;
+        let row_y = if order == SortOrder::Descending {
+            y + r
+        } else {
+            y + rows as f32 - 1. - r
+        };
+        paint::fill(painter, x + r, row_y, x + r, row_y, color);
+        let right = x + width - 1. - r;
+        paint::fill(painter, right, row_y, right, row_y, color);
     }
 }
 
@@ -521,9 +510,22 @@ pub fn horizontal_scrollbar(ui: &mut Ui, content: Rect, state: &mut ListState) -
                 pal::POPUP_SEPARATOR,
             );
         }
-        let center = rect.center().round();
-        let min = pos2(center.x - if forward { 1. } else { 2. }, center.y - 3.);
-        glyphs::paint_mask(&painter, Glyph::ScrollSideways { forward }, min, pal::TEXT);
+        for d in 0..4 {
+            let x = rect.center().x.round()
+                + if forward {
+                    2. - d as f32
+                } else {
+                    d as f32 - 2.
+                };
+            paint::fill(
+                &painter,
+                x,
+                rect.center().y.round() - d as f32,
+                x,
+                rect.center().y.round() + d as f32,
+                pal::TEXT,
+            );
+        }
     }
     let lane = Rect::from_min_max(
         pos2(left.right(), track.top()),
@@ -691,36 +693,21 @@ pub fn scrollbar(
 
 /// 7×5 chevron of the scroll arrows (2 px stroke), apex at (`cx`, `top`) for up.
 fn arrow(painter: &egui::Painter, cx: f32, top: f32, up: bool) {
-    let min = pos2(cx - 3., top);
-    glyphs::paint_mask(painter, Glyph::ScrollArrow { up }, min, pal::SCROLL_ARROW);
-}
-
-pub(super) fn scroll_arrow_glyph(painter: &egui::Painter, min: Pos2, up: bool, ink: egui::Color32) {
     let rows: [&[(f32, f32)]; 5] = [
-        &[(3., 3.)],
-        &[(2., 4.)],
-        &[(1., 5.)],
-        &[(0., 2.), (4., 6.)],
-        &[(0., 1.), (5., 6.)],
+        &[(0., 0.)],
+        &[(-1., 1.)],
+        &[(-2., 2.)],
+        &[(-3., -1.), (1., 3.)],
+        &[(-3., -2.), (2., 3.)],
     ];
     for (r, spans) in rows.iter().enumerate() {
-        let y = min.y + if up { r as f32 } else { 4. - r as f32 };
+        let y = if up {
+            top + r as f32
+        } else {
+            top + 4. - r as f32
+        };
         for &(a, b) in spans.iter() {
-            paint::fill(painter, min.x + a, y, min.x + b, y, ink);
+            paint::fill(painter, cx + a, y, cx + b, y, pal::SCROLL_ARROW);
         }
-    }
-}
-
-/// Solid triangle of the horizontal scroll buttons, 4×7.
-pub(super) fn scroll_sideways_glyph(
-    painter: &egui::Painter,
-    min: Pos2,
-    forward: bool,
-    ink: egui::Color32,
-) {
-    for d in 0..4 {
-        let d = d as f32;
-        let x = min.x + if forward { 3. - d } else { d };
-        paint::fill(painter, x, min.y + 3. - d, x, min.y + 3. + d, ink);
     }
 }
