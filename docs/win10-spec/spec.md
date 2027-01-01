@@ -213,8 +213,12 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
 - `dialog::button`: 86×24, 8 apart, right-aligned 13 from the edge; white with a 1 px `#cccccc`
   border (own), `#0078d7` for the default one (Enter); hover and press as in the footer. `dialog::text_field`: 1 px border, `#0078d7` with focus.
 - "Create new task": application icon 32×32 left of the text, the field starts below the text.
-- Escape and the close button cancel.
-- Other dialogs (Properties, SMART data, About, shortcuts, hardware monitoring, service confirmation) are still
+- Escape and the close button cancel; in Properties Enter closes too.
+- Properties of a process, app or control group (own): icon 32×32 and name, then two groups under
+  1 px `#e5e5e5` lines: identity and "Resource Usage". Grey labels, black values in one shared
+  column, a click copies the value; a long command line wraps and scrolls above 120 px. One
+  window: opening another row's properties replaces the content.
+- Other dialogs (SMART data, About, shortcuts, hardware monitoring, service confirmation) are still
   `egui::Modal` without a title bar; move them here when they are changed.
 
 ### Optional table search (own design, not measured)
@@ -300,7 +304,7 @@ purpose, see `docs/decisions/2026-12-29-light-dialogs.md`.
   applies inside an app, not across distinct app identities.
   Siblings are sorted by the branch total in both states, so expanding a row does not move it.
   While searching, a process with no matching descendants shows its total, otherwise itself.
-- Processes without an app icon get our own generic window glyph (16×16).
+- Processes without an app icon get our own generic window glyph (16×16, 32×32 in Properties).
 - Network column (own design, not a verified Windows multi-adapter algorithm): the summary is
   `100 × Σ(RX + TX) / Σ(link speed)` over connected or traffic-carrying physical interfaces
   (Wired, Wireless, WWAN, Bluetooth, InfiniBand). Idle disconnected interfaces and virtual

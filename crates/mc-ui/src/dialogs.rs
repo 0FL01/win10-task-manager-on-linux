@@ -33,7 +33,7 @@ use mc_magpie::{About, ErrorEjectFailed, Event, MagpieClient, Request, SmartData
 use crate::cx::{Command, Cx, Dialog};
 use crate::smart;
 use crate::table::{TableView, row_icon};
-use crate::win10::{dialog, palette, style};
+use crate::win10::{dialog, metrics, paint, palette, style};
 
 #[derive(Default)]
 pub struct Dialogs {
@@ -64,6 +64,11 @@ impl Dialogs {
                 magpie.send(Request::SmartData(disk_id.clone()));
                 // Shown once data arrives
                 return;
+            }
+            // One Properties window: it does not block the table, another row replaces its content
+            Dialog::ProcessDetails(_) => {
+                self.open
+                    .retain(|d| !matches!(d, Dialog::ProcessDetails(_)));
             }
             _ => {}
         }
@@ -387,118 +392,108 @@ fn process_details(ctx: &Context, cx: &mut Cx, node: Option<&mc_core::table::Nod
     // A process alone, an app or a control group with everything in it
     let usage = node.shown_usage(!matches!(node.kind, RowKind::App | RowKind::Cgroup));
     let s = &usage.stats;
-    let response = egui::Modal::new(Id::new(("process-details", &node.key))).show(ctx, |ui| {
-        ui.set_width(380.);
-        ui.horizontal(|ui| {
-            row_icon(ui, cx, &node.icon, 48.);
-            let response = ui.heading(&node.name);
-            crate::win10::paint::copy_value(ui, response.rect, &node.name);
+    let kind = match node.kind {
+        RowKind::SectionHeader => i18n("Section Header"),
+        RowKind::Service => i18n("Service"),
+        RowKind::App => i18n("App"),
+        RowKind::Cgroup => i18n("Control group"),
+        RowKind::Process => i18n("Process"),
+        RowKind::OutsideMemory => i18n("Memory"),
+    };
+    let id_label = match node.kind {
+        RowKind::App => i18n("App ID"),
+        RowKind::Cgroup => i18n("Name"),
+        _ => i18n("PID"),
+    };
+    let id_value = match node.kind {
+        RowKind::App => node
+            .key
+            .split_once("/a")
+            .map_or_else(String::new, |(_, id)| id.to_owned()),
+        RowKind::Cgroup => node.name.clone(),
+        _ => node.pid.to_string(),
+    };
+    let mut identity = vec![(id_label, id_value), (i18n("Type"), kind)];
+    if !node.command_line.is_empty() {
+        identity.push((i18n("Command Line"), node.command_line.clone()));
+    }
+    let resources = [
+        (i18n("CPU"), format!("{}%", s.cpu_usage.round() as u32)),
+        (
+            i18n("Memory"),
+            h(s.memory_usage as f32, DataType::MemoryBytes),
+        ),
+        (i18n("Swap"), h(s.swap_usage as f32, DataType::MemoryBytes)),
+        (
+            i18n("Drives"),
+            h(s.disk_usage, DataType::DriveBytesPerSecond),
+        ),
+        (
+            i18n("Network"),
+            h(s.network_usage, DataType::NetworkBytesPerSecond),
+        ),
+        (i18n("GPU"), usage.gpu.usage.text()),
+        (i18n("GPU engine"), usage.gpu.usage.engine_text()),
+    ];
+    let gpu_memory = [
+        (
+            i18n("GPU Memory"),
+            usage.gpu.memory,
+            usage.gpu.memory_state,
+            usage.gpu.memory_tooltip(usage.gpu.memory_state),
+        ),
+        (
+            i18n("Dedicated GPU memory"),
+            usage.gpu.dedicated,
+            usage.gpu.dedicated_state,
+            mc_core::gpu::state_reason(usage.gpu.dedicated_state),
+        ),
+    ]
+    .map(|(label, value, state, tooltip)| {
+        let value = mc_core::gpu::format_memory_value(value, state, |value| {
+            h(value as f32, DataType::MemoryBytes)
         });
-        ui.add_space(8.);
-        let kind = match node.kind {
-            RowKind::SectionHeader => i18n("Section Header"),
-            RowKind::Service => i18n("Service"),
-            RowKind::App => i18n("App"),
-            RowKind::Cgroup => i18n("Control group"),
-            RowKind::Process => i18n("Process"),
-            RowKind::OutsideMemory => i18n("Memory"),
-        };
-        let id_label = match node.kind {
-            RowKind::App => i18n("App ID"),
-            RowKind::Cgroup => i18n("Name"),
-            _ => i18n("PID"),
-        };
-        let id_value = match node.kind {
-            RowKind::App => node
-                .key
-                .split_once("/a")
-                .map_or_else(String::new, |(_, id)| id.to_owned()),
-            RowKind::Cgroup => node.name.clone(),
-            _ => node.pid.to_string(),
-        };
-        egui::Grid::new("proc-details")
-            .num_columns(2)
-            .spacing([20., 8.])
-            .show(ui, |ui| {
-                ui.label(id_label);
-                let response = ui.label(
-                    RichText::new(&id_value).color(palette::resolve(ui.ctx(), palette::LABEL)),
-                );
-                crate::win10::paint::copy_value(ui, response.rect, &id_value);
-                ui.end_row();
-                ui.label(i18n("Type"));
-                ui.label(RichText::new(kind).color(palette::resolve(ui.ctx(), palette::LABEL)));
-                ui.end_row();
-                if !node.command_line.is_empty() {
-                    ui.label(i18n("Command Line"));
-                    let response = ui.add(
-                        egui::Label::new(
-                            RichText::new(&node.command_line)
-                                .color(palette::resolve(ui.ctx(), palette::LABEL)),
-                        )
-                        .wrap(),
-                    );
-                    crate::win10::paint::copy_value(ui, response.rect, &node.command_line);
-                    ui.end_row();
-                }
-            });
-        ui.add_space(10.);
-        ui.label(RichText::new(i18n("Resource Usage")).strong());
-        egui::Grid::new("proc-usage")
-            .num_columns(2)
-            .spacing([20., 6.])
-            .show(ui, |ui| {
-                for (label, value) in [
-                    (i18n("CPU"), format!("{}%", s.cpu_usage.round() as u32)),
-                    (
-                        i18n("Memory"),
-                        h(s.memory_usage as f32, DataType::MemoryBytes),
-                    ),
-                    (i18n("Swap"), h(s.swap_usage as f32, DataType::MemoryBytes)),
-                    (
-                        i18n("Drives"),
-                        h(s.disk_usage, DataType::DriveBytesPerSecond),
-                    ),
-                    (
-                        i18n("Network"),
-                        h(s.network_usage, DataType::NetworkBytesPerSecond),
-                    ),
-                    (i18n("GPU"), usage.gpu.usage.text()),
-                    (i18n("GPU engine"), usage.gpu.usage.engine_text()),
-                ] {
-                    ui.label(label);
-                    ui.label(
-                        RichText::new(value).color(palette::resolve(ui.ctx(), palette::LABEL)),
-                    );
-                    ui.end_row();
-                }
-                for (label, value, state, tooltip) in [
-                    (
-                        i18n("GPU Memory"),
-                        usage.gpu.memory,
-                        usage.gpu.memory_state,
-                        usage.gpu.memory_tooltip(usage.gpu.memory_state),
-                    ),
-                    (
-                        i18n("Dedicated GPU memory"),
-                        usage.gpu.dedicated,
-                        usage.gpu.dedicated_state,
-                        mc_core::gpu::state_reason(usage.gpu.dedicated_state),
-                    ),
-                ] {
-                    ui.label(label);
-                    let value = mc_core::gpu::format_memory_value(value, state, |value| {
-                        h(value as f32, DataType::MemoryBytes)
-                    });
-                    ui.label(
-                        RichText::new(value).color(palette::resolve(ui.ctx(), palette::LABEL)),
-                    )
-                    .on_hover_text(tooltip);
-                    ui.end_row();
-                }
-            });
+        (label, value, tooltip)
     });
-    !response.should_close()
+    let mut close = false;
+    let title = i18n("Properties");
+    let open = dialog::window(
+        ctx,
+        Id::new("process-details"),
+        &title,
+        |ui| {
+            ui.horizontal(|ui| {
+                row_icon(ui, cx, &node.icon, metrics::DIALOG_ICON);
+                ui.add_space(8.);
+                let response = ui.add(egui::Label::new(&node.name).selectable(false).wrap());
+                paint::copy_value(ui, response.rect, &node.name);
+            });
+            // Both groups share the value column
+            let label_width = identity
+                .iter()
+                .chain(&resources)
+                .map(|(label, _)| label)
+                .chain(gpu_memory.iter().map(|(label, _, _)| label))
+                .map(|label| dialog::label_width(ui, label))
+                .fold(0., f32::max);
+            dialog::separator(ui);
+            for (label, value) in &identity {
+                dialog::property(ui, label_width, label, value, None);
+            }
+            dialog::separator(ui);
+            ui.label(i18n("Resource Usage"));
+            for (label, value) in &resources {
+                dialog::property(ui, label_width, label, value, None);
+            }
+            for (label, value, tooltip) in &gpu_memory {
+                dialog::property(ui, label_width, label, value, Some(tooltip));
+            }
+        },
+        |ui| close = dialog::button(ui, &i18n("Close"), true, true).clicked(),
+    );
+    let key =
+        |i: &egui::InputState| i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter);
+    open && !close && !ctx.input(key)
 }
 
 fn shortcuts(ctx: &Context) -> bool {
