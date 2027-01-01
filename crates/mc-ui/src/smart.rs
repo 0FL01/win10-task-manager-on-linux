@@ -22,7 +22,7 @@
 
 use std::collections::BTreeMap;
 
-use egui::{Context, Id, RichText};
+use egui::{Context, Id, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 use mc_core::format::{DataType, to_human_readable_nice, to_long_human_readable_time};
 use mc_core::i18n::n_;
@@ -34,7 +34,8 @@ use mc_magpie::{About, ErrorEjectFailed, SmartData};
 use crate::cx::Cx;
 use crate::perf::MK_TO_0_C;
 use crate::table::{TableView, row_icon};
-use crate::win10::palette;
+use crate::win10::dialog::{self, ModalOptions};
+use crate::win10::{metrics as m, palette};
 
 fn nvme_rows(data: &smart_data::Nvme) -> Vec<(String, String)> {
     let na = i18n("N/A");
@@ -142,52 +143,30 @@ pub fn smart_dialog(ctx: &Context, data: &SmartData) -> bool {
     let powered_on = to_long_human_readable_time(data.powered_on_seconds);
     let status = format!("{:?}", data.test_result());
 
-    let response = egui::Modal::new(Id::new("smart-data")).show(ctx, |ui| {
-        ui.set_width(720.);
-        ui.vertical_centered(|ui| ui.heading(i18n("Smart Data")));
-        egui::Grid::new("smart-common")
-            .num_columns(4)
-            .spacing([12., 6.])
-            .show(ui, |ui| {
-                ui.label(i18n("Last Updated:"));
-                ui.label(&last_updated);
-                ui.label(i18n("Powered On:"));
-                ui.label(&powered_on);
-                ui.end_row();
-                ui.label(i18n("Drive Health:"));
-                ui.label("");
-                ui.label(i18n("SMART Test Status:"));
-                ui.label(&status);
-                ui.end_row();
-            });
-        ui.add_space(10.);
+    let common = [
+        (i18n("Last Updated:"), last_updated),
+        (i18n("Powered On:"), powered_on),
+        (i18n("Drive Health:"), String::new()),
+        (i18n("SMART Test Status:"), status),
+    ];
+    let wide = matches!(data.data, Some(smart_data::Data::Ata(_)));
+    let options = ModalOptions {
+        width: if wide {
+            m::SMART_TABLE_DIALOG_W
+        } else {
+            m::DIALOG_W
+        },
+        ..Default::default()
+    };
+    let content = |ui: &mut Ui| {
+        let top = ui.cursor().top();
+        dialog::properties(ui, &common);
+        if data.data.is_some() {
+            dialog::separator(ui);
+        }
         match &data.data {
             Some(smart_data::Data::Nvme(nvme)) => {
-                let rows = nvme_rows(nvme);
-                TableBuilder::new(ui)
-                    .id_salt("smart-nvme")
-                    .column(Column::remainder())
-                    .column(Column::auto().at_least(160.))
-                    .max_scroll_height(420.)
-                    .header(24., |mut h| {
-                        h.col(|ui| {
-                            ui.strong(i18n("Attribute"));
-                        });
-                        h.col(|ui| {
-                            ui.strong(i18n("Value"));
-                        });
-                    })
-                    .body(|body| {
-                        body.rows(22., rows.len(), |mut row| {
-                            let (l, v) = &rows[row.index()];
-                            row.col(|ui| {
-                                ui.label(l);
-                            });
-                            row.col(|ui| {
-                                ui.label(v);
-                            });
-                        });
-                    });
+                dialog::properties(ui, &nvme_rows(nvme));
             }
             Some(smart_data::Data::Ata(ata)) => {
                 let headers = [
@@ -201,9 +180,13 @@ pub fn smart_dialog(ctx: &Context, data: &SmartData) -> bool {
                     n_("Updates"),
                     n_("Assessment"),
                 ];
+                // The table scrolls below its header, in the height the rows above leave
+                let room = dialog::content_room(ui.ctx()) - (ui.cursor().top() - top) - 24.;
+                let room = room.max(44.);
                 let mut builder = TableBuilder::new(ui)
                     .id_salt("smart-ata")
-                    .max_scroll_height(420.);
+                    .min_scrolled_height(room)
+                    .max_scroll_height(room);
                 for (i, _) in headers.iter().enumerate() {
                     builder = builder.column(if i == 1 {
                         Column::remainder().at_least(160.)
@@ -263,8 +246,23 @@ pub fn smart_dialog(ctx: &Context, data: &SmartData) -> bool {
             }
             None => {}
         }
-    });
-    !response.should_close()
+    };
+    let mut close = false;
+    let open = dialog::modal_with(
+        ctx,
+        Id::new("smart-data"),
+        &i18n("Smart Data"),
+        options,
+        |ui| {
+            if wide {
+                content(ui);
+            } else {
+                dialog::scroll(ui, content);
+            }
+        },
+        |ui| close = dialog::button(ui, &i18n("Close"), true, true).clicked(),
+    );
+    open && !close && !dialog::default_pressed(ctx)
 }
 
 pub fn smart_failure(ctx: &Context) -> bool {

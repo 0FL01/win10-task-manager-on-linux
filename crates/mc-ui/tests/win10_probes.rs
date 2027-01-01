@@ -1697,6 +1697,53 @@ fn service_confirmation_dialog_is_cancelled_by_enter() {
     assert!(find(&harness, "Restart anyway").is_none());
 }
 
+#[test]
+fn smart_data_dialog_fits_the_window_and_closes_with_escape() {
+    use mc_magpie::magpie_types::disks::smart_data::{Ata, Data, Nvme, ata::Attribute};
+    let event = |data| mc_magpie::Event::SmartData {
+        disk_id: "disk".into(),
+        data: Some(mc_magpie::SmartData {
+            powered_on_seconds: 7_200_000,
+            data: Some(data),
+            ..Default::default()
+        }),
+    };
+    let attribute = |id| Attribute {
+        id,
+        name: "reallocated-sector-count".into(),
+        value: 100,
+        worst: 100,
+        threshold: 10,
+        pretty: 1234,
+        pretty_unit: 3,
+        ..Default::default()
+    };
+    let ata = || {
+        Data::Ata(Ata {
+            attributes: (1..40).map(attribute).collect(),
+        })
+    };
+    for (size, name) in [((1030, 705), "smart-ata"), ((640, 420), "smart-ata-small")] {
+        let mut harness = event_dialog(event(ata()), size, name);
+        assert!(
+            drawn(&harness, "Smart Data") && drawn(&harness, "Close"),
+            "{name}"
+        );
+        harness.key_press(egui::Key::Escape);
+        harness.run_steps(3);
+        assert!(!drawn(&harness, "Smart Data"), "{name}");
+    }
+    let nvme = Nvme {
+        percent_used: Some(12),
+        avail_spare: Some(100),
+        power_cycles: Some(345),
+        temp_sensors: vec![310, 320],
+        ..Default::default()
+    };
+    let harness = event_dialog(event(Data::Nvme(nvme)), (1030, 705), "smart-nvme");
+    assert!(drawn(&harness, "Close"));
+}
+
 /// The hardware monitoring dialog in both themes and in the smallest window, for looking at.
 #[test]
 fn hardware_dialog_renders() {
