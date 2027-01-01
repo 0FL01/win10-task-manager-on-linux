@@ -2983,6 +2983,122 @@ fn memory_current_estimate_and_maximum_are_visible_together() {
 }
 
 #[test]
+fn memory_facts_are_all_on_the_page_without_more_details() {
+    for (width, height, name) in [(1030, 705, "default"), (760, 540, "minimum")] {
+        let mut reading = mc_magpie::synthetic_readings(0, 1);
+        reading.mem_info.mem_total = 31 * 1024 * 1024 * 1024;
+        reading.mem_info.max_devices = reading.mem_devices.len() as u64;
+        reading.mem_info.mclk_mhz = Some(1258.);
+        let mut h = performance_harness(
+            Config {
+                window_width: width,
+                window_height: height,
+                performance_selected_page: "memory".into(),
+                ..Default::default()
+            },
+            reading,
+            1.,
+        );
+        h.hover_at(egui::pos2(300., 350.));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., -2000.),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(3);
+        h.render()
+            .unwrap()
+            .save(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+                "../../target/ui-snapshots/win10-memory-facts-{name}.png"
+            )))
+            .unwrap();
+        for label in [
+            "Slots used:",
+            "Form factor:",
+            "Type:",
+            "MCLK:",
+            "1258 MHz",
+            "Hardware reserved:",
+            "1.00 GiB",
+            "Memory slots",
+        ] {
+            assert!(
+                h.output().shapes.iter().any(|shape| {
+                    matches!(&shape.shape, egui::Shape::Text(text)
+                        if text.galley.job.text == label
+                            && shape.clip_rect.contains_rect(text.visual_bounding_rect()))
+                }),
+                "{name}: missing or clipped: {label}"
+            );
+        }
+        for label in ["More details…", "Installed:", "OS-managed RAM:"] {
+            assert!(
+                !h.output().shapes.iter().any(|shape| {
+                    matches!(&shape.shape, egui::Shape::Text(text) if text.galley.job.text == label)
+                }),
+                "{name}: {label} is not on the page"
+            );
+        }
+    }
+}
+
+/// Two modules are reachable in the smallest window: beside the facts, or under them when the
+/// labels are long.
+#[test]
+fn two_memory_slots_are_visible_in_the_smallest_window_in_any_language() {
+    use mc_core::i18n::{LoadedLanguage, LocaleChoice};
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let locales = std::env::temp_dir().join(format!("tm-slots-{}", std::process::id()));
+    for language in ["en", "de", "ru", "ja"] {
+        let choice = if language == "en" {
+            LocaleChoice::English
+        } else {
+            let dir = locales.join(language).join("LC_MESSAGES");
+            std::fs::create_dir_all(&dir).unwrap();
+            let compiled = std::process::Command::new("msgfmt")
+                .arg("-o")
+                .arg(dir.join("taskmanager.mo"))
+                .arg(root.join(format!("po/{language}.po")))
+                .status()
+                .expect("msgfmt of GNU gettext");
+            assert!(compiled.success(), "{language}");
+            LocaleChoice::from_id(language)
+        };
+        LoadedLanguage::load(&locales, choice).activate();
+        let mut reading = mc_magpie::synthetic_readings(0, 1);
+        reading.mem_info.mem_total = 31 * 1024 * 1024 * 1024;
+        reading.mem_info.max_devices = reading.mem_devices.len() as u64;
+        reading.mem_info.mclk_mhz = Some(1258.);
+        for (index, device) in reading.mem_devices.iter_mut().enumerate() {
+            device.locator = format!("DIMMA{}", index + 1);
+        }
+        let mut h = performance_harness(
+            Config {
+                window_width: 760,
+                window_height: 540,
+                performance_selected_page: "memory".into(),
+                ..Default::default()
+            },
+            reading,
+            1.,
+        );
+        h.hover_at(egui::pos2(300., 350.));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0., -2000.),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+        });
+        h.run_steps(3);
+        let visible = ["A1", "A2"].map(|slot| drawn(&h, slot));
+        LoadedLanguage::load(&locales, LocaleChoice::English).activate();
+        assert_eq!(visible, [true, true], "{language}");
+    }
+    let _ = std::fs::remove_dir_all(&locales);
+}
+
+#[test]
 fn memory_slots_use_free_space_right_of_metadata_at_default_width() {
     let mut reading = mc_magpie::synthetic_readings(0, 1);
     reading.mem_devices = (0..4)

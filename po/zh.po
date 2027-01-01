@@ -1901,17 +1901,9 @@ msgstr "尺寸规格："
 msgid "Getting additional memory information failed"
 msgstr "获取额外内存信息失败"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr "已安装:"
-
-#: crates/mc-ui/src/perf/memory.rs:594
-msgid "Outside OS-managed RAM:"
-msgstr "不受操作系统管理的内存:"
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
-msgstr "操作系统管理的内存:"
+#: crates/mc-ui/src/perf/memory.rs:623
+msgid "Hardware reserved:"
+msgstr "为硬件保留的内存:"
 
 #: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
@@ -2731,3 +2723,12 @@ msgstr ""
 
 #~ msgid "Background processes"
 #~ msgstr "后台进程"
+
+#~ msgid "Installed:"
+#~ msgstr "已安装:"
+
+#~ msgid "Outside OS-managed RAM:"
+#~ msgstr "不受操作系统管理的内存:"
+
+#~ msgid "OS-managed RAM:"
+#~ msgstr "操作系统管理的内存:"

@@ -46,7 +46,7 @@ this document, never the screenshots.
   and expanded apps, Always on top, Fewer details, Paused, device list width, selected tab and
   device. "Remember sorting" / "Remember column order" are on by default (settings migration v2).
 - Texts that do not fit are shortened with "…" (own); overflowing Performance key/value rows
-  remain available through a scrolling "More details…" popup.
+  remain available through a scrolling "More details…" popup (not on Memory, see below).
 - Scaling: all values are logical points; at other DPI multiply by `pixels_per_point` and snap
   1 px lines to physical pixels.
 
@@ -99,7 +99,13 @@ this document, never the screenshots.
   and CAMM packaging takes priority over LPDDR. A known SoC peak rate is labelled
   as Peak transfer rate if firmware has no module speed. When Apple DCS reports an estimate,
   show Current speed (≈, MT/s) before the static speed. Missing samples omit the
-  current row. The four-row limit remains; overflow is available in More details.
+  current row. Memory shows all its rows in one column, without More details: speed, slots, form
+  factor, type, MCLK and `Hardware reserved` (installed RAM outside the OS-managed total, omitted if
+  the installed size is unknown). Other clocks,
+  voltage, gear, error counters and a failed module query are in the tooltip of the capacity heading.
+  The values stand right after the labels when two module slots would not fit beside them otherwise.
+  If two slots (74 px) do not fit at least 16 px right of the values, one row of slots stands under
+  the facts and the page scrolls to it.
   Labels use 12 px body text and occupy 38 px below each drawing,
   with name/volume cap tops at +7/+23 px. Drawings reserve 14 px of their previous height for the
   larger labels, preserving graph/statistics geometry and avoiding clipping. The area scrolls for large

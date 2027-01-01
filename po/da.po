@@ -1905,16 +1905,8 @@ msgstr "Formfaktor:"
 msgid "Getting additional memory information failed"
 msgstr "Det mislykkedes at hente yderligere hukommelsesoplysninger"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr ""
-
-#: crates/mc-ui/src/perf/memory.rs:594
-msgid "Outside OS-managed RAM:"
-msgstr ""
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
+#: crates/mc-ui/src/perf/memory.rs:623
+msgid "Hardware reserved:"
 msgstr ""
 
 #: crates/mc-ui/src/perf/memory.rs:601

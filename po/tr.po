@@ -1928,17 +1928,9 @@ msgstr "Biçim etmeni:"
 msgid "Getting additional memory information failed"
 msgstr "Ek bellek bilgileri alınamadı"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr "Takılı:"
-
-#: crates/mc-ui/src/perf/memory.rs:594
-msgid "Outside OS-managed RAM:"
-msgstr "İşletim sisteminin yönettiği RAM dışında:"
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
-msgstr "İşletim sisteminin yönettiği RAM:"
+#: crates/mc-ui/src/perf/memory.rs:623
+msgid "Hardware reserved:"
+msgstr "Donanım için ayrılmış:"
 
 #: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
@@ -2784,3 +2776,12 @@ msgstr ""
 
 #~ msgid "Background processes"
 #~ msgstr "Arka plan süreçleri"
+
+#~ msgid "Installed:"
+#~ msgstr "Takılı:"
+
+#~ msgid "Outside OS-managed RAM:"
+#~ msgstr "İşletim sisteminin yönettiği RAM dışında:"
+
+#~ msgid "OS-managed RAM:"
+#~ msgstr "İşletim sisteminin yönettiği RAM:"
