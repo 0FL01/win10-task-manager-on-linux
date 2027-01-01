@@ -211,6 +211,23 @@ fn about_dialog() {
 }
 
 #[test]
+fn properties_dialogs() {
+    for (name, key) in [
+        ("dialog-properties-app", "apps/hlocal/aorg.example.Editor"),
+        ("dialog-properties-process", "processes/hlocal/p1"),
+        ("dialog-properties-cgroup", "cgroups/hlocal"),
+    ] {
+        render(
+            name,
+            "apps-page",
+            (1030., 705.),
+            1.,
+            Some(Some(Dialog::ProcessDetails(key.into()))),
+        );
+    }
+}
+
+#[test]
 fn run_task_dialog() {
     render(
         "dialog-run-task",
