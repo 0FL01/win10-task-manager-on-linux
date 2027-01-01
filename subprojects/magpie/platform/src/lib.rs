@@ -347,9 +347,10 @@ where
         self.services.service_manager.start(&*sc, id)
     }
 
-    /// Guard and dispatch under the same manager cache lock. This prevents a refresh
-    /// between identity validation and resolution by ID. It does not claim that external
-    /// systemd state can be checked atomically with the transaction.
+    /// Guard and dispatch under the same manager cache lock, including a targeted
+    /// fresh manager check. A cached match alone cannot authorize an action because
+    /// asynchronous service refresh may still hold an earlier MainPID or state.
+    /// This does not claim external manager state and dispatch are atomic.
     pub fn guarded_service_action(
         &self,
         id: u64,
@@ -357,7 +358,9 @@ where
         restart: bool,
     ) -> bool {
         let sc = self.services.services.lock();
-        if !expected.matches(id, sc.user_entries(), sc.system_entries()) {
+        if !expected.matches(id, sc.user_entries(), sc.system_entries())
+            || !sc.validate_action_target(id, expected, restart)
+        {
             return false;
         }
         if restart {

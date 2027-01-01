@@ -268,6 +268,72 @@ pub async fn read(
     .await;
 }
 
+/// A direct property read on the chosen manager/connection, bypassing telemetry
+/// observations and zbus property caches. Only called for a confirmed action.
+async fn unit_text(bus: &Connection, path: &ObjectPath<'_>, name: &str) -> Option<String> {
+    let reply = bus
+        .call_method(
+            Some(SYSTEMD_DESTINATION),
+            path,
+            Some(PROPERTIES_INTERFACE),
+            "Get",
+            &(UNIT_INTERFACE, name),
+        )
+        .await
+        .ok()?;
+    let value: OwnedValue = reply.body().deserialize().ok()?;
+    let value: &Value<'_> = &value;
+    <&str>::try_from(value).ok().map(str::to_owned)
+}
+
+fn observation_matches(
+    expected: &magpie_platform::services::ServiceActionTarget,
+    name: &str,
+    load: &str,
+    state: &str,
+    pid: Option<u32>,
+) -> bool {
+    // An active, masked unit can still safely be stopped explicitly; an inactive
+    // missing/masked/error unit is not a valid, loadable restart target.
+    if name != expected.name || !(load == "loaded" || (load == "masked" && expected.running)) {
+        return false;
+    }
+    let running = match state {
+        "active" => true,
+        "inactive" | "failed" => false,
+        // Pending/transitioning/unknown state cannot prove the displayed identity.
+        _ => return false,
+    };
+    running == expected.running && pid == expected.pid
+}
+
+pub(super) async fn live_target_matches(
+    bus: &Connection,
+    path: &ObjectPath<'_>,
+    expected: &magpie_platform::services::ServiceActionTarget,
+) -> bool {
+    // The properties are independent reads; issue them concurrently to narrow
+    // the interval between observing the PID/state and dispatching the job.
+    let (name, load, state, pid) = tokio::join!(
+        unit_text(bus, path, "Id"),
+        unit_text(bus, path, "LoadState"),
+        unit_text(bus, path, "ActiveState"),
+        async {
+            if !expected.name.ends_with(".service") {
+                return Some(None); // .socket and .mount have no MainPID.
+            }
+            match fetch(bus, path, Tracked::MainPid).await? {
+                (_, TrackedValue::Pid(pid)) => Some((pid != 0).then_some(pid)),
+                _ => None,
+            }
+        },
+    );
+    let (Some(name), Some(load), Some(state), Some(pid)) = (name, load, state, pid) else {
+        return false;
+    };
+    observation_matches(expected, &name, &load, &state, pid)
+}
+
 /// Reads one property; `None` when the unit or interface does not provide it.
 async fn fetch(
     bus: &Connection,
@@ -292,6 +358,112 @@ async fn fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guarded_action_observation_rejects_stale_and_transitional_live_state() {
+        let mut target = magpie_platform::services::ServiceActionTarget {
+            name: "same.service".into(),
+            user: true,
+            running: true,
+            pid: Some(31),
+        };
+        let observed =
+            |target: &magpie_platform::services::ServiceActionTarget, name, load, state, pid| {
+                observation_matches(target, name, load, state, pid)
+            };
+        assert!(observed(
+            &target,
+            "same.service",
+            "loaded",
+            "active",
+            Some(31)
+        ));
+        assert!(!observed(
+            &target,
+            "same.service",
+            "loaded",
+            "active",
+            Some(32)
+        ));
+        assert!(!observed(
+            &target,
+            "same.service",
+            "loaded",
+            "inactive",
+            None
+        ));
+        assert!(!observed(
+            &target,
+            "other.service",
+            "loaded",
+            "active",
+            Some(31)
+        ));
+        for state in [
+            "activating",
+            "deactivating",
+            "reloading",
+            "maintenance",
+            "unknown",
+            "",
+        ] {
+            assert!(!observed(
+                &target,
+                "same.service",
+                "loaded",
+                state,
+                Some(31)
+            ));
+        }
+        assert!(!observed(
+            &target,
+            "same.service",
+            "not-found",
+            "active",
+            Some(31)
+        ));
+        assert!(observed(
+            &target,
+            "same.service",
+            "masked",
+            "active",
+            Some(31)
+        ));
+
+        // Inactive valid restart target (including one loaded only for validation).
+        target.running = false;
+        target.pid = None;
+        assert!(observed(
+            &target,
+            "same.service",
+            "loaded",
+            "inactive",
+            None
+        ));
+        assert!(observed(&target, "same.service", "loaded", "failed", None));
+        assert!(!observed(
+            &target,
+            "same.service",
+            "masked",
+            "inactive",
+            None
+        ));
+        assert!(!observed(&target, "same.service", "loaded", "active", None));
+
+        // A non-service unit has no MainPID; live state is still checked.
+        target.name = "same.socket".into();
+        target.running = true;
+        assert!(observed(&target, "same.socket", "loaded", "active", None));
+        assert!(!observed(
+            &target,
+            "same.socket",
+            "loaded",
+            "inactive",
+            None
+        ));
+        target.name = "same.mount".into();
+        assert!(observed(&target, "same.mount", "loaded", "active", None));
+    }
 
     #[test]
     fn newer_serial_from_same_sender_wins() {

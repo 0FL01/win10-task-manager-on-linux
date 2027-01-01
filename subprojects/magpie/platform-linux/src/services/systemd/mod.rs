@@ -265,6 +265,46 @@ impl SystemD {
         })
     }
 
+    /// One target-specific live validation immediately before dispatch.
+    /// GetUnit and property reads are not atomic with the eventual job, but
+    /// unlike the subscription cache they cannot accept an already changed PID
+    /// merely because the next telemetry refresh has not drained its signals.
+    pub(super) fn validate_action_target(
+        &self,
+        id: u64,
+        expected: &magpie_platform::services::ServiceActionTarget,
+        restart: bool,
+    ) -> bool {
+        let rt = async_runtime();
+        sync!(rt, async {
+            tokio::time::timeout(std::time::Duration::from_secs(2), async {
+                let path = match self.systemd1.get_unit(&expected.name).await {
+                    Ok(path) => path,
+                    Err(zbus::Error::MethodError(name, _, _))
+                        if restart
+                            && !expected.running
+                            && name.as_str() == "org.freedesktop.systemd1.NoSuchUnit" =>
+                    {
+                        // An installed inactive unit may have been garbage-collected
+                        // since the snapshot. LoadUnit loads metadata, not a job.
+                        // Only accept a real loaded canonical unit on the same path.
+                        match self.systemd1.load_unit(&expected.name).await {
+                            Ok(path) => path,
+                            Err(_) => return false,
+                        }
+                    }
+                    Err(_) => return false,
+                };
+                if properties::service_id(self.bus_id, path.as_str()) != id {
+                    return false;
+                }
+                properties::live_target_matches(self.bus, &path, expected).await
+            })
+            .await
+            .unwrap_or(false)
+        })
+    }
+
     async fn list_unit_files(&self) -> HashMap<String, (String, bool)> {
         match self.systemd1.list_unit_files().await {
             Ok(unit_files) => {
