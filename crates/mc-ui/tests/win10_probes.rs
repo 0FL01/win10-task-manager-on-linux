@@ -1663,6 +1663,51 @@ fn system_information_dialog_shows_the_known_values() {
         .unwrap();
 }
 
+/// At 125 % both arms of the expander arrows are equal, as at 100 %.
+#[test]
+fn expander_arrows_are_symmetric_at_a_fractional_scale() {
+    let readings = mc_magpie::synthetic_readings(1, 20);
+    let mut harness = page_harness("apps-page", Config::default(), readings, 1.25);
+    let image = harness.render().unwrap();
+    let out = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/ui-snapshots");
+    std::fs::create_dir_all(&out).unwrap();
+    image.save(out.join("win10-arrows-125.png")).unwrap();
+    // The expanders are the only `#a6a6a6` in these columns
+    let ink = |y: u32| {
+        (8..24)
+            .filter(|&x| image.get_pixel(x, y).0[..3] == [0xa6, 0xa6, 0xa6])
+            .collect::<Vec<u32>>()
+    };
+    let mut arrows = 0;
+    let mut y = 180;
+    while y + 20 < image.height() {
+        let rows: Vec<_> = (y..y + 20)
+            .map(ink)
+            .take_while(|row| !row.is_empty())
+            .collect();
+        if !rows.is_empty() {
+            let collapsed = rows.iter().all(|row| row.len() == 1);
+            if collapsed {
+                let mirrored: Vec<_> = rows.iter().rev().cloned().collect();
+                assert_eq!(rows, mirrored, "arrow at y {y}");
+            } else {
+                let sides = rows[0][0] + rows[0][rows[0].len() - 1];
+                for (depth, row) in rows.iter().enumerate() {
+                    let left = rows[0][0] + depth as u32;
+                    assert_eq!(
+                        (row[0], row[row.len() - 1]),
+                        (left, sides - left),
+                        "{rows:?}"
+                    );
+                }
+            }
+            arrows += 1;
+        }
+        y += rows.len().max(1) as u32;
+    }
+    assert!(arrows >= 3, "{arrows}");
+}
+
 /// The list shows the same two gears as Processes: a large one and a small one up and right of it.
 #[test]
 fn services_list_shows_the_icon_of_two_gears() {

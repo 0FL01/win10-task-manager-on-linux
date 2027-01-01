@@ -906,16 +906,12 @@ pub fn heat(percent: f32) -> Color32 {
 
 /// Group expander: `>` 5×9 when collapsed, `v` 9×5 when expanded (`#a6a6a6`).
 fn expander(painter: &egui::Painter, x: f32, top: f32, expanded: bool) {
-    for r in 0..9 {
-        let d = (r.min(8 - r)) as f32;
-        if expanded {
-            let (px, py) = (x - 2. + r as f32, top + 11. + d);
-            paint::fill(painter, px, py, px, py, pal::EXPANDER);
-        } else {
-            let (px, py) = (x + 1. + d, top + 9. + r as f32);
-            paint::fill(painter, px, py, px, py, pal::EXPANDER);
-        }
-    }
+    let (at, direction) = if expanded {
+        ((x - 2., top + 11.), paint::Direction::Down)
+    } else {
+        ((x + 1., top + 9.), paint::Direction::Right)
+    };
+    paint::chevron(painter, at, 9., 1., direction, pal::EXPANDER);
 }
 
 /// Paints a row icon: app icons come from the icon theme; control groups, services and other

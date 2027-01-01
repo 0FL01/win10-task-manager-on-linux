@@ -47,6 +47,7 @@ fn cell(v: f32, ppp: f32) -> (f32, f32) {
     (start, start + ppp.round().max(1.))
 }
 
+/// Fills a rectangle given in physical pixels; `color` is already resolved for the theme.
 pub(super) fn mesh_rect(
     painter: &Painter,
     left: f32,
@@ -65,7 +66,7 @@ pub(super) fn mesh_rect(
 }
 
 /// Snap the inclusive span's boundaries independently, keeping only its thickness fixed.
-/// Adjacent spans then share an endpoint at fractional scales. Pixel glyphs use [`fill`].
+/// Adjacent spans then share an endpoint at fractional scales.
 fn rule(painter: &Painter, start: f32, end: f32, at: f32, vertical: bool, color: Color32) {
     let color = super::palette::resolve(painter.ctx(), color);
     if end < start {
@@ -111,6 +112,88 @@ pub fn outline(painter: &Painter, x0: f32, y0: f32, x1: f32, y1: f32, color: Col
         (right - line, top + line, right, bottom - line),
     ] {
         mesh_rect(painter, l, t, r, b, color);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// Columns of a chevron pointing down in physical pixels: `(top, bottom)` of each, from the left.
+/// `length` and `stroke` are logical, `ppp` physical pixels per logical one.
+fn chevron_columns(length: f32, stroke: f32, ppp: f32) -> Vec<(f32, f32)> {
+    // As odd or even as `length`: the tip stays one or two pixels wide and both arms are equal
+    let parity = length % 2.;
+    let columns = (parity + 2. * ((length * ppp - parity) / 2.).round()) as i32;
+    let stroke = (stroke * ppp).round().max(1.);
+    (0..columns)
+        .map(|c| {
+            let depth = c.min(columns - 1 - c) as f32;
+            (depth, depth + stroke)
+        })
+        .collect()
+}
+
+/// Chevron `length` long between the ends of its arms, `stroke` thick along its axis, with its
+/// box starting at (`x`, `y`). Drawn in whole physical pixels: single logical pixels would come
+/// out one or two wide at fractional scales and crumple the shape.
+pub fn chevron(
+    painter: &Painter,
+    at: (f32, f32),
+    length: f32,
+    stroke: f32,
+    direction: Direction,
+    color: Color32,
+) {
+    arrow_head(painter, at, length, stroke, false, direction, color);
+}
+
+/// Solid triangle of the same outline as a 1 px [`chevron`].
+pub fn triangle(
+    painter: &Painter,
+    at: (f32, f32),
+    length: f32,
+    direction: Direction,
+    color: Color32,
+) {
+    arrow_head(painter, at, length, 1., true, direction, color);
+}
+
+fn arrow_head(
+    painter: &Painter,
+    (x, y): (f32, f32),
+    length: f32,
+    stroke: f32,
+    solid: bool,
+    direction: Direction,
+    color: Color32,
+) {
+    let color = super::palette::resolve(painter.ctx(), color);
+    let ppp = painter.ctx().pixels_per_point();
+    let columns = chevron_columns(length, stroke, ppp);
+    let height = columns.iter().fold(0., |h: f32, c| h.max(c.1));
+    // Centred on the logical box
+    let logical_height = (length / 2.).ceil() - 1. + stroke;
+    let along = |start: f32| (start * ppp + (length * ppp - columns.len() as f32) / 2.).round();
+    let across = |start: f32| (start * ppp + (logical_height * ppp - height) / 2.).round();
+    let (x, y) = match direction {
+        Direction::Up | Direction::Down => (along(x), across(y)),
+        Direction::Left | Direction::Right => (across(x), along(y)),
+    };
+    for (i, &(near, far)) in columns.iter().enumerate() {
+        let i = i as f32;
+        let near = if solid { 0. } else { near };
+        let (left, top, right, bottom) = match direction {
+            Direction::Down => (i, near, i + 1., far),
+            Direction::Up => (i, height - far, i + 1., height - near),
+            Direction::Right => (near, i, far, i + 1.),
+            Direction::Left => (height - far, i, height - near, i + 1.),
+        };
+        mesh_rect(painter, x + left, y + top, x + right, y + bottom, color);
     }
 }
 
@@ -337,4 +420,28 @@ pub fn copy_value_with_tooltip(ui: &mut egui::Ui, rect: Rect, value: &str, toolt
                 mc_core::i18n::i18n("Click to copy")
             )
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chevrons_are_symmetric_at_any_scale() {
+        for percent in (100..=400).step_by(5) {
+            let ppp = percent as f32 / 100.;
+            for (length, stroke) in [(7., 1.), (8., 1.), (9., 1.), (7., 2.)] {
+                let columns = chevron_columns(length, stroke, ppp);
+                let mirrored: Vec<_> = columns.iter().rev().copied().collect();
+                assert_eq!(columns, mirrored, "{length} at {ppp}");
+                assert_eq!(columns.len() % 2, length as usize % 2);
+                assert!((columns.len() as f32 - length * ppp).abs() <= 1.);
+                for pair in columns.windows(2) {
+                    let step = (pair[1].0 - pair[0].0).abs();
+                    let tip = length % 2. == 0. && step == 0.;
+                    assert!(step == 1. || tip, "{length} at {ppp}: {columns:?}");
+                }
+            }
+        }
+    }
 }

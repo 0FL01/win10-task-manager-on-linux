@@ -48,7 +48,8 @@ this document, never the screenshots.
 - Texts that do not fit are shortened with "…" (own); overflowing Performance key/value rows
   remain available through a scrolling "More details…" popup (not on Memory, see below).
 - Scaling: all values are logical points; at other DPI multiply by `pixels_per_point` and snap
-  1 px lines to physical pixels.
+  1 px lines to physical pixels. Arrows (sorting, expanders, scroll bars, GPU engine selectors) go
+  through `paint::chevron` and `paint::triangle`: whole physical pixels, both arms equal (own).
 
 ## Themes and additional metadata (own design, not measured)
 
