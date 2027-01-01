@@ -19,10 +19,13 @@
  */
 
 use std::collections::HashMap;
-use std::ffi::CStr;
+use std::ffi::{CStr, CString, OsStr};
 use std::fs::OpenOptions;
 use std::hash::Hasher;
 use std::io::Read;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::Path;
 use std::sync::OnceLock;
 
 use ahash::AHasher;
@@ -42,6 +45,7 @@ mod string_list;
 type FnRcRunLevelList = unsafe extern "C" fn() -> *mut RC_STRINGLIST;
 type FnRcServicesInRunlevel = unsafe extern "C" fn(*const libc::c_char) -> *mut RC_STRINGLIST;
 type FnRcServiceState = unsafe extern "C" fn(*const libc::c_char) -> u32;
+type FnRcServiceExists = unsafe extern "C" fn(*const libc::c_char) -> bool;
 type FnRcServiceDescription =
     unsafe extern "C" fn(*const libc::c_char, *const libc::c_char) -> *mut libc::c_char;
 type FnRcServiceValueGet =
@@ -114,6 +118,76 @@ impl OpenRC {
 
             fn_rc_string_list_free,
         })
+    }
+
+    /// Read only the confirmed OpenRC target. A whole-runlevel enumeration on
+    /// the action lock can be slow or fail independently of this service.
+    pub(super) fn validate_action_target(
+        &self,
+        id: u64,
+        expected: &magpie_platform::services::ServiceActionTarget,
+    ) -> bool {
+        if expected.user
+            || expected.name.is_empty()
+            || expected.name.starts_with('-')
+            || expected.name.contains('/')
+            || matches!(expected.name.as_str(), "." | "..")
+        {
+            return false;
+        }
+        let mut hasher = AHasher::default();
+        hasher.write(expected.name.as_bytes());
+        if hasher.finish() != id {
+            return false;
+        }
+        let Ok(name) = CString::new(expected.name.as_bytes()) else {
+            return false;
+        };
+        let Some(lib) = rc_lib() else {
+            return false;
+        };
+        // OpenRC rc_service(3) documents bool rc_service_exists(const char *).
+        // Old libraries lacking this symbol still support telemetry; only
+        // guarded destructive actions need this live proof.
+        let Ok(exists) = (unsafe { lib.get::<FnRcServiceExists>(b"rc_service_exists\0") }) else {
+            return false;
+        };
+        // SAFETY: name is a valid NUL-terminated C string; both symbols use librc's ABI.
+        if !unsafe { exists(name.as_ptr()) } {
+            return false;
+        }
+        let state = unsafe { (self.fn_rc_service_state)(name.as_ptr()) };
+        if stable_running(state) != Some(expected.running) {
+            return false;
+        }
+        let Some(pid) = self.live_pid(&name) else {
+            // Invalid/inaccessible configured PIDfile is unknown, not no PID.
+            return false;
+        };
+        if pid != expected.pid {
+            return false;
+        }
+        // Catch a state transition during the PIDfile read. This still does
+        // not claim an atomic transaction with a later rc-service command.
+        unsafe { exists(name.as_ptr()) && (self.fn_rc_service_state)(name.as_ptr()) == state }
+    }
+
+    /// Some(None) means librc specifically reports no pidfile option. None means
+    /// the state could not be verified and must not authorize any action.
+    fn live_pid(&self, service: &CStr) -> Option<Option<u32>> {
+        // SAFETY: errno is thread-local on Linux; the getter returns a malloced
+        // C string or NULL (rc_service(3)); no borrowed librc storage is freed.
+        unsafe { *libc::__errno_location() = 0 };
+        let path = unsafe { (self.fn_rc_service_value_get)(service.as_ptr(), c"pidfile".as_ptr()) };
+        if path.is_null() {
+            let errno = unsafe { *libc::__errno_location() };
+            return (errno == libc::ENOENT).then_some(None);
+        }
+        let bytes = unsafe { CStr::from_ptr(path) }.to_bytes();
+        let owned = (!bytes.is_empty() && bytes.len() <= 4096).then(|| bytes.to_vec());
+        unsafe { libc::free(path.cast()) };
+        let owned = owned?;
+        read_guarded_pidfile(Path::new(OsStr::from_bytes(&owned))).map(Some)
     }
 
     pub fn list_services(&self) -> Result<HashMap<u64, Service>, OpenRCError> {
@@ -313,5 +387,122 @@ impl OpenRC {
         }
 
         Ok(result)
+    }
+}
+
+/// Only exact stable primary states are valid; flags are a bitset, not a Rust enum.
+fn stable_running(state: u32) -> Option<bool> {
+    let primary = state & 0xFF;
+    let flags = state & !0xFF;
+    let hotplugged = State::Hotplugged as u32;
+    let failed = State::Failed as u32;
+    if flags & !(hotplugged | failed) != 0 {
+        return None;
+    }
+    match primary {
+        value if value == State::Stopped as u32 => Some(false),
+        value if value == State::Started as u32 && flags & failed == 0 => Some(true),
+        _ => None,
+    }
+}
+
+/// A configured PIDfile must be a readable regular file with one positive PID.
+/// Never block on a FIFO or follow an unverified symlink in the action path.
+fn read_guarded_pidfile(path: &Path) -> Option<u32> {
+    const LIMIT: u64 = 64;
+    let metadata = std::fs::symlink_metadata(path).ok()?;
+    if !metadata.is_file() || metadata.len() > LIMIT {
+        return None;
+    }
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
+        .open(path)
+        .ok()?;
+    let opened = file.metadata().ok()?;
+    if !opened.is_file() || opened.len() > LIMIT {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.take(LIMIT + 1).read_to_end(&mut bytes).ok()?;
+    if bytes.len() as u64 > LIMIT {
+        return None;
+    }
+    let pid: u32 = std::str::from_utf8(&bytes).ok()?.trim().parse().ok()?;
+    (pid != 0).then_some(pid)
+}
+
+#[cfg(test)]
+mod guarded_action_tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn stable_openrc_flags_never_turn_transitions_into_stopped_state() {
+        for flags in [0, State::Hotplugged as u32] {
+            assert_eq!(stable_running(State::Started as u32 | flags), Some(true));
+            assert_eq!(stable_running(State::Stopped as u32 | flags), Some(false));
+            assert_eq!(
+                stable_running(State::Stopped as u32 | flags | State::Failed as u32),
+                Some(false)
+            );
+        }
+        for state in [
+            0,
+            State::Starting as u32,
+            State::Stopping as u32,
+            State::Inactive as u32,
+            State::Started as u32 | State::Stopped as u32,
+            State::Started as u32 | State::Failed as u32,
+            State::Stopped as u32 | State::Scheduled as u32,
+            State::Stopped as u32 | State::Crashed as u32,
+            State::Stopped as u32 | State::Wasinactive as u32,
+            State::Stopped as u32 | 0x80000000,
+        ] {
+            assert_eq!(stable_running(state), None, "unstable flags {state:#x}");
+        }
+    }
+
+    #[test]
+    fn guarded_pidfile_rejects_missing_invalid_and_nonregular_paths() {
+        let path = std::env::temp_dir().join(format!(
+            "tm-openrc-pidfile-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&path).unwrap();
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(path.clone());
+        let pid = path.join("pid");
+        assert_eq!(read_guarded_pidfile(&pid), None);
+        std::fs::write(&pid, b"12345\n").unwrap();
+        assert_eq!(read_guarded_pidfile(&pid), Some(12345));
+        let link = path.join("link");
+        symlink(&pid, &link).unwrap();
+        assert_eq!(read_guarded_pidfile(&link), None);
+        assert_eq!(read_guarded_pidfile(&path), None);
+        let fifo = path.join("fifo");
+        let name = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        // SAFETY: unique private test path and NUL-terminated C string.
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        assert_eq!(read_guarded_pidfile(&fifo), None);
+        for invalid in [
+            b"0".as_slice(),
+            b"123 456",
+            b"not-a-pid",
+            b"\xff",
+            &[b'1'; 65],
+        ] {
+            std::fs::write(&pid, invalid).unwrap();
+            assert_eq!(read_guarded_pidfile(&pid), None);
+        }
     }
 }

@@ -56,8 +56,12 @@ Do not use a partial graph as permission to act.
   and MainPID before systemd dispatch. Missing/transitioning/unreadable properties
   reject rather than using the previous cached value. If an installed inactive
   Restart target was unloaded, LoadUnit loads its metadata (no start) for the
-  same exact identity check. OpenRC reuses its read-only list to validate fresh
-  state. No atomicity with a later external change is implied. A distinct
+  same exact identity check. OpenRC checks the exact service existence, stable
+  state flags and bounded regular PIDfile (or explicit absent option), without
+  another runlevel enumeration. Missing/unreadable/invalid PIDfile information
+  rejects; linked or non-regular configured PIDfiles are not followed. The
+  selected cache and action-manager backend/scope must also agree. No atomicity
+  with a later external change is implied. A distinct
   protobuf oneof tag ensures an older daemon cannot silently interpret the new
   guarded action as the old raw action; current daemon rejects legacy raw stop/
   restart. No action on missing expected identity. No promise of atomicity with
@@ -80,6 +84,17 @@ PID-less units. Fresh-list service mismatch controls rejected. These are
 observed actions through the actual daemon NNG endpoint, not hypothetical
 failures. The final live manager validation must reject the same stale arms
 while preserving valid current-target and inactive Restart controls.
+
+The targeted systemd live-check intermediate
+`f7557f8bdbc980daa859da9d6c53f9f6b344ed9c` passed 112/112 actual daemon
+NNG/systemd service and PID-less control arms, including all 26 stale red
+cases (now rejected without action). All six alias/unloaded/removed-unit
+cases passed: valid installed inactive units that GetUnit could no longer
+find were loaded for identity validation and restarted; removed units
+were rejected. The subsequent final candidate also fences OpenRC target
+validation and mismatched manager/cache initialization and requires an
+exact rerun. Identity validation is not a guarantee of transaction success
+(for example, systemd may refuse the Restart of an active masked unit).
 
 ## Acceptance
 

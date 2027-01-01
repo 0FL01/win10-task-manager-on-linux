@@ -63,6 +63,10 @@ pub trait ServiceManager {
     where
         Self: Sized;
 
+    /// The cache and action manager are initialized independently; neither a
+    /// manager fallback nor a missing user manager may substitute another backend.
+    fn supports_guarded_action(&self, sc: &Self::ServiceCache, user: bool) -> bool;
+
     fn logs(&self, sc: &Self::ServiceCache, id: u64, pid: Option<NonZero<u32>>) -> Option<String>;
     fn start(&self, sc: &Self::ServiceCache, id: u64);
     fn stop(&self, sc: &Self::ServiceCache, id: u64);

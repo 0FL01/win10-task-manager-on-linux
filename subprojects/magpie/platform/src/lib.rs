@@ -359,6 +359,10 @@ where
     ) -> bool {
         let sc = self.services.services.lock();
         if !expected.matches(id, sc.user_entries(), sc.system_entries())
+            || !self
+                .services
+                .service_manager
+                .supports_guarded_action(&*sc, expected.user)
             || !sc.validate_action_target(id, expected, restart)
         {
             return false;
