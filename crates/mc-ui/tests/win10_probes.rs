@@ -1560,6 +1560,19 @@ fn language_dialog_renders() {
     render_with("apps-page", "-language-dark", (1030., 705.), 0, dark);
 }
 
+/// The hardware monitoring dialog in both themes and in the smallest window, for looking at.
+#[test]
+fn hardware_dialog_renders() {
+    let light = |app: &mut App| app.open_hardware_dialog_for_test();
+    let dark = |app: &mut App| {
+        app.configure_for_test(|config| config.theme = mc_core::config::Theme::Dark);
+        app.open_hardware_dialog_for_test();
+    };
+    render_with("apps-page", "-hardware-light", (1030., 705.), 0, light);
+    render_with("apps-page", "-hardware-dark", (1030., 705.), 0, dark);
+    render_with("apps-page", "-hardware-small", (300., 240.), 0, light);
+}
+
 /// A resized window keeps its size after a restart (the size is read from the content area,
 /// which is known on Wayland too).
 #[test]
