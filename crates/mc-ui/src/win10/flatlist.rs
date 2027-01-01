@@ -29,7 +29,6 @@ use mc_core::table::RowIcon;
 
 use mc_core::config::{parse_widths, serialize_widths};
 
-use super::glyphs::{self, Glyph, RowGlyph};
 use super::listview::{self, ColumnHeader, HeaderKind, ListState};
 use super::paint::{self, Font};
 use super::{metrics as m, palette as pal, processes};
@@ -354,10 +353,7 @@ impl FlatList {
                 {
                     let rect = Rect::from_min_size(pos2(x0 + 5., top + 2.), vec2(16., 16.));
                     match icon {
-                        RowIcon::Service(_) => {
-                            let glyph = RowGlyph::FlatService;
-                            glyphs::paint(&cell, Glyph::Row(glyph, rect.width() as u16), rect.min);
-                        }
+                        RowIcon::Service(_) => flat_service_glyph(&cell, rect),
                         _ => processes::row_icon(&cell, ui.ctx(), cx, icon, rect),
                     }
                     x = x0 + 23.;
@@ -428,16 +424,14 @@ impl FlatList {
 /// Small service glyph used in the flat service list; same visual and geometry
 /// as the pre-PR21 list. The larger cgroup/service-process icons keep their own
 /// semantics and geometry.
-pub(super) fn flat_service_glyph(painter: &egui::Painter, rect: Rect) {
+fn flat_service_glyph(painter: &egui::Painter, rect: Rect) {
     let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);
     let c = rect.center();
     for k in 0..8 {
         let a = k as f32 * std::f32::consts::TAU / 8.;
-        // Exactly level and upright teeth: egui snaps only those to whole pixels, and a rounding
-        // error of the sine would make that depend on where the glyph is
-        let direction = (egui::Vec2::angled(a) * 1e4).round() / 1e4;
+        let (s, co) = a.sin_cos();
         painter.line_segment(
-            [c + direction * 4.5, c + direction * 7.],
+            [c + vec2(co, s) * 4.5, c + vec2(co, s) * 7.],
             egui::Stroke::new(2.2, color),
         );
     }
@@ -494,11 +488,13 @@ impl Gear {
     /// Distance of that middle from the pitch circle: the play between the gears
     const PLAY: f32 = 0.05;
 
+    const LARGE_CENTER: egui::Vec2 = vec2(6.4, 9.6);
+
     /// A large and a small gear in mesh: a tooth of the second is in a gap of the first.
     fn pair() -> [Self; 2] {
         use std::f32::consts::{FRAC_PI_4, PI};
         let large = Self {
-            center: vec2(6.4, 9.6),
+            center: Self::LARGE_CENTER,
             teeth: 12,
             turn: 0., // a gap points at the small gear, up and right
             hole: 2.,
@@ -566,14 +562,27 @@ impl Gear {
 }
 
 /// Own service glyph: a large gear and a small one in mesh.
-pub(super) fn service_glyph(painter: &egui::Painter, rect: Rect) {
+pub fn service_glyph(painter: &egui::Painter, rect: Rect) {
+    if !super::glyphs::paint_service(painter, rect) {
+        service_glyph_direct(painter, rect);
+    }
+}
+
+/// Physical center of the large gear, snapped exactly as in the direct drawing.
+/// The atlas uses this anchor rather than rounding the top-left corner of the box.
+pub(super) fn service_glyph_anchor(rect: Rect, ppp: f32) -> egui::Vec2 {
+    let unit = rect.width() / 16.;
+    ((rect.min.to_vec2() + Gear::LARGE_CENTER * unit) * ppp).round()
+}
+
+/// The original direct drawing; also used to rasterize the optional sprite.
+pub(super) fn service_glyph_direct(painter: &egui::Painter, rect: Rect) {
     let ppp = painter.pixels_per_point();
     let unit = rect.width() / 16.;
     let color = pal::resolve(painter.ctx(), pal::SERVICES_ICON);
     let [large, small] = Gear::pair();
     // The centre of the large gear on a whole physical pixel keeps its opposite teeth equal
-    let center = (rect.min.to_vec2() + large.center * unit) * ppp;
-    let origin = center.round() / ppp - large.center * unit;
+    let origin = service_glyph_anchor(rect, ppp) / ppp - large.center * unit;
     static LARGE: std::sync::OnceLock<GearTemplate> = std::sync::OnceLock::new();
     static SMALL: std::sync::OnceLock<GearTemplate> = std::sync::OnceLock::new();
     for (gear, cache) in [(large, &LARGE), (small, &SMALL)] {

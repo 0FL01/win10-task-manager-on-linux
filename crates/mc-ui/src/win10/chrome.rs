@@ -23,11 +23,10 @@
 
 use egui::containers::menu::MenuConfig;
 use egui::{
-    Align, CursorIcon, Id, Popup, PopupCloseBehavior, Pos2, Rect, ResizeDirection, Response, Sense,
-    Ui, UiKind, UiStackInfo, ViewportCommand, pos2,
+    Align, CursorIcon, Id, Popup, PopupCloseBehavior, Rect, ResizeDirection, Response, Sense, Ui,
+    UiKind, UiStackInfo, ViewportCommand, pos2,
 };
 
-use super::glyphs::{self, Glyph};
 use super::paint::{self, Font};
 use super::{menu, metrics as m, palette as pal};
 
@@ -94,7 +93,7 @@ pub fn title_bar(ui: &mut Ui, window: Rect, title: &str, maximized: bool) -> boo
         if let Some(bg) = bg {
             paint::fill(&painter, x0, top, x1, bottom, bg);
         }
-        paint_caption(
+        caption_glyph(
             &painter,
             caption,
             x0,
@@ -129,20 +128,7 @@ pub fn title_bar(ui: &mut Ui, window: Rect, title: &str, maximized: bool) -> boo
     changed_maximized
 }
 
-/// Glyph of a caption button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum CaptionGlyph {
-    Minimize,
-    Maximize,
-    Restore,
-    Close,
-}
-
-impl CaptionGlyph {
-    pub(super) const ALL: [Self; 4] = [Self::Minimize, Self::Maximize, Self::Restore, Self::Close];
-}
-
-fn paint_caption(
+fn caption_glyph(
     painter: &egui::Painter,
     caption: Caption,
     x0: f32,
@@ -150,42 +136,28 @@ fn paint_caption(
     maximized: bool,
     highlighted: bool,
 ) {
-    let glyph = match caption {
-        Caption::Minimize => CaptionGlyph::Minimize,
-        Caption::Maximize if maximized => CaptionGlyph::Restore,
-        Caption::Maximize => CaptionGlyph::Maximize,
-        Caption::Close => CaptionGlyph::Close,
-    };
-    // Own ink role: white on the red hover/pressed surface in either theme. WHITE is
-    // otherwise a surface token, so sending it through palette resolution darkens it.
-    let ink = if caption == Caption::Close && highlighted {
-        egui::Color32::WHITE
-    } else {
-        pal::resolve(painter.ctx(), pal::TEXT)
-    };
-    let min = pos2(x0 + 20., top + 11.);
-    glyphs::paint_mask_ink(painter, Glyph::Caption(glyph), min, ink);
-}
-
-pub(super) fn caption_glyph(
-    painter: &egui::Painter,
-    min: Pos2,
-    glyph: CaptionGlyph,
-    ink: egui::Color32,
-) {
-    let Pos2 { x: gx, y: gy } = min;
-    match glyph {
-        CaptionGlyph::Minimize => paint::hline(painter, gx + 1., gx + 10., gy + 5., ink),
-        CaptionGlyph::Restore => {
-            // own: two overlapping squares
+    let gx = x0 + 20.;
+    let gy = top + 11.;
+    let ink = pal::TEXT;
+    match caption {
+        Caption::Minimize => paint::hline(painter, gx + 1., gx + 10., top + 16., ink),
+        Caption::Maximize if maximized => {
+            // own: restore glyph, two overlapping squares
             paint::outline(painter, gx, gy + 2., gx + 7., gy + 9., ink);
             paint::hline(painter, gx + 2., gx + 9., gy, ink);
             paint::vline(painter, gx + 9., gy, gy + 7., ink);
             paint::vline(painter, gx + 2., gy, gy + 1., ink);
             paint::hline(painter, gx + 8., gx + 8., gy + 7., ink);
         }
-        CaptionGlyph::Maximize => paint::outline(painter, gx, gy, gx + 9., gy + 9., ink),
-        CaptionGlyph::Close => {
+        Caption::Maximize => paint::outline(painter, gx, gy, gx + 9., gy + 9., ink),
+        Caption::Close => {
+            // Own ink role: white on the red hover/pressed surface in either theme. WHITE is
+            // otherwise a surface token, so sending it through palette resolution darkens it.
+            let ink = if highlighted {
+                egui::Color32::WHITE
+            } else {
+                pal::resolve(painter.ctx(), pal::TEXT)
+            };
             paint::line_ink(painter, (gx, gy), (gx + 9., gy + 9.), ink);
             paint::line_ink(painter, (gx + 9., gy), (gx, gy + 9.), ink);
         }
@@ -527,7 +499,20 @@ pub fn details_toggle(
     } else {
         pal::FOOTER_ICON
     };
-    glyphs::paint_mask(&painter, Glyph::DetailsToggle { expanded }, rect.min, ink);
+    // own glyph: circle with a chevron (up = fewer details)
+    let ink = pal::resolve(ui.ctx(), ink);
+    let s = m::FOOTER_ICON_SIZE;
+    let c = pos2(x + s / 2., y + s / 2.);
+    painter.circle_stroke(c, s / 2. - 0.5, egui::Stroke::new(1., ink));
+    let (dy0, dy1) = if expanded { (2., -2.) } else { (-2., 2.) };
+    painter.line(
+        vec![
+            pos2(c.x - 4., c.y + dy0),
+            pos2(c.x, c.y + dy1),
+            pos2(c.x + 4., c.y + dy0),
+        ],
+        egui::Stroke::new(1.2, ink),
+    );
     paint::text(
         &painter,
         window.left() + m::FOOTER_TEXT_X,
@@ -538,26 +523,6 @@ pub fn details_toggle(
         Align::Min,
     );
     response
-}
-
-/// Own glyph of the details toggle: circle with a chevron (up = fewer details).
-pub(super) fn details_toggle_glyph(
-    painter: &egui::Painter,
-    rect: Rect,
-    expanded: bool,
-    ink: egui::Color32,
-) {
-    let c = rect.center();
-    painter.circle_stroke(c, rect.width() / 2. - 0.5, egui::Stroke::new(1., ink));
-    let (dy0, dy1) = if expanded { (2., -2.) } else { (-2., 2.) };
-    painter.line(
-        vec![
-            pos2(c.x - 4., c.y + dy0),
-            pos2(c.x, c.y + dy1),
-            pos2(c.x + 4., c.y + dy0),
-        ],
-        egui::Stroke::new(1.2, ink),
-    );
 }
 
 /// Win32 push button at the right of the footer ("End task").
