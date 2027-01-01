@@ -241,6 +241,35 @@ impl TableView {
         self.tree.find_by_key(key).map(|i| &self.tree.nodes[i])
     }
 
+    /// Finds exactly one service row; duplicate IDs across scopes are ambiguous.
+    pub(crate) fn service_target(&self, id: u64) -> Option<mc_magpie::ServiceTarget> {
+        let mut rows = self.tree.nodes.iter().filter(|node| {
+            node.kind == RowKind::Service
+                && node
+                    .service
+                    .as_ref()
+                    .is_some_and(|service| service.id == id)
+        });
+        let (Some(node), None) = (rows.next(), rows.next()) else {
+            return None;
+        };
+        let service = node.service.as_ref()?;
+        let user = if node.key.starts_with("user/") {
+            true
+        } else if node.key.starts_with("system/") {
+            false
+        } else {
+            return None;
+        };
+        Some(mc_magpie::ServiceTarget {
+            id,
+            name: node.name.clone(),
+            user,
+            running: service.running,
+            pid: (node.pid != 0).then_some(node.pid),
+        })
+    }
+
     fn service_group_rows(&self) -> impl Iterator<Item = (&Node, &String)> {
         self.tree
             .nodes
