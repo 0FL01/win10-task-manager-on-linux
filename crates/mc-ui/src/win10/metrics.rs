@@ -158,6 +158,9 @@ pub const MEMORY_CHIP_PINS: usize = 5;
 pub const MEMORY_CHIP_INSET: f32 = 6.;
 pub const MEMORY_CHIP_MARK: f32 = 3.;
 pub const MEMORY_SLOT_INFO_GAP: f32 = 16.;
+/// Text field of a dialog and the caret in any text field (own)
+pub const TEXT_FIELD_H: f32 = 23.;
+pub const CARET_H: f32 = 15.;
 /// Dialogs: the button size is measured, the rest is own.
 pub const DIALOG_W: f32 = 377.;
 pub const DIALOG_ICON: f32 = 32.;
