@@ -1334,7 +1334,9 @@ impl App {
                 if filter_open || modal_open || self.config.window_fewer_details {
                     return;
                 }
-                let stop = pressed(ctrl(Key::E)) | pressed(ctrl(Key::X));
+                // Native egui maps Ctrl+X and the dedicated Cut key to the same
+                // clipboard event. Keep Cut as text input; Ctrl+E is service Stop.
+                let stop = pressed(ctrl(Key::E));
                 let restart = pressed(ctrl(Key::R));
                 let start = pressed(ctrl(Key::S));
                 let details = pressed(ctrl(Key::I));
@@ -3431,11 +3433,7 @@ mod tests {
 
     #[test]
     fn services_shortcuts_follow_the_clicked_row_and_confirm_destructive_actions() {
-        for (key, title) in [
-            (Key::R, "Restart anyway"),
-            (Key::E, "Stop anyway"),
-            (Key::X, "Stop anyway"),
-        ] {
+        for (key, title) in [(Key::R, "Restart anyway"), (Key::E, "Stop anyway")] {
             let ctx = Context::default();
             let mut app = switching_app(&ctx, 20, MainPage::Services);
             click_service(&ctx, &mut app, "sshd.service", "system/s1");
@@ -3491,6 +3489,55 @@ mod tests {
             app.services.selected = Some("system/s1".into());
             assert_eq!(service_shortcut_commands(&ctx, &mut app, key), [expected]);
         }
+    }
+
+    /// egui-winit maps Ctrl+X to Cut on key-down and still reports key-up.
+    fn native_cut_events() -> Vec<Event> {
+        vec![
+            Event::ModifiersChanged(Modifiers::COMMAND),
+            Event::Cut,
+            Event::Key {
+                key: Key::X,
+                physical_key: Some(Key::X),
+                pressed: false,
+                repeat: false,
+                modifiers: Modifiers::COMMAND,
+            },
+            Event::ModifiersChanged(Modifiers::NONE),
+        ]
+    }
+
+    #[test]
+    fn services_shortcuts_keep_cut_as_clipboard_input_not_service_control() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Services);
+        click_service(&ctx, &mut app, "sshd.service", "system/s1");
+
+        // A native Ctrl+X and a dedicated Cut key are clipboard input, not Stop.
+        pass(&ctx, &mut app, native_cut_events());
+        assert!(!app.service_impact.is_open());
+        pass(&ctx, &mut app, vec![Event::Cut]);
+        assert!(!app.service_impact.is_open());
+
+        // Nor should a synthesized raw X key acquire a service-control meaning.
+        pass(&ctx, &mut app, vec![filter_key(Key::X, Modifiers::COMMAND)]);
+        assert!(!app.service_impact.is_open());
+
+        // The same native Cut must still reach a focused search text edit.
+        pass(
+            &ctx,
+            &mut app,
+            vec![
+                filter_key(Key::F, Modifiers::COMMAND),
+                Event::Text("sshd".into()),
+            ],
+        );
+        assert_eq!(app.table_filter_query(), Some("sshd"));
+        assert!(ctx.memory(|m| m.has_focus(App::table_filter_id())));
+        pass(&ctx, &mut app, vec![filter_key(Key::A, Modifiers::COMMAND)]);
+        pass(&ctx, &mut app, native_cut_events());
+        assert_eq!(app.table_filter.as_deref(), Some(""));
+        assert!(!app.service_impact.is_open());
     }
 
     #[test]

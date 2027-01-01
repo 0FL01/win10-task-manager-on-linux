@@ -122,14 +122,23 @@ TableView::selected. Synthetic input tests reproduced both the missing
 confirmation after a real row click and an action from an unrelated legacy
 selection while no service was visible (0/2). The correction uses the
 flat list selected key, its filtered projection and current source row,
-requiring an unambiguous ID before emitting one command. E/X and R match
-the running-row context menu, S starts an inactive row, I opens the
+requiring an unambiguous ID before emitting one command. Ctrl+E and Ctrl+R
+match the running-row context menu (Stop and Restart), Ctrl+S starts an
+inactive row, Ctrl+I opens the
 selected service details. Search, compact view and other open dialogs
 suppress these global service commands. Closing even a blank search
 clears the flat-list selection. Process/Details shortcuts and the normal
 inactive Restart in service properties retain their existing contract.
-The same input gates pass after correction (2/2); exact installed-package
-retest remains required.
+The same input gates pass after correction (2/2). The native package
+also exposed that the preexisting undocumented Ctrl+X service alias was
+never delivered as a raw X key: pinned egui-winit 0.36.2 emits exactly the
+same Event::Cut for Ctrl+X and a dedicated Cut key. We do not give that
+clipboard event a destructive meaning, and remove the unreachable raw-X
+service alias rather than modifying the native integration or guessing at
+its input origin. Ctrl+E remains Stop. The new input fixture exercises the
+actual Cut/key-up/modifier sequence, dedicated Cut, synthesized X and Cut
+inside the search text edit. The latter must remain a clipboard operation.
+Exact installed-package retest remains required.
 
 ## Acceptance
 
