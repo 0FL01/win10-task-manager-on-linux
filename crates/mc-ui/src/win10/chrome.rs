@@ -141,9 +141,9 @@ fn caption_button(
     response
 }
 
-/// Title bar of a dialog: that of the main window with the close button only. Returns whether
-/// it was clicked.
-pub fn dialog_title_bar(ui: &Ui, dialog: Rect, title: &str) -> bool {
+/// Title bar of a dialog: that of the main window with the close button only, if the dialog is
+/// `closable`. Returns whether it was clicked.
+pub fn dialog_title_bar(ui: &Ui, dialog: Rect, title: &str, closable: bool) -> bool {
     let (left, top, right) = (dialog.left(), dialog.top(), dialog.right() - 1.);
     let painter = ui.painter();
     paint::fill(painter, left, top, right, top + m::TITLE_BOTTOM, pal::WHITE);
@@ -163,7 +163,7 @@ pub fn dialog_title_bar(ui: &Ui, dialog: Rect, title: &str) -> bool {
         pal::TEXT,
         Align::Min,
     );
-    caption_button(ui, top, close_left, Caption::Close, false).clicked()
+    closable && caption_button(ui, top, close_left, Caption::Close, false).clicked()
 }
 
 fn caption_glyph(
