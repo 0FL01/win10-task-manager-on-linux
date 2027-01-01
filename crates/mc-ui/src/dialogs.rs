@@ -23,17 +23,17 @@
 
 use std::num::NonZeroU32;
 
-use egui::{Context, Id, RichText};
+use egui::{Context, Id, RichText, Ui};
 use mc_core::format::{DataType, to_human_readable_nice};
-use mc_core::i18n::i18n;
 use mc_core::i18n::n_;
+use mc_core::i18n::{i18n, i18n_f};
 use mc_core::table::RowKind;
 use mc_magpie::{About, ErrorEjectFailed, Event, MagpieClient, Request, SmartData};
 
 use crate::cx::{Command, Cx, Dialog};
 use crate::smart;
 use crate::table::{TableView, row_icon};
-use crate::win10::{dialog, metrics, paint, palette, style};
+use crate::win10::{dialog, metrics, paint, palette};
 
 #[derive(Default)]
 pub struct Dialogs {
@@ -573,51 +573,65 @@ fn shortcuts(ctx: &Context) -> bool {
 }
 
 fn about_app(ctx: &Context, cx: &mut Cx) -> bool {
-    let response = egui::Modal::new(Id::new("about-app")).show(ctx, |ui| {
-        ui.set_width(400.);
-        ui.vertical_centered(|ui| {
-            if let Some(t) = cx.icons.app_logo(ui.ctx(), 96.) {
-                ui.add(egui::Image::new((t.id(), egui::Vec2::splat(96.))));
+    let mut close = false;
+    let title = i18n_f("About {}", &[crate::APP_NAME]);
+    let content = |ui: &mut Ui| {
+        ui.horizontal(|ui| {
+            if let Some(logo) = cx.icons.app_logo(ui.ctx(), metrics::DIALOG_ICON) {
+                ui.image((logo.id(), egui::Vec2::splat(metrics::DIALOG_ICON)));
             }
-            ui.label(RichText::new(crate::APP_NAME).text_style(style::title1()));
-            ui.label(RichText::new(crate::VERSION).color(palette::resolve(ui.ctx(), palette::BUTTON_HOVER_BORDER)));
-            dialog::caption(ui, "GNU General Public License v3.0");
-            let credits = i18n("translator-credits");
-            if credits != n_("translator-credits") {
-                dialog::caption(ui, credits);
-            }
-
-            // Project contributor credit, separate from the retained upstream attribution.
-            if ui.link("imakiri · #19, #21, #23").clicked() {
-                cx.send(Command::OpenUrl("https://github.com/imakiri".into()));
-            }
-
-            // The statistics backend and much of the logic come from Mission Center
-            ui.add_space(10.);
-            ui.label(RichText::new(i18n("Based on Mission Center")).strong());
-            dialog::caption(
-                ui,
-                i18n("Uses the Mission Center statistics backend (magpie) and code from the Mission Center project."),
-            );
-            dialog::caption(ui, "© 2023-2025 Mission Center Developers");
-            dialog::caption(ui, "Romeo Calota, QwertyChouskie, jojo2357, Jan Luca");
-            if ui.link("https://missioncenter.io").clicked() {
-                cx.send(Command::OpenUrl("https://missioncenter.io".into()));
-            }
-
             ui.add_space(8.);
-            ui.label(RichText::new(i18n("Standing on the shoulders of giants")).strong());
-            for line in [
-                "egui https://github.com/emilk/egui",
-                "NVTOP https://github.com/Syllo/nvtop",
-                "Open Sans (SIL OFL 1.1)",
-                i18n("And many more... Thank you all!").as_str(),
-            ] {
-                dialog::caption(ui, line);
-            }
+            ui.vertical(|ui| {
+                ui.label(crate::APP_NAME);
+                dialog::caption(ui, crate::VERSION);
+            });
         });
-    });
-    !response.should_close()
+        dialog::separator(ui);
+        dialog::caption(ui, "GNU General Public License v3.0");
+        let credits = i18n("translator-credits");
+        if credits != n_("translator-credits") {
+            dialog::caption(ui, credits);
+        }
+
+        // Project contributor credit, separate from the retained upstream attribution.
+        if ui.link("imakiri · #19, #21, #23").clicked() {
+            cx.send(Command::OpenUrl("https://github.com/imakiri".into()));
+        }
+
+        // The statistics backend and much of the logic come from Mission Center
+        dialog::separator(ui);
+        ui.label(i18n("Based on Mission Center"));
+        dialog::caption(
+            ui,
+            i18n(
+                "Uses the Mission Center statistics backend (magpie) and code from the Mission Center project.",
+            ),
+        );
+        dialog::caption(ui, "© 2023-2025 Mission Center Developers");
+        dialog::caption(ui, "Romeo Calota, QwertyChouskie, jojo2357, Jan Luca");
+        if ui.link("https://missioncenter.io").clicked() {
+            cx.send(Command::OpenUrl("https://missioncenter.io".into()));
+        }
+
+        dialog::separator(ui);
+        ui.label(i18n("Standing on the shoulders of giants"));
+        for line in [
+            "egui https://github.com/emilk/egui",
+            "NVTOP https://github.com/Syllo/nvtop",
+            "Open Sans (SIL OFL 1.1)",
+            i18n("And many more... Thank you all!").as_str(),
+        ] {
+            dialog::caption(ui, line);
+        }
+    };
+    let open = dialog::modal(
+        ctx,
+        Id::new("about-app"),
+        &title,
+        |ui| dialog::scroll(ui, content),
+        |ui| close = dialog::button(ui, &i18n("Close"), true, true).clicked(),
+    );
+    open && !close && !dialog::default_pressed(ctx)
 }
 
 fn about_system(ctx: &Context, cx: &mut Cx, about: Option<&About>) -> bool {
