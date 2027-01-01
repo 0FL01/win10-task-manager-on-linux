@@ -200,6 +200,17 @@ fn hidpi_2x() {
 }
 
 #[test]
+fn shortcuts_dialog() {
+    render(
+        "dialog-shortcuts",
+        "apps-page",
+        (1030., 705.),
+        1.,
+        Some(Some(Dialog::KeyboardShortcuts)),
+    );
+}
+
+#[test]
 fn about_dialog() {
     render(
         "dialog-about",
@@ -208,6 +219,23 @@ fn about_dialog() {
         1.,
         Some(Some(Dialog::About)),
     );
+}
+
+#[test]
+fn properties_dialogs() {
+    for (name, key) in [
+        ("dialog-properties-app", "apps/hlocal/aorg.example.Editor"),
+        ("dialog-properties-process", "processes/hlocal/p1"),
+        ("dialog-properties-cgroup", "cgroups/hlocal"),
+    ] {
+        render(
+            name,
+            "apps-page",
+            (1030., 705.),
+            1.,
+            Some(Some(Dialog::ProcessDetails(key.into()))),
+        );
+    }
 }
 
 #[test]

@@ -1908,16 +1908,8 @@ msgstr "प्रपत्र कारक:"
 msgid "Getting additional memory information failed"
 msgstr "अतिरिक्त मेमोरी जानकारी प्राप्त करना विफल रहा"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr ""
-
-#: crates/mc-ui/src/perf/memory.rs:594
+#: crates/mc-ui/src/perf/memory.rs:623
 msgid "Outside OS-managed RAM:"
-msgstr ""
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
 msgstr ""
 
 #: crates/mc-ui/src/perf/memory.rs:601

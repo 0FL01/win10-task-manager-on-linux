@@ -108,6 +108,10 @@ pub trait DevicePage {
     /// Metadata-only invalidation: never append another graph sample.
     fn clear_privileged_hardware(&mut self) {}
     fn extra_ui(&mut self, _ui: &mut Ui, _rect: egui::Rect, _module_height: f32, _cx: &mut Cx) {}
+    fn modal_open(&self) -> bool {
+        false
+    }
+    fn modal_ui(&mut self, _ctx: &egui::Context) {}
     /// Returns `true` if a repaint is needed for the animation.
     fn set_grid_offset(&mut self, offset: u32) -> bool;
     fn data_summary(&self) -> String;

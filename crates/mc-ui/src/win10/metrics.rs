@@ -33,7 +33,6 @@ pub const COMPACT_MIN_SIZE: [f32; 2] = [300., 240.];
 /// Own GPU table adaptation: keep default Processes columns usable at the minimum width.
 pub const GPU_ENGINE_W: f32 = 140.;
 pub const GPU_DROPDOWN_W: f32 = 7.;
-pub const GPU_DROPDOWN_H: usize = 4;
 pub const GPU_DROPDOWN_GAP: f32 = 4.;
 pub const GPU_DROPDOWN_DY: f32 = 7.;
 pub const GPU_MEMORY_W: f32 = 180.;
@@ -92,15 +91,10 @@ pub const TABLE_FILTER_PAD: f32 = 5.;
 pub const TABLE_FILTER_W: f32 = 260.;
 
 /// Own language picker: one compact, bounded listbox with a fixed footer.
-pub const LANGUAGE_DIALOG_W: f32 = 396.;
-pub const LANGUAGE_DIALOG_PAD: i8 = 10;
-pub const LANGUAGE_DIALOG_GUTTER: f32 = 8.;
 pub const LANGUAGE_DIALOG_GAP: f32 = 6.;
 pub const LANGUAGE_ROW_H: f32 = 24.;
 pub const LANGUAGE_LIST_ROWS: f32 = 11.;
 pub const LANGUAGE_NOTICE_MAX_H: f32 = 90.;
-pub const LANGUAGE_CLOSE_W: f32 = 75.;
-pub const LANGUAGE_CLOSE_H: f32 = 23.;
 
 /// Footer: the line sits `FOOTER_H` points above the window bottom edge (y 655 at 705)
 pub const FOOTER_H: f32 = 50.;
@@ -164,8 +158,30 @@ pub const MEMORY_CHIP_PINS: usize = 5;
 pub const MEMORY_CHIP_INSET: f32 = 6.;
 pub const MEMORY_CHIP_MARK: f32 = 3.;
 pub const MEMORY_SLOT_INFO_GAP: f32 = 16.;
-pub const MEMORY_MODULE_DIALOG_W: f32 = 500.;
-pub const SPD_SCROLL_MAX_H: f32 = 400.;
+/// Text field of a dialog and the caret in any text field (own)
+pub const TEXT_FIELD_H: f32 = 23.;
+pub const CARET_H: f32 = 15.;
+/// Dialogs: the button size is measured, the rest is own.
+pub const DIALOG_W: f32 = 377.;
+pub const DIALOG_ICON: f32 = 32.;
+/// The already-qualified double-gear service icon in properties/details.
+pub const DIALOG_SERVICE_ICON: f32 = 48.;
+/// SMART data with the nine columns of an ATA drive
+pub const SMART_TABLE_DIALOG_W: f32 = 742.;
+/// What keeps a disk from being ejected, with long file paths
+pub const EJECT_DIALOG_W: f32 = 520.;
+pub const DIALOG_PAD_X: i8 = 11;
+pub const DIALOG_PAD_Y: i8 = 14;
+/// Least distance to the edges of the main window
+pub const DIALOG_GUTTER: f32 = 8.;
+pub const DIALOG_BUTTONS_H: f32 = 42.;
+pub const DIALOG_BUTTON: egui::Vec2 = egui::vec2(86., 24.);
+pub const DIALOG_BUTTONS_GAP: f32 = 8.;
+pub const DIALOG_BUTTONS_RIGHT: f32 = 13.;
+pub const DIALOG_SEPARATOR_H: f32 = 9.;
+/// Between the labels and the values of dialog properties
+pub const DIALOG_LABEL_GAP: f32 = 16.;
+pub const DIALOG_VALUE_MAX_H: f32 = 120.;
 /// Own design: swap usage bar and the zram/zswap rows below it (key/value row pitch).
 pub const MEMORY_SWAP_BAR_H: f32 = 20.;
 pub const MEMORY_SWAP_ROW_H: f32 = 18.;

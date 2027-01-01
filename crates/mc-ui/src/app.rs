@@ -45,7 +45,7 @@ use crate::win10::details::DetailsPage;
 use crate::win10::performance::PerformanceView;
 use crate::win10::processes::ProcessesPage;
 use crate::win10::services::ServicesView;
-use crate::win10::{chrome, menu, metrics};
+use crate::win10::{chrome, dialog, menu, metrics, paint};
 use crate::window_geometry::Geometry;
 pub use crate::window_geometry::WindowOutput;
 use crate::{AlwaysOnTopError, AlwaysOnTopMode, AlwaysOnTopRequest, AlwaysOnTopResult};
@@ -113,6 +113,18 @@ struct StagedLanguage {
     witness: Arc<egui::FontData>,
 }
 
+/// The one input owner for a modal pass. Priority is explicit, rather than a side
+/// effect of whichever egui Area was last dragged to the foreground.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ModalOwner {
+    Fatal,
+    Service,
+    Hardware,
+    Language,
+    Dialogs,
+    Memory,
+}
+
 pub struct App {
     config: Config,
     saved_config: Config,
@@ -143,6 +155,8 @@ pub struct App {
     table_filter: Option<String>,
     focus_table_filter: bool,
     dialogs: Dialogs,
+    modal_fence_frame: Option<u64>,
+    last_modal_owner: Option<ModalOwner>,
 
     geometry: Geometry,
     geometry_monitor: Option<egui::Vec2>,
@@ -165,6 +179,7 @@ pub struct App {
     saved_expanded_version: u64,
     /// Text of the open "Create new task" dialog
     run_task: Option<String>,
+    focus_run_task: bool,
     language_loader: Option<LocaleLoader<LocaleResources>>,
     language_fonts: crate::win10::fonts::Fonts,
     language_stage: Option<StagedLanguage>,
@@ -288,6 +303,8 @@ impl App {
             table_filter: None,
             focus_table_filter: false,
             dialogs: Dialogs::default(),
+            modal_fence_frame: None,
+            last_modal_owner: None,
             geometry: Geometry::default(),
             geometry_monitor: None,
             native_non_normal: None,
@@ -303,6 +320,7 @@ impl App {
             apply_next,
             startup_completion_pending,
             run_task: None,
+            focus_run_task: false,
             language_loader: None,
             language_fonts: options.fonts,
             language_stage: None,
@@ -517,8 +535,28 @@ impl App {
     pub fn open_dialog_for_test(&mut self, dialog: Option<Dialog>) {
         match dialog {
             Some(dialog) => self.dialogs.open(dialog, &self.magpie),
-            None => self.run_task = Some("htop".into()),
+            None => {
+                self.run_task = Some("htop".into());
+                self.focus_run_task = true;
+            }
         }
+    }
+
+    /// Opens the state of the hardware monitoring after a failure, with a permanent grant (tests).
+    pub fn open_hardware_dialog_for_test(&mut self) {
+        self.hardware_notice = true;
+        self.hardware_state.grant = mc_magpie::HardwareGrant::Present;
+        self.hardware_status = StatusText::Raw("Authorization was denied.".into());
+    }
+
+    /// Opens Options → Language (tests).
+    pub fn open_language_dialog_for_test(&mut self) {
+        self.language_search = Some(String::new());
+    }
+
+    /// Handles an event of the backend (tests).
+    pub fn handle_event_for_test(&mut self, event: Event) {
+        self.handle_event(event);
     }
 
     /// Shows the compact "Fewer details" view without resizing the window (tests).
@@ -1220,7 +1258,8 @@ impl App {
             |ui| {
                 ui.horizontal(|ui| {
                     ui.label(i18n("Search"));
-                    ui.add(
+                    paint::text_edit(
+                        ui,
                         egui::TextEdit::singleline(query)
                             .id(Self::table_filter_id())
                             .char_limit(256)
@@ -1240,20 +1279,81 @@ impl App {
         content
     }
 
+    fn memory_modal_index(&self) -> Option<usize> {
+        (self.page == MainPage::Performance && self.perf.selected == "memory")
+            .then(|| self.perf.device_index(&self.perf.selected))
+            .flatten()
+            .filter(|&index| self.perf.devices[index].modal_open())
+    }
+
+    fn modal_owner(&self) -> Option<ModalOwner> {
+        if self.fatal.is_some() {
+            Some(ModalOwner::Fatal)
+        } else if self.service_impact.is_open() {
+            Some(ModalOwner::Service)
+        } else if self.hardware_notice {
+            Some(ModalOwner::Hardware)
+        } else if self.language_search.is_some() {
+            Some(ModalOwner::Language)
+        } else if self.dialogs.modal_open() {
+            Some(ModalOwner::Dialogs)
+        } else if self.memory_modal_index().is_some() {
+            Some(ModalOwner::Memory)
+        } else {
+            None
+        }
+    }
+
+    /// Keep ownership through repasses of the closing frame and through an
+    /// asynchronous disappearance. Service confirmation already has its
+    /// receipt-specific frame fence.
+    fn modal_fenced(&self, ctx: &Context) -> bool {
+        self.modal_owner().is_some()
+            || self.modal_fence_frame == Some(ctx.cumulative_frame_nr())
+            || self
+                .last_modal_owner
+                .is_some_and(|owner| owner != ModalOwner::Service)
+    }
+
+    fn run_task_owns_keyboard(&self, ctx: &Context) -> bool {
+        self.run_task.is_some()
+            && (self.focus_run_task
+                || ctx.memory(|m| m.has_focus(egui::Id::new("run-task-field")))
+                || dialog::window_has_focus(ctx, egui::Id::new("run-task")))
+    }
+
     fn shortcuts(&mut self, ctx: &Context, commands: &mut Vec<Command>) {
-        // The language search owns keyboard input. Global process actions and
-        // navigation should not fire while the user types into this modal.
-        if self.language_search.is_some() || self.service_impact.is_open() {
+        let properties_open = self.dialogs.nonmodal_open();
+        if self.modal_fenced(ctx)
+            || self.run_task_owns_keyboard(ctx)
+            || (properties_open && dialog::window_has_focus(ctx, egui::Id::new("process-details")))
+        {
             return;
+        }
+        if self.run_task.is_some() || properties_open {
+            // Shortcuts run before the widgets transfer focus. A click into
+            // either nonmodal window in this input pass owns the pending
+            // keyboard transition, not the previously selected process row.
+            let pointer_layer = ctx
+                .input(|input| {
+                    (input.pointer.any_pressed() || input.pointer.any_click())
+                        .then(|| input.pointer.interact_pos())
+                        .flatten()
+                })
+                .and_then(|pos| ctx.layer_id_at(pos));
+            let hit_window = |name| {
+                pointer_layer == Some(egui::LayerId::new(egui::Order::Middle, egui::Id::new(name)))
+            };
+            if (self.run_task.is_some() && hit_window("run-task"))
+                || (properties_open && hit_window("process-details"))
+            {
+                return;
+            }
         }
         let ctrl = |k| KeyboardShortcut::new(Modifiers::COMMAND, k);
         let alt = |k| KeyboardShortcut::new(Modifiers::ALT, k);
         let pressed = |s: KeyboardShortcut| ctx.input_mut(|i| i.consume_shortcut(&s));
-        let modal_open = self.run_task.is_some()
-            || self.hardware_notice
-            || self.fatal.is_some()
-            || self.dialogs.any_open();
-        if self.can_filter_table() && !modal_open {
+        if self.can_filter_table() {
             if pressed(ctrl(Key::F)) {
                 self.open_table_filter();
                 return;
@@ -1331,7 +1431,7 @@ impl App {
             MainPage::Services => {
                 // Service rows are projected by ServicesView, not the legacy TableView
                 // selection. Never act while search or another dialog owns input.
-                if filter_open || modal_open || self.config.window_fewer_details {
+                if filter_open || self.config.window_fewer_details {
                     return;
                 }
                 // Native egui maps Ctrl+X and the dedicated Cut key to the same
@@ -1409,8 +1509,9 @@ impl App {
     fn menu(&mut self, ui: &mut Ui, index: usize, commands: &mut Vec<Command>) {
         match index {
             0 => {
-                if menu::item(ui, &i18n("Run new task"), "", true) {
+                if menu::item(ui, &i18n("Run new task"), "", true) && self.run_task.is_none() {
                     self.run_task = Some(String::new());
+                    self.focus_run_task = true;
                 }
                 menu::separator(ui);
                 if menu::item(ui, &i18n("Exit"), "", true) {
@@ -1618,52 +1719,81 @@ impl App {
 
     /// File → Run new task: Win32-style "Create new task" dialog.
     fn run_task_dialog(&mut self, ctx: &Context, commands: &mut Vec<Command>) {
+        let keyboard_owned = self.run_task_owns_keyboard(ctx);
+        let field_owned = ctx.memory(|m| m.has_focus(egui::Id::new("run-task-field")));
         let Some(text) = self.run_task.as_mut() else {
             return;
         };
-        let mut open = true;
-        let mut submit = false;
+        let mut text_left = 0.;
+        let mut entered = false;
+        let mut text_focused = false;
+        let focus_on_open = std::mem::take(&mut self.focus_run_task);
+        let mut ok = false;
         let mut cancel = false;
-        egui::Window::new(i18n("Create new task"))
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0., 0.])
-            .fixed_size([360., 0.])
-            .open(&mut open)
-            .show(ctx, |ui| {
-                ui.label(i18n(
-                    "Type the name of a program and Task Manager will start it.",
-                ));
-                ui.add_space(4.);
+        let title = i18n("Create new task");
+        let logo = self
+            .icons
+            .app_logo(ctx, metrics::DIALOG_ICON)
+            .map(|texture| texture.id());
+        let filled = !text.trim().is_empty();
+        let open = dialog::window(
+            ctx,
+            egui::Id::new("run-task"),
+            &title,
+            |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(i18n("Open:"));
-                    let edit =
-                        ui.add(egui::TextEdit::singleline(text).desired_width(f32::INFINITY));
-                    if !edit.has_focus() && !edit.lost_focus() {
-                        edit.request_focus();
+                    if let Some(texture) = logo {
+                        ui.image((texture, egui::Vec2::splat(metrics::DIALOG_ICON)));
                     }
-                    if edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                        submit = true;
-                    }
+                    ui.add_space(8.);
+                    text_left = ui.cursor().left();
+                    ui.add(
+                        egui::Label::new(i18n(
+                            "Type the name of a program and Task Manager will start it.",
+                        ))
+                        .wrap(),
+                    );
                 });
                 ui.add_space(6.);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .add(egui::Button::new(i18n("Cancel")).min_size([75., 23.].into()))
-                        .clicked()
-                    {
-                        cancel = true;
+                ui.horizontal(|ui| {
+                    ui.label(i18n("Open:"));
+                    // The field starts below the text, a longer label moves it
+                    ui.add_space((text_left - ui.cursor().left()).max(0.));
+                    let edit = dialog::text_field(
+                        ui,
+                        egui::TextEdit::singleline(text).id(egui::Id::new("run-task-field")),
+                    );
+                    if focus_on_open {
+                        edit.request_focus();
                     }
-                    let ok = egui::Button::new(i18n("OK")).min_size([75., 23.].into());
-                    if ui.add_enabled(!text.trim().is_empty(), ok).clicked() {
-                        submit = true;
-                    }
+                    text_focused = edit.has_focus() || edit.lost_focus();
+                    // lost_focus also reports deferred focus loss. Enter in
+                    // the main window (or an outside click in the same pass)
+                    // is not permission to run the command.
+                    let outside_pointer = ui.input(|i| {
+                        (i.pointer.any_pressed() || i.pointer.any_click())
+                            && i.pointer
+                                .interact_pos()
+                                .is_some_and(|p| !edit.rect.contains(p))
+                    });
+                    entered = field_owned
+                        && edit.lost_focus()
+                        && !outside_pointer
+                        && dialog::consume_initial_key(ui.ctx(), Key::Enter);
                 });
-            });
-        if submit && !text.trim().is_empty() {
-            commands.push(Command::RunTask(text.trim().to_owned()));
+            },
+            |ui| {
+                cancel = dialog::button(ui, &i18n("Cancel"), true, false).clicked();
+                ok = dialog::button(ui, &i18n("OK"), filled, true).clicked();
+            },
+        );
+        if cancel
+            || !open
+            || ((text_focused || keyboard_owned) && dialog::consume_initial_key(ctx, Key::Escape))
+        {
             self.run_task = None;
-        } else if cancel || !open || ctx.input(|i| i.key_pressed(Key::Escape)) {
+        } else if (entered || ok) && !text.trim().is_empty() {
+            commands.push(Command::RunTask(text.trim().to_owned()));
             self.run_task = None;
         }
     }
@@ -1701,22 +1831,141 @@ impl App {
             installing_fonts,
             &notices,
         );
-        let chosen = dialog.inner.chosen;
-        let close = dialog.inner.close;
-        if let Some(choice) = chosen
+        if let Some(choice) = dialog.chosen
             && (choice != selected || self.language_unavailable)
         {
             self.request_language(choice);
             ctx.request_repaint_after(Duration::from_millis(1));
         }
-        if close || dialog.should_close() {
+        if dialog.close {
             self.language_search = None;
+        }
+    }
+
+    /// State of the extended hardware monitoring and what can be done about it.
+    fn hardware_dialog(&mut self, ctx: &Context, commands: &mut Vec<Command>) {
+        if !self.hardware_notice {
+            return;
+        }
+        let pending = self.hardware_pending.is_some();
+        let state = &self.hardware_state;
+        let status = self.hardware_status.text();
+        let mode = match state.mode {
+            mc_magpie::HardwareMode::Off => i18n("Off"),
+            mc_magpie::HardwareMode::Temporary => i18n("Temporary"),
+            mc_magpie::HardwareMode::Persistent => i18n("Persistent"),
+        };
+        let grant = match state.grant {
+            mc_magpie::HardwareGrant::Absent => i18n("Revoked"),
+            mc_magpie::HardwareGrant::Present => i18n("Granted"),
+            mc_magpie::HardwareGrant::Unconfirmed => i18n("Unconfirmed"),
+        };
+        let rows = [(i18n("Access"), mode), (i18n("Permanent grant"), grant)];
+        let can_retry = !pending && !state.sampling;
+        let can_revoke = !pending && state.grant != mc_magpie::HardwareGrant::Absent;
+        let sampling = i18n(if state.sampling {
+            "Sampling active"
+        } else {
+            "Sampling unavailable or locally stopped"
+        });
+        let mut access = None;
+        let mut close = false;
+        let mut install = false;
+        let content = |ui: &mut Ui| {
+            if pending || !status.is_empty() {
+                ui.horizontal_top(|ui| {
+                    if pending {
+                        ui.spinner();
+                    }
+                    ui.add(egui::Label::new(status).wrap());
+                });
+                dialog::separator(ui);
+            }
+            let label_width = rows
+                .iter()
+                .map(|(label, _)| dialog::label_width(ui, label))
+                .fold(0., f32::max);
+            for (label, value) in &rows {
+                dialog::property(ui, label_width, label, value, None);
+            }
+            ui.label(sampling);
+            if pending || can_retry || can_revoke {
+                ui.add_space(4.);
+                ui.horizontal_wrapped(|ui| {
+                    dialog::light_buttons(ui);
+                    if can_retry
+                        && dialog::button(ui, &i18n("Retry hardware access…"), true, false)
+                            .clicked()
+                    {
+                        access = Some(Command::SetHardwareAccess(true));
+                    }
+                    if can_revoke
+                        && dialog::button(ui, &i18n("Revoke permanent access"), true, false)
+                            .clicked()
+                    {
+                        access = Some(Command::SetHardwareAccess(false));
+                    }
+                    if pending
+                        && dialog::button(ui, &i18n("Cancel operation"), true, false).clicked()
+                    {
+                        access = Some(Command::CancelHardware);
+                    }
+                });
+            }
+            dialog::separator(ui);
+            dialog::caption(
+                ui,
+                i18n(
+                    "Without an installed service, the helper runs only until Task Manager closes. Install the service for persistent access across restarts.",
+                ),
+            );
+            dialog::caption(
+                ui,
+                i18n(
+                    "Without an installed helper, authorization runs administrator code embedded in this build. Installed-helper authorization does not fall back after denial.",
+                ),
+            );
+        };
+        let open = dialog::modal(
+            ctx,
+            egui::Id::new("hardware-monitoring-status"),
+            &i18n("Extended hardware monitoring"),
+            |ui| dialog::scroll(ui, content),
+            |ui| {
+                close = dialog::button(ui, &i18n("Close"), true, true).clicked();
+                install = dialog::button(ui, &i18n("Install service…"), !pending, false).clicked();
+            },
+        );
+        self.hardware_notice = open
+            && !close
+            && !dialog::default_pressed(ctx, egui::Id::new("hardware-monitoring-status"));
+        if self.hardware_notice {
+            commands.extend(access);
+            if install {
+                commands.push(Command::InstallHardwareService);
+            }
         }
     }
 
     /// Draws the whole window.
     pub fn ui(&mut self, ui: &mut Ui) {
         self.awaiting_ui = false;
+        // A compositor can briefly deliver a smaller-than-compact-minimum surface
+        // during output removal, suspend, or mode changes. It is not a usable
+        // window: don't construct inverted UI rectangles or process stale clicks.
+        // Keep dialog/configuration state; an ordinary resize/expose resumes UI.
+        let size = ui.ctx().content_rect().size();
+        // Tolerate compositor rounding by up to two logical points at the minimum.
+        if !size.is_finite()
+            || size.x < metrics::COMPACT_MIN_SIZE[0] - 2.
+            || size.y < metrics::COMPACT_MIN_SIZE[1] - 2.
+        {
+            self.set_reduced(true);
+            // The input/render guard must not bypass geometry lifecycle: an
+            // invalid configure clears any unsettled normal-size candidate.
+            self.update_window_geometry(ui.ctx());
+            return;
+        }
         // Eframe can paint a minimized window (e.g. to process its viewport
         // commands). Such a pass does not mean the user can see it again.
         self.set_reduced(Self::explicitly_hidden(ui.ctx()));
@@ -1724,12 +1973,19 @@ impl App {
         let started = Instant::now();
         let ctx = ui.ctx().clone();
 
-        self.service_impact.begin_frame(ctx.cumulative_frame_nr());
+        let frame = ctx.cumulative_frame_nr();
+        self.service_impact.begin_frame(frame);
+        let owner_at_start = self.modal_owner();
+        let fenced = self.modal_fenced(&ctx);
+        if fenced {
+            self.modal_fence_frame = Some(frame);
+            egui::Popup::close_all(&ctx);
+        }
         let mut commands = vec![];
         self.shortcuts(&ctx, &mut commands);
         // Ctrl+F focuses before this pass's text events. The View menu opens later in
         // the pass, so its click is finished by the time we give the new field focus.
-        if std::mem::take(&mut self.focus_table_filter) {
+        if !fenced && std::mem::take(&mut self.focus_table_filter) {
             ctx.memory_mut(|m| m.request_focus(Self::table_filter_id()));
         }
 
@@ -1741,6 +1997,12 @@ impl App {
                 .layout(Layout::top_down(Align::Min)),
         );
         root.set_clip_rect(window);
+        if fenced {
+            // Modal layers in egui are effective only from the next pass.
+            // Disable already-registered controls immediately, without dimming.
+            root.visuals_mut().disabled_alpha = 1.;
+            root.disable();
+        }
         let ui = &mut root;
         let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
         chrome::window_background(ui, window, !maximized);
@@ -1856,7 +2118,8 @@ impl App {
             }
         }
 
-        if !maximized
+        if !fenced
+            && !maximized
             && chrome::resize_edges(ui, window)
             && !self.config.window_fewer_details
             && !self.perf.summary_mode
@@ -1865,78 +2128,86 @@ impl App {
                 .user_resize(window.size(), ctx.input(|i| i.time));
         }
 
+        let owner = owner_at_start.or_else(|| self.modal_owner());
+        if owner.is_some() || fenced {
+            self.modal_fence_frame = Some(frame);
+            // No dispatch from the main window on the opening or closing frame.
+            // The one exception is the SPD read associated with opening its
+            // memory-module dialog; it is not an unrelated background action.
+            commands.retain(|command| {
+                owner_at_start.is_none()
+                    && owner == Some(ModalOwner::Memory)
+                    && matches!(command, Command::ReadSpd)
+            });
+        }
         {
             let _profile = Span::new(Phase::DialogsDraw);
-            let mut cx = Cx {
-                icons: &mut self.icons,
-                config: &mut self.config,
-                commands: &mut commands,
-            };
-            self.dialogs.ui(&ctx, &mut cx, &self.apps, &self.services);
+            match owner {
+                Some(ModalOwner::Fatal) => {
+                    if let Some(message) = self.fatal.clone() {
+                        crate::dialogs::fatal_dialog(&ctx, &message, &mut commands);
+                    }
+                }
+                Some(ModalOwner::Service) => {
+                    let services = &self.services;
+                    if let Some(action) = self
+                        .service_impact
+                        .ui(&ctx, |id| services.service_target(id))
+                        && !self.magpie.send(action)
+                    {
+                        self.service_impact.rejected();
+                    }
+                }
+                Some(ModalOwner::Hardware) => self.hardware_dialog(&ctx, &mut commands),
+                Some(ModalOwner::Language) => self.language_dialog(&ctx),
+                Some(ModalOwner::Memory) => {
+                    if let Some(index) = self.memory_modal_index() {
+                        self.perf.devices[index].modal_ui(&ctx);
+                    }
+                }
+                Some(ModalOwner::Dialogs) | None => {
+                    if owner.is_some() || !fenced {
+                        let mut cx = Cx {
+                            icons: &mut self.icons,
+                            config: &mut self.config,
+                            commands: &mut commands,
+                        };
+                        self.dialogs
+                            .ui(&ctx, &mut cx, &self.apps, &self.services, owner.is_some());
+                        if owner.is_none() {
+                            self.run_task_dialog(&ctx, &mut commands);
+                        }
+                    }
+                }
+            }
         }
-
-        let service_modal_frame = self.service_impact.is_open();
-        // An open confirmation owns this frame, including the frame that closes it.
-        // Discard any actions queued by underlying dialogs/views before it was drawn.
-        if self.service_impact.is_open() {
+        // A command which opens a modal owns that input frame too; if there
+        // were simultaneous shortcuts, don't dispatch other queued actions.
+        if owner.is_none()
+            && let Some(index) = commands.iter().position(|command| match command {
+                Command::OpenDialog(dialog) => !matches!(dialog, Dialog::ProcessDetails(_)),
+                Command::Magpie(Request::StopService(_) | Request::RestartService(_))
+                | Command::SetHardwareAccess(_)
+                | Command::InstallHardwareService => true,
+                _ => false,
+            })
+        {
+            let opener = commands.swap_remove(index);
             commands.clear();
-            let services = &self.services;
-            if let Some(action) = self
-                .service_impact
-                .ui(&ctx, |id| services.service_target(id))
-                && !self.magpie.send(action)
-            {
-                self.service_impact.rejected();
+            commands.push(opener);
+        }
+        for command in commands {
+            self.execute(&ctx, command);
+            if owner.is_none() && self.modal_owner().is_some() {
+                self.modal_fence_frame = Some(frame);
+                break;
             }
         }
-        self.run_task_dialog(&ctx, &mut commands);
-        self.language_dialog(&ctx);
-        if self.hardware_notice {
-            let response = egui::Modal::new(egui::Id::new("hardware-monitoring-status")).show(&ctx, |ui| {
-                ui.set_width(430.);
-                ui.heading(i18n("Extended hardware monitoring"));
-                if self.hardware_pending.is_some() { ui.spinner(); }
-                ui.label(self.hardware_status.text());
-                ui.label(i18n("Without an installed service, the helper runs only until Task Manager closes. Install the service for persistent access across restarts."));
-                let mode = match self.hardware_state.mode {
-                    mc_magpie::HardwareMode::Off => i18n("Off"),
-                    mc_magpie::HardwareMode::Temporary => i18n("Temporary"),
-                    mc_magpie::HardwareMode::Persistent => i18n("Persistent"),
-                };
-                let grant = match self.hardware_state.grant {
-                    mc_magpie::HardwareGrant::Absent => i18n("Revoked"),
-                    mc_magpie::HardwareGrant::Present => i18n("Granted"),
-                    mc_magpie::HardwareGrant::Unconfirmed => i18n("Unconfirmed"),
-                };
-                ui.label(format!("{}: {mode} · {}: {grant}", i18n("Access"), i18n("Permanent grant")));
-                ui.label(i18n(if self.hardware_state.sampling { "Sampling active" } else { "Sampling unavailable or locally stopped" }));
-                ui.label(i18n("Without an installed helper, authorization runs administrator code embedded in this build. Installed-helper authorization does not fall back after denial."));
-                if self.hardware_pending.is_none() && !self.hardware_state.sampling && ui.button(i18n("Retry hardware access…")).clicked() {
-                    commands.push(Command::SetHardwareAccess(true));
-                }
-                if self.hardware_pending.is_none() && self.hardware_state.grant != mc_magpie::HardwareGrant::Absent && ui.button(i18n("Revoke permanent access")).clicked() {
-                    commands.push(Command::SetHardwareAccess(false));
-                }
-                if self.hardware_pending.is_some() && ui.button(i18n("Cancel operation")).clicked() { commands.push(Command::CancelHardware); }
-                if ui.add_enabled(self.hardware_pending.is_none(), egui::Button::new(i18n("Install service…"))).clicked() {
-                    commands.push(Command::InstallHardwareService);
-                }
-                if ui.button(i18n("Close")).clicked() { self.hardware_notice = false; }
-            });
-            if response.should_close() {
-                self.hardware_notice = false;
-            }
+        let next_owner = self.modal_owner();
+        if (owner.is_some() && next_owner.is_none()) || (fenced && owner_at_start.is_none()) {
+            ctx.request_repaint();
         }
-
-        if let Some(message) = self.fatal.clone() {
-            crate::dialogs::fatal_dialog(&ctx, &message, &mut commands);
-        }
-
-        if !service_modal_frame {
-            for command in commands {
-                self.execute(&ctx, command);
-            }
-        }
+        self.last_modal_owner = next_owner;
         self.update_window_geometry(&ctx);
 
         if let Some((from, at)) = self.page_switch.take() {
@@ -2114,6 +2385,190 @@ mod tests {
         .textures_delta
         .clear();
         assert!(!app.reduced);
+    }
+
+    #[test]
+    fn pr26_tiny_viewport_invalidates_unsettled_normal_geometry() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 8, MainPage::Processes);
+        let preferred = vec2(1030., 705.);
+        let configured = vec2(900., 600.);
+        let frame = |app: &mut App, time: f64, size: egui::Vec2| {
+            // Deliberately omit a native minimized flag or output event: a
+            // compositor can configure a tiny visible surface during a wake.
+            let mut output = ctx.run_ui(
+                RawInput {
+                    time: Some(time),
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                    ..Default::default()
+                },
+                |ui| app.ui(ui),
+            );
+            output.textures_delta.clear();
+        };
+        frame(&mut app, 1., preferred);
+        frame(&mut app, 1.1, configured);
+        assert_eq!(app.preferred_window_size(), preferred);
+        frame(&mut app, 1.2, vec2(1., 1.));
+        assert!(app.reduced);
+        frame(&mut app, 1.5, configured);
+        assert_eq!(
+            app.preferred_window_size(),
+            preferred,
+            "a tiny configure must invalidate an old unconfirmed candidate",
+        );
+        // A genuinely stable normal configure is still saved after a fresh
+        // quiet interval: do not make the protection permanently sticky.
+        frame(&mut app, 1.9, configured);
+        assert_eq!(app.preferred_window_size(), configured);
+    }
+
+    #[test]
+    fn transient_tiny_viewports_keep_dialog_state_without_running_actions() {
+        for ppp in [1., 1.25, 1.5, 2.] {
+            let ctx = Context::default();
+            ctx.set_pixels_per_point(ppp);
+            let mut app = switching_app(&ctx, 8, MainPage::Processes);
+            app.language_search = Some("Japanese".into());
+            let mut normal = pass(&ctx, &mut app, Vec::new());
+            for _ in 0..3 {
+                normal = pass(&ctx, &mut app, Vec::new());
+            }
+            assert!(shows(&normal, "Language"), "normal viewport at {ppp}");
+            for size in [
+                vec2(1., 1.),
+                vec2(0., 0.),
+                vec2(100., 80.),
+                vec2(295., 235.),
+                vec2(100., 540.),
+            ] {
+                let mut output = ctx.run_ui(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                        events: vec![Event::Key {
+                            key: Key::Escape,
+                            physical_key: Some(Key::Escape),
+                            pressed: true,
+                            repeat: false,
+                            modifiers: Modifiers::NONE,
+                        }],
+                        ..Default::default()
+                    },
+                    |ui| app.ui(ui),
+                );
+                output.textures_delta.clear();
+                assert!(app.reduced, "not reduced: {size:?}, {ppp}");
+                assert_eq!(
+                    app.language_search.as_deref(),
+                    Some("Japanese"),
+                    "tiny transitional viewport dismissed a dialog: {size:?}, {ppp}"
+                );
+                assert!(!shows(&output, "Language"), "tiny viewport was rendered");
+            }
+            let mut restored = pass(&ctx, &mut app, Vec::new());
+            for _ in 0..3 {
+                restored = pass(&ctx, &mut app, Vec::new());
+            }
+            assert!(!app.reduced);
+            assert_eq!(app.language_search.as_deref(), Some("Japanese"));
+            assert!(
+                shows(&restored, "Language"),
+                "modal did not resume at {ppp}"
+            );
+        }
+    }
+
+    // Reproducible, bounded event/geometry stress. No clicks, Enter, real process,
+    // service, eject or hardware requests; synthetic data only.
+    #[test]
+    fn dialog_viewport_input_stress_remains_recoverable() {
+        for seed in [1_u64, 0x7f4a7c15, 0xdee2cafe] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 64, MainPage::Processes);
+            let mut rng = seed;
+            let mut random = || {
+                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
+                (rng >> 32) as usize
+            };
+            for frame in 0..96 {
+                if frame % 3 == 0 {
+                    match random() % 6 {
+                        0 => app.open_dialog_for_test(Some(Dialog::About)),
+                        1 => app.open_dialog_for_test(Some(Dialog::AboutSystem)),
+                        2 => app.open_dialog_for_test(Some(Dialog::KeyboardShortcuts)),
+                        3 => app.open_dialog_for_test(Some(Dialog::ProcessDetails(
+                            "apps/hlocal/aorg.example.Editor".into(),
+                        ))),
+                        4 => app.open_language_dialog_for_test(),
+                        _ => app.run_task = Some(String::new()),
+                    }
+                }
+                let size = [
+                    vec2(1030., 705.),
+                    vec2(760., 540.),
+                    vec2(300., 240.),
+                    vec2(640., 420.),
+                    vec2(1., 1.),
+                    vec2(0., 0.),
+                    vec2(1200., 800.),
+                ][random() % 7];
+                let ppp = [0.5, 1., 1.25, 1.5, 2., 2.5][random() % 6];
+                ctx.set_pixels_per_point(ppp);
+                let mut events = vec![Event::PointerMoved(Pos2::new(
+                    (random() % 1200) as f32,
+                    (random() % 800) as f32,
+                ))];
+                match random() % 4 {
+                    0 => events.push(Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: vec2(0., if random() % 2 == 0 { 125. } else { -125. }),
+                        phase: egui::TouchPhase::Move,
+                        modifiers: Modifiers::NONE,
+                    }),
+                    1 | 2 => {
+                        let key = if random() % 2 == 0 {
+                            Key::Escape
+                        } else {
+                            Key::Tab
+                        };
+                        for pressed in [true, false] {
+                            events.push(Event::Key {
+                                key,
+                                physical_key: Some(key),
+                                pressed,
+                                repeat: false,
+                                modifiers: Modifiers::NONE,
+                            });
+                        }
+                    }
+                    _ => events.push(Event::PointerGone),
+                }
+                let mut output = ctx.run_ui(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                        events,
+                        ..Default::default()
+                    },
+                    |ui| app.ui(ui),
+                );
+                output.textures_delta.clear();
+            }
+            // Recover a normal viewport and explicitly open a non-destructive
+            // modal again. This tests that geometry and modal state don't freeze.
+            app.dialogs = Dialogs::default();
+            app.language_search = None;
+            app.run_task = None;
+            ctx.set_pixels_per_point(1.);
+            app.open_dialog_for_test(Some(Dialog::About));
+            let mut output = pass(&ctx, &mut app, Vec::new());
+            for _ in 0..4 {
+                output = pass(&ctx, &mut app, Vec::new());
+            }
+            assert!(
+                shows(&output, "Based on Mission Center"),
+                "unrecoverable seed {seed}"
+            );
+        }
     }
 
     fn pending_readings(step: usize) -> Readings {
@@ -4258,5 +4713,520 @@ mod tests {
         };
         eprintln!("steady frame ms p50/p95/max: {:.2?}", stats(steady));
         eprintln!("switch frame ms p50/p95/max: {:.2?}", stats(switches));
+    }
+    /// Fixture only: collect shortcuts without executing any host command.
+    #[test]
+    fn pr26_modal_shortcuts_belong_only_to_the_active_modal() {
+        for kind in ["about", "hardware", "language", "eject", "smart", "fatal"] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 20, MainPage::Processes);
+            app.apps.selected = app
+                .apps
+                .tree
+                .nodes
+                .iter()
+                .find(|n| n.kind == mc_core::table::RowKind::Process && n.pid > 1)
+                .map(|n| n.key.clone());
+            assert!(app.apps.selected.is_some());
+            match kind {
+                "about" => app.open_dialog_for_test(Some(Dialog::About)),
+                "hardware" => app.open_hardware_dialog_for_test(),
+                "language" => app.open_language_dialog_for_test(),
+                "eject" => app.handle_event(mc_magpie::Event::EjectResult {
+                    disk_id: "fixture".into(),
+                    result: Err(mc_magpie::ErrorEjectFailed { blockers: vec![] }),
+                }),
+                "smart" => app.handle_event(mc_magpie::Event::SmartData {
+                    disk_id: "fixture".into(),
+                    data: None,
+                }),
+                "fatal" => app.fatal = Some("fixture fatal".into()),
+                _ => unreachable!(),
+            }
+            // Do not call fatal_dialog itself (its real Quit intentionally exits).
+            let mut commands = vec![];
+            let mut output = ctx.run_ui(
+                RawInput {
+                    events: vec![
+                        filter_key(Key::X, Modifiers::COMMAND),
+                        filter_key(Key::Delete, Modifiers::NONE),
+                        filter_key(Key::A, Modifiers::COMMAND),
+                        filter_key(Key::F5, Modifiers::NONE),
+                        filter_key(Key::Num2, Modifiers::COMMAND),
+                    ],
+                    ..Default::default()
+                },
+                |_| app.shortcuts(&ctx, &mut commands),
+            );
+            output.textures_delta.clear();
+            assert!(commands.is_empty(), "{kind}: leaked {commands:?}");
+            assert_eq!(app.page, MainPage::Processes, "{kind}: navigation leaked");
+        }
+    }
+
+    #[test]
+    fn pr26_opening_modal_cannot_click_through_to_previous_frame_tab() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        let frame = pass(&ctx, &mut app, vec![]);
+        let tab = text_center(&frame, &MainPage::Performance.label()).expect("tab");
+        app.open_dialog_for_test(Some(Dialog::About));
+        // A backend notification or dialog open can happen after the previous hit test.
+        pass(&ctx, &mut app, press(tab));
+        pass(&ctx, &mut app, release(tab));
+        assert_eq!(app.page, MainPage::Processes);
+        assert!(app.dialogs.any_open());
+    }
+
+    #[test]
+    fn pr26_one_stacked_modal_closes_and_the_closing_pass_stays_fenced() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        app.open_dialog_for_test(Some(Dialog::About));
+        app.open_dialog_for_test(Some(Dialog::KeyboardShortcuts));
+        for _ in 0..4 {
+            pass(&ctx, &mut app, vec![]);
+        }
+        let mut commands = vec![];
+        let mut output = ctx.run_ui(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1030., 705.))),
+                events: vec![
+                    filter_key(Key::Enter, Modifiers::NONE),
+                    filter_key(Key::Q, Modifiers::COMMAND),
+                ],
+                ..Default::default()
+            },
+            |ui| {
+                app.ui(ui);
+                // Exercise the same pass *after* the front dialog has closed.
+                app.shortcuts(ui.ctx(), &mut commands);
+            },
+        );
+        output.textures_delta.clear();
+        assert!(commands.is_empty(), "behind modal {commands:?}");
+        assert!(!app.quit);
+        assert!(app.dialogs.any_open(), "Enter closed both modals");
+        // The lower Area has never been shown. Its first pass is an invisible
+        // sizing pass in egui; allow the normal repaint before probing ink.
+        let mut frame = pass(&ctx, &mut app, vec![]);
+        for _ in 0..3 {
+            frame = pass(&ctx, &mut app, vec![]);
+        }
+        assert!(app.dialogs.any_open());
+        assert!(shows(&frame, "Based on Mission Center"));
+        assert!(!shows(&frame, "Keyboard Shortcuts"));
+    }
+
+    #[test]
+    fn pr26_async_eject_receipt_holds_the_input_fence() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        app.handle_event(mc_magpie::Event::EjectResult {
+            disk_id: "fixture".into(),
+            result: Err(mc_magpie::ErrorEjectFailed { blockers: vec![] }),
+        });
+        for _ in 0..3 {
+            pass(&ctx, &mut app, vec![]);
+        }
+        app.handle_event(mc_magpie::Event::EjectResult {
+            disk_id: "fixture".into(),
+            result: Ok(()),
+        });
+        assert!(!app.dialogs.any_open());
+        // The real event is consumed before drawing. The formerly covered tab
+        // must not activate until the following input frame.
+        pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Num2, Modifiers::COMMAND)],
+        );
+        assert_eq!(app.page, MainPage::Processes);
+        let key_up = Event::Key {
+            key: Key::Num2,
+            physical_key: None,
+            pressed: false,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        };
+        pass(&ctx, &mut app, vec![key_up]);
+        pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Num2, Modifiers::COMMAND)],
+        );
+        assert_eq!(app.page, MainPage::Performance);
+    }
+
+    #[test]
+    fn pr26_nonmodal_run_task_requires_focused_enter() {
+        for scenario in [
+            "already unfocused",
+            "outside click and Enter",
+            "focused Enter",
+        ] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 8, MainPage::Processes);
+            app.open_dialog_for_test(None);
+            app.run_task = Some("never-execute-fixture".into());
+            for _ in 0..4 {
+                pass(&ctx, &mut app, vec![]);
+            }
+            let field = egui::Id::new("run-task-field");
+            assert!(ctx.memory(|m| m.has_focus(field)));
+            let mut events = Vec::new();
+            if scenario == "already unfocused" {
+                // Egui intentionally keeps lost_focus true for two frames.
+                ctx.memory_mut(|m| m.surrender_focus(field));
+                assert!(!ctx.memory(|m| m.has_focus(field)));
+            } else if scenario == "outside click and Enter" {
+                let outside = Pos2::new(8., 8.);
+                events.extend([
+                    Event::PointerMoved(outside),
+                    Event::PointerButton {
+                        pos: outside,
+                        button: PointerButton::Primary,
+                        pressed: true,
+                        modifiers: Modifiers::NONE,
+                    },
+                    Event::PointerButton {
+                        pos: outside,
+                        button: PointerButton::Primary,
+                        pressed: false,
+                        modifiers: Modifiers::NONE,
+                    },
+                ]);
+            }
+            events.push(filter_key(Key::Enter, Modifiers::NONE));
+            // Exercise the real dialog function, collecting the command enum
+            // ONLY. Never call App::execute or launch an OS process in this probe.
+            let mut commands = Vec::new();
+            let mut output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1030., 705.))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| app.run_task_dialog(ui.ctx(), &mut commands),
+            );
+            output.textures_delta.clear();
+            if scenario == "focused Enter" {
+                assert_eq!(
+                    commands,
+                    vec![Command::RunTask("never-execute-fixture".into())],
+                    "{scenario}",
+                );
+                assert!(app.run_task.is_none());
+            } else {
+                assert!(commands.is_empty(), "{scenario}: queued {commands:?}");
+                assert_eq!(app.run_task.as_deref(), Some("never-execute-fixture"));
+            }
+        }
+    }
+
+    #[test]
+    fn pr26_nonmodal_pointer_focus_transition_blocks_background_kill() {
+        for kind in ["run-task", "process-details"] {
+            for pointer_into_dialog in [true, false] {
+                let ctx = Context::default();
+                let mut app = switching_app(&ctx, 20, MainPage::Processes);
+                app.apps.selected = app
+                    .apps
+                    .tree
+                    .nodes
+                    .iter()
+                    .find(|n| n.kind == mc_core::table::RowKind::Process && n.pid > 1)
+                    .map(|n| n.key.clone());
+                assert!(!app.apps.selected_pids().is_empty());
+                if kind == "run-task" {
+                    app.open_dialog_for_test(None);
+                } else {
+                    app.open_dialog_for_test(Some(Dialog::ProcessDetails(
+                        app.apps.selected.clone().expect("fixture process"),
+                    )));
+                }
+                let mut rendered = pass(&ctx, &mut app, vec![]);
+                for _ in 0..3 {
+                    rendered = pass(&ctx, &mut app, vec![]);
+                }
+                if let Some(focus) = ctx.memory(|m| m.focused()) {
+                    ctx.memory_mut(|m| m.surrender_focus(focus));
+                }
+                assert!(ctx.memory(|m| m.focused().is_none()));
+                let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new(kind));
+                let at = if kind == "run-task" {
+                    ctx.read_response(egui::Id::new("run-task-field"))
+                        .expect("visible command field")
+                        .rect
+                        .center()
+                } else {
+                    text_center(&rendered, "Close").expect("visible Properties Close")
+                };
+                assert_eq!(
+                    ctx.layer_id_at(at),
+                    Some(layer),
+                    "{kind}: real dialog hitbox"
+                );
+                let mut events = Vec::new();
+                if pointer_into_dialog {
+                    events.extend([
+                        Event::PointerMoved(at),
+                        Event::PointerButton {
+                            pos: at,
+                            button: PointerButton::Primary,
+                            pressed: true,
+                            modifiers: Modifiers::NONE,
+                        },
+                        Event::PointerButton {
+                            pos: at,
+                            button: PointerButton::Primary,
+                            pressed: false,
+                            modifiers: Modifiers::NONE,
+                        },
+                    ]);
+                }
+                events.push(filter_key(Key::X, Modifiers::COMMAND));
+                events.push(filter_key(Key::Delete, Modifiers::NONE));
+                // App::shortcuts is called before the pending pointer focus
+                // transfer is handled by the actual dialog draw. Collect its
+                // typed commands, never dispatch them to the host.
+                let mut commands = Vec::new();
+                let mut output = ctx.run_ui(
+                    RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1030., 705.))),
+                        events,
+                        ..Default::default()
+                    },
+                    |_| app.shortcuts(&ctx, &mut commands),
+                );
+                output.textures_delta.clear();
+                if pointer_into_dialog {
+                    assert!(commands.is_empty(), "{kind}: leaked {commands:?}");
+                } else {
+                    assert!(
+                        commands.iter().any(|command| matches!(command,
+                            Command::Magpie(Request::KillProcesses(pids)) if !pids.is_empty()
+                        )),
+                        "{kind}: unrelated main-window shortcut must remain usable"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pr26_nonmodal_run_task_does_not_send_process_shortcuts_or_reclaim_focus() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        app.open_dialog_for_test(None);
+        for _ in 0..4 {
+            pass(&ctx, &mut app, vec![]);
+        }
+        assert!(ctx.memory(|m| m.has_focus(egui::Id::new("run-task-field"))));
+        let mut commands = vec![];
+        let _ = ctx.run_ui(
+            RawInput {
+                events: vec![
+                    filter_key(Key::X, Modifiers::COMMAND),
+                    filter_key(Key::Q, Modifiers::COMMAND),
+                ],
+                ..Default::default()
+            },
+            |_| app.shortcuts(&ctx, &mut commands),
+        );
+        assert!(commands.is_empty());
+        // A real click outside the dialog goes to the main window.
+        let frame = pass(&ctx, &mut app, vec![]);
+        let tab = text_center(&frame, &MainPage::Performance.label()).expect("tab");
+        pass(&ctx, &mut app, press(tab));
+        pass(&ctx, &mut app, release(tab));
+        assert_eq!(app.page, MainPage::Performance);
+        assert!(app.run_task.is_some(), "open nonmodal was dismissed");
+        assert!(!ctx.memory(|m| m.has_focus(egui::Id::new("run-task-field"))));
+    }
+    #[test]
+    fn pr26_language_modal_does_not_close_or_activate_background_dialog() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        app.open_dialog_for_test(Some(Dialog::About));
+        app.open_language_dialog_for_test();
+        for _ in 0..4 {
+            pass(&ctx, &mut app, vec![]);
+        }
+        assert!(app.dialogs.any_open());
+        assert!(app.language_search.is_some());
+        // Force no focused widget to exercise default Enter ownership, not text edit.
+        if let Some(focus) = ctx.memory(|m| m.focused()) {
+            ctx.memory_mut(|m| m.surrender_focus(focus));
+        }
+        pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Enter, Modifiers::NONE)],
+        );
+        assert!(
+            app.dialogs.any_open(),
+            "Enter in Language dismissed lower About"
+        );
+        assert!(app.language_search.is_some());
+        pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Escape, Modifiers::NONE)],
+        );
+        assert!(app.language_search.is_none());
+        // Newly exposed Area sizes invisibly on its first pass.
+        let mut shown = pass(&ctx, &mut app, vec![]);
+        for _ in 0..3 {
+            shown = pass(&ctx, &mut app, vec![]);
+        }
+        assert!(app.dialogs.any_open());
+        assert!(shows(&shown, "Based on Mission Center"));
+    }
+    #[test]
+    fn pr26_modal_process_kill_shortcuts_never_dispatch() {
+        for kind in ["about", "hardware", "eject", "fatal"] {
+            let ctx = Context::default();
+            let mut app = switching_app(&ctx, 20, MainPage::Processes);
+            app.apps.selected = app
+                .apps
+                .tree
+                .nodes
+                .iter()
+                .find(|n| n.kind == mc_core::table::RowKind::Process && n.pid > 1)
+                .map(|n| n.key.clone());
+            assert!(
+                !app.apps.selected_pids().is_empty(),
+                "fixture must have a valid kill target"
+            );
+            match kind {
+                "about" => app.open_dialog_for_test(Some(Dialog::About)),
+                "hardware" => app.open_hardware_dialog_for_test(),
+                "eject" => app.handle_event(mc_magpie::Event::EjectResult {
+                    disk_id: "fixture".into(),
+                    result: Err(mc_magpie::ErrorEjectFailed { blockers: vec![] }),
+                }),
+                "fatal" => app.fatal = Some("fixture".into()),
+                _ => unreachable!(),
+            }
+            // No simultaneous navigation: exercise the destructive process branch.
+            // Collect typed commands only, never dispatch them to any daemon.
+            let mut commands = vec![];
+            let mut output = ctx.run_ui(
+                RawInput {
+                    events: vec![
+                        filter_key(Key::X, Modifiers::COMMAND),
+                        filter_key(Key::Delete, Modifiers::NONE),
+                    ],
+                    ..Default::default()
+                },
+                |_| app.shortcuts(&ctx, &mut commands),
+            );
+            output.textures_delta.clear();
+            assert!(commands.is_empty(), "{kind}: leaked {commands:?}");
+        }
+    }
+
+    #[test]
+    fn pr26_held_enter_does_not_close_the_next_modal() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        app.open_dialog_for_test(Some(Dialog::About));
+        app.open_dialog_for_test(Some(Dialog::KeyboardShortcuts));
+        for _ in 0..4 {
+            pass(&ctx, &mut app, vec![]);
+        }
+        pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Enter, Modifiers::NONE)],
+        );
+        assert!(app.dialogs.any_open());
+        // Emulate key autorepeat without a release while newly showing About.
+        for _ in 0..5 {
+            pass(
+                &ctx,
+                &mut app,
+                vec![Event::Key {
+                    key: Key::Enter,
+                    physical_key: Some(Key::Enter),
+                    pressed: true,
+                    repeat: true,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+            assert!(app.dialogs.any_open(), "held Enter closed the next dialog");
+        }
+        pass(
+            &ctx,
+            &mut app,
+            vec![Event::Key {
+                key: Key::Enter,
+                physical_key: Some(Key::Enter),
+                pressed: false,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        pass(
+            &ctx,
+            &mut app,
+            vec![filter_key(Key::Enter, Modifiers::NONE)],
+        );
+        assert!(
+            !app.dialogs.any_open(),
+            "a new Enter press must close About"
+        );
+    }
+
+    #[test]
+    fn pr26_nonmodal_focused_buttons_own_keyboard_shortcuts() {
+        let ctx = Context::default();
+        let mut app = switching_app(&ctx, 20, MainPage::Processes);
+        app.open_dialog_for_test(None);
+        for _ in 0..4 {
+            pass(&ctx, &mut app, vec![]);
+        }
+        let mut focused = false;
+        for _ in 0..8 {
+            for pressed in [true, false] {
+                let frame = pass(
+                    &ctx,
+                    &mut app,
+                    vec![Event::Key {
+                        key: Key::Tab,
+                        physical_key: Some(Key::Tab),
+                        pressed,
+                        repeat: false,
+                        modifiers: Modifiers::NONE,
+                    }],
+                );
+                focused |= frame
+                    .platform_output
+                    .events
+                    .iter()
+                    .any(|e| e.widget_info().label.as_deref() == Some("Cancel"));
+            }
+            if focused {
+                break;
+            }
+        }
+        assert!(focused, "Tab never reached Run task Cancel");
+        let mut commands = vec![];
+        let mut output = ctx.run_ui(
+            RawInput {
+                events: vec![
+                    filter_key(Key::Q, Modifiers::COMMAND),
+                    filter_key(Key::A, Modifiers::COMMAND),
+                ],
+                ..Default::default()
+            },
+            |_| app.shortcuts(&ctx, &mut commands),
+        );
+        output.textures_delta.clear();
+        assert!(
+            commands.is_empty(),
+            "focused dialog button leaked {commands:?}"
+        );
     }
 }

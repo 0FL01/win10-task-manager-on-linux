@@ -395,7 +395,7 @@ impl FlatList {
         {
             self.list.scroll_to_row(index, ROW_H, view_h);
         }
-        if rows.is_empty() || ui.ctx().egui_wants_keyboard_input() {
+        if !ui.is_enabled() || rows.is_empty() || ui.ctx().egui_wants_keyboard_input() {
             return;
         }
         let (up, down) = ui.input(|i| {

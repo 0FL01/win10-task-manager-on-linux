@@ -1938,17 +1938,9 @@ msgstr "Форм-фактор:"
 msgid "Getting additional memory information failed"
 msgstr "Не вдалося отримати додаткову інформацію про пам’ять"
 
-#: crates/mc-ui/src/perf/memory.rs:592
-msgid "Installed:"
-msgstr "Встановлено:"
-
-#: crates/mc-ui/src/perf/memory.rs:594
+#: crates/mc-ui/src/perf/memory.rs:623
 msgid "Outside OS-managed RAM:"
 msgstr "Поза керуванням ОС:"
-
-#: crates/mc-ui/src/perf/memory.rs:598
-msgid "OS-managed RAM:"
-msgstr "ОЗП під керуванням ОС:"
 
 #: crates/mc-ui/src/perf/memory.rs:601
 msgid "Memory usage over "
@@ -2790,3 +2782,13 @@ msgstr ""
 
 #~ msgid "Background processes"
 #~ msgstr "Фонові процеси"
+
+#~ msgid "Installed:"
+#~ msgstr "Встановлено:"
+
+
+#~ msgid "OS-managed RAM:"
+#~ msgstr "ОЗП під керуванням ОС:"
+
+#~ msgid "Hardware reserved:"
+#~ msgstr "Зарезервовано для обладнання:"

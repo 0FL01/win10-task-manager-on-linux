@@ -54,6 +54,8 @@ pub enum RowIcon {
     Default,
     /// Generic icon of a process that belongs to a service
     ServiceProcess,
+    /// Control group that is not a service
+    Cgroup,
     /// The whole machine: roots of the sections
     Computer,
     /// The kernel and its memory
@@ -190,6 +192,12 @@ impl Node {
         } else {
             self.branch_usage()
         }
+    }
+
+    /// An expanded app or control group has no usage of its own to show: everything is in the
+    /// rows below it. Its zeros are not measurements.
+    pub fn usage_is_in_children(&self, expanded: bool) -> bool {
+        expanded && !self.children.is_empty() && matches!(self.kind, RowKind::App | RowKind::Cgroup)
     }
 
     fn outside_memory(key: String, name: String, bytes: u64) -> Self {
@@ -676,7 +684,7 @@ impl Tree {
                                 node.linked_service =
                                     linked_service(readings, &group_path, name, user_manager);
                             } else {
-                                node.icon = RowIcon::Default;
+                                node.icon = RowIcon::Cgroup;
                                 // Groups inside a service belong to it; a slice inside the
                                 // user's manager holds services of its own
                                 if !name.ends_with(".slice") {
@@ -700,7 +708,7 @@ impl Tree {
                         CGROUPS_SECTION,
                         i18n("Unknown"),
                     );
-                    node.icon = RowIcon::Default;
+                    node.icon = RowIcon::Cgroup;
                     let index = self.push(node);
                     self.nodes[root].children.push(index);
                     index
