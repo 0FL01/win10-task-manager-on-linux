@@ -1663,6 +1663,23 @@ fn system_information_dialog_shows_the_known_values() {
         .unwrap();
 }
 
+/// The list shows the same two gears as Processes: a large one and a small one up and right of it.
+#[test]
+fn services_list_shows_the_icon_of_two_gears() {
+    let readings = mc_magpie::synthetic_readings(1, 20);
+    let mut harness = page_harness("services-page", Config::default(), readings, 1.);
+    let image = harness.render().unwrap();
+    let ink = |x: u32| {
+        (116..121)
+            .flat_map(|y| (x..x + 5).map(move |x| (x, y)))
+            .map(|(x, y)| 255 - u32::from(image.get_pixel(x, y).0[0]))
+            .sum::<u32>()
+    };
+    // The icon takes x 6–21. A single gear is symmetric, the small one is in the right corner only
+    let (left, right) = (ink(6), ink(17));
+    assert!(right > 2 * left, "{left} {right}");
+}
+
 /// Ctrl+R on a selected service asks first; Enter cancels.
 #[test]
 fn service_confirmation_dialog_is_cancelled_by_enter() {
