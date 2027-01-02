@@ -922,3 +922,108 @@ mod tests {
         assert_eq!(table.cell_text(Column::Gpu, row, false), "80%");
     }
 }
+
+// Append to crates/mc-ui/src/table.rs. DTO-level regression for the UI contract.
+// No destructive IPC is sent; only command enum and rendered model stats are inspected.
+#[cfg(test)]
+mod issue22_app_model {
+    use super::*;
+    use mc_magpie::magpie_types::{
+        apps::App,
+        processes::{Process, ProcessUsageStats},
+    };
+
+    #[test]
+    fn report_brave_recovered_root_updates_totals_without_foreign_action_targets() {
+        let mut r = mc_magpie::synthetic_readings(0, 10);
+        r.running_processes.clear();
+        r.running_apps.clear();
+        r.process_cgroups.clear();
+        let process = |pid, parent, name: &str, children: Vec<u32>, cpu, mem| {
+            let exe = format!("/opt/brave-bin/{name}");
+            Process {
+                pid,
+                parent,
+                name: name.into(),
+                exe: exe.clone(),
+                cmd: vec![exe],
+                children,
+                start_time_ticks: Some(pid.into()),
+                usage_stats: ProcessUsageStats {
+                    cpu_usage: cpu,
+                    memory_usage: mem,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        };
+        r.running_processes = [
+            process(1, 0, "systemd", vec![11, 12, 31, 40], 0., 0),
+            process(11, 1, "chrome_crashpad_handler", vec![], 1., 100),
+            process(12, 1, "chrome_crashpad_handler", vec![], 1., 100),
+            process(31, 1, "brave", vec![32, 33], 3., 1000),
+            process(32, 31, "brave", vec![], 4., 2000),
+            process(33, 31, "brave", vec![], 5., 3000),
+            process(40, 1, "unrelated-debug-server", vec![], 9., 9000),
+        ]
+        .into_iter()
+        .map(|p| (p.pid, p))
+        .collect();
+        for pid in [11, 12] {
+            r.process_cgroups
+                .insert(pid, "/app.slice/app-brave\\x2dbrowser@test.service".into());
+        }
+        for pid in [31, 32, 33] {
+            r.process_cgroups.insert(
+                pid,
+                "/app.slice/app-org.chromium.Chromium.slice/app-org.chromium.Chromium-31.scope"
+                    .into(),
+            );
+        }
+        r.running_apps.insert(
+            "brave-browser".into(),
+            App {
+                id: "brave-browser".into(),
+                name: "Brave".into(),
+                command: "/usr/bin/brave".into(),
+                pids: vec![11, 12],
+            },
+        );
+        let mut t = TableView::new(TableKind::Apps, &mut Config::default());
+        let key = "apps/hlocal/abrave-browser";
+        t.update(&r, &Default::default());
+        t.selected = Some(key.into());
+        let before = t.selected_node().unwrap().branch_usage();
+        assert_eq!(before.stats.cpu_usage, 2.);
+        assert_eq!(before.stats.memory_usage, 200);
+        // Input after the qualified backend supplement: only browser root as new
+        // seed, renderer and GPU processes reached through snapshot children.
+        r.running_apps
+            .get_mut("brave-browser")
+            .unwrap()
+            .pids
+            .push(31);
+        t.update(&r, &Default::default());
+        t.selected = Some(key.into());
+        let after = t.selected_node().unwrap().branch_usage();
+        assert_eq!(after.stats.cpu_usage, 14.);
+        assert_eq!(after.stats.memory_usage, 6200);
+        let mut targets = t.selected_pids();
+        targets.sort_unstable();
+        assert_eq!(targets, vec![11, 12, 31]);
+        assert!(
+            t.tree
+                .nodes
+                .iter()
+                .any(|n| n.key.starts_with("processes/") && n.pid == 40)
+        );
+        assert!(
+            !t.tree
+                .nodes
+                .iter()
+                .any(|n| n.key.starts_with(key) && n.pid == 40)
+        );
+        assert!(t.process_action(Request::TerminateProcesses).is_some());
+        assert!(t.process_action(Request::KillProcesses).is_some());
+    }
+}

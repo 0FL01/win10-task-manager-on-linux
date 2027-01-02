@@ -42,6 +42,79 @@ mod statm;
 
 const MAX_U32_LEN: usize = 10;
 
+fn status_matches_user(status: &str, uid: u32) -> bool {
+    let Some(line) = status.lines().find_map(|line| line.strip_prefix("Uid:")) else {
+        return false;
+    };
+    let mut fields = line.split_ascii_whitespace().map(str::parse::<u32>);
+    // procfs exposes real, effective, saved-set and filesystem UID. In
+    // particular, directory ownership alone can report root for a foreign
+    // non-dumpable process. Both real and effective UID must match here.
+    fields.next() == Some(Ok(uid))
+        && fields.next() == Some(Ok(uid))
+        && fields.next().is_some_and(|field| field.is_ok())
+        && fields.next().is_some_and(|field| field.is_ok())
+        && fields.next().is_none()
+}
+
+fn argv_tokens(text: &str) -> impl Iterator<Item = &str> {
+    text.split('\0').map(str::trim).filter(|s| !s.is_empty())
+}
+
+/// Revalidate only a structurally eligible private application attribution
+/// against this process generation. A path in another mount namespace or a
+/// process of a different user cannot establish the host desktop's ownership.
+/// As with the snapshot itself a process can exit after the final check; this
+/// is evidence for display, not a new process-manager authorization mechanism.
+pub(crate) fn matches_private_app_snapshot(process: &Process) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    use std::path::{Path, PathBuf};
+
+    let Some(expected_start) = process.start_time_ticks else {
+        return false;
+    };
+    if !(2..=i32::MAX as u32).contains(&process.pid) {
+        return false;
+    }
+    let proc = PathBuf::from(format!("/proc/{}", process.pid));
+    let current_start = || {
+        let text = std::fs::read_to_string(proc.join("stat")).ok()?;
+        stat::start_time_ticks(&stat::parse_stat_file(&text)?)
+    };
+
+    let matching_cmdline = || {
+        // Compare the collector's exact argv tokens: a process can exec the
+        // same binary in PWA/helper mode without changing PID/start time.
+        // Bound the additional read rather than re-reading arbitrary argv.
+        const MAX_CMDLINE_BYTES: usize = 1024 * 1024;
+        let mut text = String::new();
+        !process.cmd.is_empty()
+            && std::fs::File::open(proc.join("cmdline"))
+                .and_then(|f| {
+                    f.take(MAX_CMDLINE_BYTES as u64 + 1)
+                        .read_to_string(&mut text)
+                })
+                .is_ok()
+            && text.len() <= MAX_CMDLINE_BYTES
+            && argv_tokens(&text).eq(process.cmd.iter().map(String::as_str))
+    };
+
+    // Match app-rummage's real-UID desktop scope. procfs ownership is
+    // conservative for non-dumpable processes (which we don't infer).
+    let uid = unsafe { libc::getuid() };
+    current_start() == Some(expected_start)
+        && std::fs::metadata(&proc).is_ok_and(|meta| meta.uid() == uid)
+        && std::fs::read_to_string(proc.join("status"))
+            .is_ok_and(|text| status_matches_user(&text, uid))
+        && std::fs::metadata("/proc/self/ns/mnt")
+            .ok()
+            .zip(std::fs::metadata(proc.join("ns/mnt")).ok())
+            .is_some_and(|(own, other)| own.dev() == other.dev() && own.ino() == other.ino())
+        && std::fs::read_link(proc.join("exe")).is_ok_and(|exe| exe == Path::new(&process.exe))
+        && matching_cmdline()
+        && current_start() == Some(expected_start)
+}
+
 fn open_cmdline(pid: u32) -> Option<std::fs::File> {
     const MAX_PATH_LEN: usize = "/proc/".len() + "/cmdline".len() + MAX_U32_LEN;
 
@@ -295,13 +368,7 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
             let cmd = open_cmdline(pid)
                 .and_then(
                     |mut f| match f.read_to_string(&mut read_buffer).map(|_| &read_buffer) {
-                        Ok(cmd) => Some(
-                            cmd.split('\0')
-                                .map(|s| s.trim())
-                                .filter(|s| !s.is_empty())
-                                .map(|s| s.to_string())
-                                .collect::<Vec<_>>(),
-                        ),
+                        Ok(cmd) => Some(argv_tokens(cmd).map(str::to_owned).collect::<Vec<_>>()),
                         Err(e) => {
                             if !profile::proc_io_error(&e) {
                                 log::warn!("Failed to read `cmdline` for process {}", pid);
@@ -431,6 +498,54 @@ impl magpie_platform::processes::ProcessCache for ProcessCache {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn private_app_uid_evidence_requires_real_and_effective_user() {
+        for (text, expected) in [
+            ("Name: test\nUid:\t1000\t1000\t1000\t1000\n", true),
+            ("Uid:\t1000\t0\t1000\t1000", false),
+            ("Uid:\t0\t1000\t1000\t1000", false),
+            ("Uid:\t1000\t1000\tbad\t1000", false),
+            ("Uid:\t1000\t1000", false),
+            ("Gid:\t1000\t1000\t1000\t1000", false),
+        ] {
+            assert_eq!(status_matches_user(text, 1000), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn private_app_evidence_rechecks_live_process_identity() {
+        let pid = std::process::id();
+        let stat_file = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+        let expected = stat::start_time_ticks(&stat::parse_stat_file(&stat_file).unwrap()).unwrap();
+        let exe = std::fs::read_link(format!("/proc/{pid}/exe"))
+            .unwrap()
+            .into_os_string()
+            .into_string()
+            .unwrap();
+        let cmdline = std::fs::read_to_string(format!("/proc/{pid}/cmdline")).unwrap();
+        let cmd = argv_tokens(&cmdline).map(str::to_owned).collect();
+        let mut process = Process {
+            pid,
+            exe,
+            cmd,
+            start_time_ticks: Some(expected),
+            ..Default::default()
+        };
+        assert!(matches_private_app_snapshot(&process));
+        process.cmd.push("--app-id=wrong".to_owned());
+        assert!(!matches_private_app_snapshot(&process));
+        process.cmd.pop();
+        process.start_time_ticks = Some(expected.saturating_add(1));
+        assert!(!matches_private_app_snapshot(&process));
+        process.start_time_ticks = None;
+        assert!(!matches_private_app_snapshot(&process));
+        process.start_time_ticks = Some(expected);
+        process.exe = "/wrong/exe".to_owned();
+        assert!(!matches_private_app_snapshot(&process));
+        process.pid = 1;
+        assert!(!matches_private_app_snapshot(&process));
+    }
+
     use super::*;
 
     #[test]

@@ -1964,6 +1964,188 @@ mod tests {
     }
 
     #[test]
+    fn brave_split_scope_app_membership_restores_resource_totals_and_actions() {
+        use crate::gpu::GpuIndices;
+        use mc_magpie::magpie_types::gpus::{
+            ClientTelemetry, EngineKind, EngineTelemetry, Gpu, GpuTelemetry, ProcessIdentity,
+            ProcessObservation, TelemetryState,
+        };
+
+        let mut r = Readings::new();
+        // The Chromium-named scope has the real browser and its children; the known
+        // brave-browser service has only the two independent crash handlers.
+        for mut p in [
+            process(1, 0, "systemd", &[10, 11, 20, 30], 0.),
+            process(10, 1, "chrome_crashpad_handler", &[], 0.25),
+            process(11, 1, "chrome_crashpad_handler", &[], 0.75),
+            process(20, 1, "brave", &[21, 22], 4.),
+            process(21, 20, "brave-renderer", &[], 6.),
+            process(22, 20, "brave-gpu", &[], 9.),
+            process(30, 1, "terminal", &[], 2.),
+        ] {
+            p.start_time_ticks = Some(100 + u64::from(p.pid));
+            p.usage_stats.disk_usage = p.usage_stats.cpu_usage * 10.;
+            p.usage_stats.network_usage = p.usage_stats.cpu_usage * 100.;
+            let path = match p.pid {
+                10 | 11 => {
+                    "/user.slice/user-1000.slice/user@1000.service/app.slice/app-brave\\x2dbrowser@fixture.service"
+                }
+                20..=22 => {
+                    "/user.slice/user-1000.slice/user@1000.service/app.slice/app-org.chromium.Chromium.slice/app-org.chromium.Chromium-20.scope"
+                }
+                _ => "/init.scope",
+            };
+            r.process_cgroups.insert(p.pid, path.into());
+            r.running_processes.insert(p.pid, p);
+        }
+        let app_id = "brave-browser";
+        r.running_apps.insert(
+            app_id.into(),
+            App {
+                id: app_id.into(),
+                name: "Brave".into(),
+                command: "/usr/bin/brave".into(),
+                pids: vec![10, 11],
+            },
+        );
+        let engine = EngineTelemetry {
+            id: "render".into(),
+            name: "3D".into(),
+            kind: EngineKind::Render as i32,
+            usage_percent: Some(25.),
+            state: TelemetryState::Available as i32,
+            client_derived: Some(true),
+        };
+        r.gpus.insert(
+            "fixture-gpu".into(),
+            Gpu {
+                id: "fixture-gpu".into(),
+                telemetry: Some(GpuTelemetry {
+                    epoch: 1,
+                    sequence: 1,
+                    state: TelemetryState::Available as i32,
+                    engines: vec![engine.clone()],
+                    clients: vec![ClientTelemetry {
+                        id: "browser-shared-client".into(),
+                        owners: [21, 22]
+                            .into_iter()
+                            .map(|pid| ProcessIdentity {
+                                pid,
+                                start_time_ticks: 100 + u64::from(pid),
+                            })
+                            .collect(),
+                        engines: vec![engine],
+                        overall_usage_percent: Some(25.),
+                        dedicated_memory_bytes: Some(1024),
+                        shared_memory_bytes: Some(2048),
+                        allocated_memory_bytes: Some(3072),
+                        memory_is_resident: Some(true),
+                        usage_state: TelemetryState::Available as i32,
+                        memory_state: TelemetryState::Available as i32,
+                    }],
+                    observations: r
+                        .running_processes
+                        .values()
+                        .map(|p| ProcessObservation {
+                            pid: p.pid,
+                            start_time_ticks: p.start_time_ticks,
+                            state: TelemetryState::Available as i32,
+                        })
+                        .collect(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        );
+
+        let gpu = GpuSnapshot::from_readings(&r, &mut GpuIndices::default(), 1000);
+        let app_key = "apps/hlocal/abrave-browser";
+        let members = |tree: &Tree| {
+            let prefix = format!("{app_key}/");
+            let mut pids: Vec<_> = tree
+                .nodes
+                .iter()
+                .filter(|n| n.kind == RowKind::Process && n.key.starts_with(&prefix))
+                .map(|n| n.pid)
+                .collect();
+            pids.sort_unstable();
+            pids
+        };
+
+        let mut before = Tree::apps(&r);
+        before.apply_gpu(&r, &gpu);
+        let row = &before.nodes[before.find_by_key(app_key).unwrap()];
+        assert_eq!(members(&before), [10, 11]);
+        assert_eq!(row.shown_usage(false).stats.cpu_usage, 1.);
+        assert_eq!(row.shown_usage(false).stats.memory_usage, 21_000);
+        assert_eq!(row.shown_usage(false).gpu.usage.percent, Some(0.));
+        assert_eq!(row.app_action_pids, [10, 11]);
+
+        // This is the intended daemon result: only the browser root is newly
+        // attributed; workers are discovered through the existing child links.
+        r.running_apps.get_mut(app_id).unwrap().pids.push(20);
+        let mut after = Tree::apps(&r);
+        after.apply_gpu(&r, &gpu);
+        let row = &after.nodes[after.find_by_key(app_key).unwrap()];
+        assert_eq!(members(&after), [10, 11, 20, 21, 22]);
+        assert_eq!(row.shown_usage(false).stats.cpu_usage, 20.);
+        assert_eq!(row.shown_usage(false).stats.memory_usage, 84_000);
+        assert_eq!(row.shown_usage(false).stats.disk_usage, 200.);
+        assert_eq!(row.shown_usage(false).stats.network_usage, 2000.);
+        assert_eq!(row.shown_usage(false).gpu.usage.percent, Some(25.));
+        // Renderer and GPU worker share one DRM client; account it only once.
+        assert_eq!(row.shown_usage(false).gpu.memory, Some(3072));
+        assert_eq!(row.shown_usage(true).stats.cpu_usage, 0.);
+        assert_eq!(row.app_action_pids, [10, 11, 20]);
+        assert_eq!(
+            row.children
+                .iter()
+                .map(|&i| after.nodes[i].pid)
+                .collect::<Vec<_>>(),
+            [10, 11, 20]
+        );
+        // Apps attribution must never rewrite the two complete machine-wide trees.
+        for section in ["processes/hlocal/", "cgroups/hlocal/"] {
+            let pids = |tree: &Tree| {
+                let mut pids: Vec<_> = tree
+                    .nodes
+                    .iter()
+                    .filter(|n| n.kind == RowKind::Process && n.key.starts_with(section))
+                    .map(|n| n.pid)
+                    .collect();
+                pids.sort_unstable();
+                pids
+            };
+            assert_eq!(pids(&before), [1, 10, 11, 20, 21, 22, 30]);
+            assert_eq!(pids(&after), pids(&before));
+        }
+
+        // Apps have intentional parent/child overlap (a terminal may launch a
+        // separately attributed browser), but members must not be duplicated
+        // within one row and a terminal action must not acquire browser workers.
+        r.running_processes.get_mut(&1).unwrap().children = vec![10, 11, 30];
+        r.running_processes.get_mut(&20).unwrap().parent = 30;
+        r.running_processes.get_mut(&30).unwrap().children = vec![20];
+        r.running_apps.insert(
+            "terminal".into(),
+            App {
+                id: "terminal".into(),
+                name: "Terminal".into(),
+                command: "/usr/bin/terminal".into(),
+                pids: vec![30],
+            },
+        );
+        let overlap = Tree::apps(&r);
+        let terminal = &overlap.nodes[overlap.find_by_key("apps/hlocal/aterminal").unwrap()];
+        assert_eq!(terminal.shown_usage(false).stats.cpu_usage, 21.);
+        assert_eq!(terminal.app_action_pids, [30]);
+        assert_eq!(members(&overlap), [10, 11, 20, 21, 22]);
+        let brave = &overlap.nodes[overlap.find_by_key(app_key).unwrap()];
+        assert_eq!(brave.shown_usage(false).stats.cpu_usage, 20.);
+        assert_eq!(brave.app_action_pids, [10, 11, 20]);
+    }
+
+    #[test]
     fn cgroup_tree_shows_nested_totals_and_nothing_when_expanded() {
         let mut r = readings();
         for (pid, path) in [
