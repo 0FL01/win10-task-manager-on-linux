@@ -125,7 +125,12 @@ fn complete_private_directory_apps_under(
     // Index already-claimed PIDs, not every process under /opt. In the common
     // case of no private seed the pass needs only these inexpensive PID lookups.
     let mut claimed: HashMap<u32, Claim<'_>> = HashMap::new();
-    for (row, (_, pids)) in running.iter().enumerate() {
+    let mut app_ids = HashSet::new();
+    let mut duplicate_ids = HashSet::new();
+    for (row, (app, pids)) in running.iter().enumerate() {
+        if !app_ids.insert(app.id.as_ref()) {
+            duplicate_ids.insert(app.id.as_ref());
+        }
         for &pid in pids {
             claimed
                 .entry(pid.get())
@@ -183,7 +188,11 @@ fn complete_private_directory_apps_under(
     }
     // A row added by the original wrapper fallback can veto a conflicting
     // owner, but it must never bootstrap a new supplemental attribution.
-    dirs.retain(|_, evidence| evidence.owner.is_some_and(|row| row < seed_count));
+    dirs.retain(|_, evidence| {
+        evidence.owner.is_some_and(|row| {
+            row < seed_count && !duplicate_ids.contains(running[row].0.id.as_ref())
+        })
+    });
     if dirs.is_empty() {
         return;
     }
@@ -383,7 +392,23 @@ fn matches_root_command(app: &ApplicationEntry, exe: &Path, argv: &[String]) -> 
             .skip(1)
             .map(String::as_str)
             .chain(title_tail.split_ascii_whitespace())
-            .any(|arg| matches!(arg.split('=').next(), Some("--type" | "--app" | "--app-id")))
+            // Chromium accepts both single- and double-dash POSIX switches.
+            // A headless invocation is not evidence of a desktop app root.
+            .any(|arg| {
+                matches!(
+                    arg.split('=').next(),
+                    Some(
+                        "-type"
+                            | "--type"
+                            | "-app"
+                            | "--app"
+                            | "-app-id"
+                            | "--app-id"
+                            | "-headless"
+                            | "--headless"
+                    )
+                )
+            })
         {
             return None;
         }

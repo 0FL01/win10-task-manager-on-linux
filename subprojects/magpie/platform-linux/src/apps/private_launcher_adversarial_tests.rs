@@ -506,3 +506,76 @@ fn installed_private_directory_competitor_vetoes_even_without_a_running_row() {
     f.call(&apps, &procs, &mut running);
     assert_eq!(owned(&running, "brave-browser"), vec![11]);
 }
+
+#[test]
+fn chromium_posix_single_and_double_dash_switches_never_infer_app_roots() {
+    let f = Temp::new();
+    let apps = installed(vec![f.app("brave-browser", "usr/bin/brave")]);
+    let mut procs = vec![f.crashpad(11), f.main(31)];
+    let mut pid = 40;
+    for prefix in ["-", "--"] {
+        for (switch, value) in [
+            ("type", "renderer"),
+            ("app", "https://example.invalid"),
+            ("app-id", "fixture-pwa"),
+            ("headless", "new"),
+        ] {
+            let switch = format!("{prefix}{switch}");
+            let assigned = format!("{switch}={value}");
+            procs.push(f.proc(pid, "opt/brave-bin/brave", &[&assigned], 1));
+            pid += 1;
+            procs.push(f.proc(pid, "opt/brave-bin/brave", &[&switch, value], 1));
+            pid += 1;
+            let mut flat = f.main(pid);
+            flat.0.cmd[0].push_str(&format!(" {assigned}"));
+            procs.push(flat);
+            pid += 1;
+            let mut flat = f.main(pid);
+            flat.0.cmd[0].push_str(&format!(" {switch} {value}"));
+            procs.push(flat);
+            pid += 1;
+            procs.push(f.proc(pid, "opt/brave-bin/brave", &[&switch], 1));
+            pid += 1;
+            let mut flat = f.main(pid);
+            flat.0.cmd[0].push_str(&format!(" {switch}"));
+            procs.push(flat);
+            pid += 1;
+        }
+    }
+    procs.push(f.proc(
+        32,
+        "opt/brave-bin/brave",
+        &[
+            "-incognito",
+            "--profile-directory=Default",
+            "https://example.invalid",
+        ],
+        1,
+    ));
+    let mut running = vec![(&apps["brave-browser"], pids(&[11]))];
+    f.call(&apps, &procs, &mut running);
+    assert_eq!(owned(&running, "brave-browser"), vec![11, 31, 32]);
+}
+
+#[test]
+fn duplicate_application_rows_in_distinct_directories_never_infer_roots() {
+    let f = Temp::new();
+    let apps = installed(vec![f.app("brave-browser", "usr/bin/brave")]);
+    let procs = [
+        f.crashpad(11),
+        f.proc(12, "opt/second/chrome_crashpad_handler", &[], 1),
+        f.main(31),
+        f.proc(32, "opt/second/brave", &[], 1),
+    ];
+    for reverse in [false, true] {
+        let mut running = vec![
+            (&apps["brave-browser"], pids(&[11])),
+            (&apps["brave-browser"], pids(&[12])),
+        ];
+        if reverse {
+            running.reverse();
+        }
+        f.call(&apps, &procs, &mut running);
+        assert_eq!(owned(&running, "brave-browser"), vec![11, 12]);
+    }
+}
